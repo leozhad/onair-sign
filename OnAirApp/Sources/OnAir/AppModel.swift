@@ -97,6 +97,8 @@ final class AppModel: ObservableObject {
     private var homeStateDue = Date.distantPast
     /// Mac-off mode: the theme's idle screen in On Air Home's folder (HomeLookSync.swift).
     let homeLook = HomeLookSync()
+    /// On Air Home on the bar: found, installed and kept up to date (OnAirHomeInstaller.swift).
+    let homeApp = OnAirHomeInstaller()
     private var calendarDue = Date.distantPast
     private var presenceDue = Date.distantPast
     private var cleaning = false
@@ -162,6 +164,7 @@ final class AppModel: ObservableObject {
         haStatus = .ok
         barStatus = .ok
         barVersion = "4.2.0"
+        homeApp.applyDemo(now: now)
         isHome = true
         call = scene == .onCall ? .zoom : nil
         current = scene == .onCall ? meeting : nil
@@ -242,6 +245,7 @@ final class AppModel: ObservableObject {
         awake.update(wanted: Prefs.bool(Prefs.Key.stayAwakeHome) && isHome == true && pausedUntil == nil
                      && (Prefs.bool(Prefs.Key.barEnabled) || haStatus == .ok))
         updater.checkIfDue()
+        homeApp.checkIfDue(model: self, now: now)
 
         // 4. Outputs
         await pushToBar(now)
@@ -1117,6 +1121,14 @@ final class AppModel: ObservableObject {
         homeLook.reset()
     }
 
+    /// On Air Home was just installed or updated, which wiped its folder: state.json goes out
+    /// again at once (naming no look), and the theme's look goes back on the next tick.
+    func onAirHomeInstalled() {
+        homeLook.forget()
+        homeStateDue = .distantPast
+        barRetryAt = .distantPast
+    }
+
     /// Mac-off mode's state.json for the bar's On Air Home app, with Settings' own windows and titles.
     private func homeState(_ now: Date, online: Bool) -> Data {
         BarHome.state(now: now, online: online, meetings: meetings,
@@ -1147,7 +1159,10 @@ final class AppModel: ObservableObject {
                 homeStateDue = now.addingTimeInterval(BarHome.heartbeat)
             }
             if tourActive { barStatus = .ok; return }   // the tour has the screen; the heartbeat above keeps going
-            if Prefs.bool(Prefs.Key.macOffMode), await syncHomeLook(bar, now) { homeStateDue = .distantPast }
+            // Not while On Air Home is being installed: the install empties the folder the look goes in.
+            if Prefs.bool(Prefs.Key.macOffMode), !homeApp.isInstalling, await syncHomeLook(bar, now) {
+                homeStateDue = .distantPast
+            }
             var payload = SignPlanner.drawPayload(screen, application: bar.application)
             if screen.isAnimated {
                 // Moving screens go to the bar as one looping .anim of exactly what the preview draws.

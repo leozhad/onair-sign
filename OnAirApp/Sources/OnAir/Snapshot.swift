@@ -29,7 +29,7 @@ enum Snapshot {
         // In the window's tab order. Each is tall enough to show the whole pane without scrolling.
         let tabs: [(String, AnyView, CGFloat)] = [
             ("general", AnyView(GeneralSettings(model: model)), 640),
-            ("busybar", AnyView(BusyBarSettings(model: model)), 900),
+            ("busybar", AnyView(BusyBarSettings(model: model)), 1160),
             ("homeassistant", AnyView(HomeAssistantSettings(model: model)), 640),
             ("calendar", AnyView(CalendarSettings(model: model)), 1240),
             ("focus", AnyView(FocusSettings(model: model)), 820),

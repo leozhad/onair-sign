@@ -12,6 +12,12 @@ python3 BarApp/test-flight-ha.py # home-assistant-flight.yaml, offline (PyYAML, 
 BarApp/pack.sh                   # build/net.leozh.onair_home.tgz for the bar
 ```
 
+`build-app.sh` also runs `BarApp/pack.sh` and puts On Air Home in the app, as
+`Contents/Resources/OnAirHome/net.leozh.onair_home.tgz` with the app's `manifest.json` beside it.
+Settings > BUSY Bar installs and updates On Air Home from that copy, and reads its version from
+the manifest, so each On Air carries the On Air Home it was built and tested with. Run from a clone
+(`swift run`), On Air uses `build/net.leozh.onair_home.tgz` once `BarApp/pack.sh` has made it.
+
 `build-app.sh` signs with `$ONAIR_SIGN_IDENTITY`, else the first Developer ID Application identity
 in your keychain, else ad hoc. A Developer ID keeps macOS's answers (Local Network, Automation,
 Calendar) across rebuilds. A copy that isn't signed with a Developer ID can't update itself.
@@ -63,9 +69,9 @@ link whose data is the file, URI-encoded, deflated and base64-encoded.
    an Applications shortcut and a window that says to drag one onto the other), signs, notarizes
    and staples it. The styled window needs [uv](https://docs.astral.sh/uv/) (it runs dmgbuild);
    without it the image is plain. The background is drawn by `Resources/dmg/make-background.py`;
-4. zips the app as `On-Air-X.Y.Z.zip` for the updater, packs On Air Home, and creates GitHub
-   release `vX.Y.Z` at HEAD with all of them, their `.sha256` files, and that version's CHANGELOG
-   section as the notes.
+4. zips the app as `On-Air-X.Y.Z.zip` for the updater, and creates GitHub release `vX.Y.Z` at HEAD
+   with the disk image, the zip and their `.sha256` files, On Air Home's package (the same file the
+   app carries), and that version's CHANGELOG section as the notes.
 
 To set up notarization once: make an App Store Connect API key (Users and Access > Integrations >
 App Store Connect API > Team Keys > +, Access: Developer), download it, then run

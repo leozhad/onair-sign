@@ -7,7 +7,8 @@ import os
 ///
 /// It uploads only when the look changes (theme, idle words, tag or icon), when Mac-off mode is
 /// turned on, at start when the bar doesn't already hold this look, and when a check every ten
-/// minutes (one small read) finds the files gone (reinstalling the app wipes its folder).
+/// minutes (one small read) finds the files gone (reinstalling the app wipes its folder), and at
+/// once after On Air installs or updates the app itself (`forget()`).
 /// Uploads go to the slot state.json doesn't name, so they never overwrite what the app may be
 /// playing, stand-in included. Everything here is best effort: a failure is logged and tried
 /// again a minute later, and never holds up On Air's screen.
@@ -20,6 +21,8 @@ final class HomeLookSync {
     private var checkedAt = Date.distantPast
     private var retryAt = Date.distantPast
     private var firstTry: Date?
+    /// True while it reads or writes the app's folder.
+    private(set) var busy = false
     private let log = Logger(subsystem: "net.leozh.OnAir", category: "home-look")
 
     static let checkEvery: TimeInterval = 600
@@ -33,6 +36,24 @@ final class HomeLookSync {
     func reset() {
         inputKey = ""
         checkedAt = .distantPast
+    }
+
+    /// On Air Home was installed again, which empties its folder: the bar holds no look now, so
+    /// state.json names none until the next sync puts it back. With a known slot that's at once,
+    /// into the other slot, which the app can't be playing; without one, after the usual settle.
+    func forget() {
+        if let dir = onBar?.dir { onBar = ("", dir) } else { firstTry = nil }
+        checkedAt = .distantPast
+        retryAt = .distantPast
+    }
+
+    /// Waits for a sync under way to finish (an install would wipe its files midway), up to a minute.
+    func waitUntilIdle() async {
+        var tries = 0
+        while busy, tries < 240 {
+            tries += 1
+            try? await Task.sleep(nanoseconds: 250_000_000)
+        }
     }
 
     /// state.json's `look`: only once the bar holds the current look.
@@ -50,6 +71,8 @@ final class HomeLookSync {
         guard let look else { return false }
         if let onBar, onBar.key == look.key, now.timeIntervalSince(checkedAt) < Self.checkEvery { return false }
         let home = BusyBarClient(host: bar.host, accessKey: bar.accessKey, application: BarHome.appID)
+        busy = true
+        defer { busy = false }
         do {
             // Already there? (After a restart, a theme switched back, or the half-hourly check.)
             let dirs = onBar.map { known in [known.dir] + BarHomeLook.slots.filter { $0 != known.dir } } ?? BarHomeLook.slots

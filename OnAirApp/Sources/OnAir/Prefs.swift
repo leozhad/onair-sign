@@ -28,6 +28,8 @@ enum Prefs {
         static let alertSpeakTitle = "alertSpeakTitle", stayAwakeHome = "stayAwakeHome"
         /// Mac-off mode: keep the bar's On Air Home app fed with a heartbeat and the next meetings.
         static let macOffMode = "macOffMode"
+        /// Update On Air Home on the bar when this On Air carries a newer version (default on).
+        static let barAppAutoUpdate = "barAppAutoUpdate"
         /// Announcements on the BUSY Bar's own speaker: on or off, whose voice ("ha" or "mac"), volume.
         /// `barSpeaker` is the old single switch; since Settings > Sounds, SoundRouting's switches
         /// decide (it's kept so an older On Air still finds it).
@@ -121,6 +123,7 @@ enum Prefs {
         Key.alertSpeakTitle: true,
         Key.stayAwakeHome: true,
         Key.macOffMode: false,
+        Key.barAppAutoUpdate: true,
         Key.barSpeaker: false,
         Key.barVoice: "ha",
         Key.barVolume: 40,

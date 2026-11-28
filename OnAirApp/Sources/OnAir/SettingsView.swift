@@ -720,6 +720,7 @@ struct BusyBarSettings: View {
                         KeychainCLI.write(keyService, value: newKey, label: "BUSY Bar access key")
                         newKey = ""
                         model.resetBarConnection()
+                        model.homeApp.checkNow(model: model)
                     }
                     .disabled(newKey.isEmpty)
                 }
@@ -747,9 +748,11 @@ struct BusyBarSettings: View {
             } footer: {
                 Footer(asleepFooter)
             }
+            OnAirHomeSection(model: model, app: model.homeApp)
             TourSettingsSection()
         }
         .formStyle(.grouped)
+        .onAppear { model.homeApp.checkNow(model: model) }
     }
 
     private var whenAsleep: Binding<WhenAsleep> {
@@ -783,6 +786,112 @@ struct BusyBarSettings: View {
         }
     }
 
+}
+
+/// On Air Home, the bar's own app for Mac-off mode: whether it's on the bar, one button to install
+/// or update it from the copy inside On Air, and what Home Assistant last told it.
+struct OnAirHomeSection: View {
+    @ObservedObject var model: AppModel
+    @ObservedObject var app: OnAirHomeInstaller
+    @AppStorage(Prefs.Key.barAppAutoUpdate) private var autoUpdate = true
+
+    /// Home Assistant's side: the package that writes ha.json, with its setup steps at the top.
+    static let packageDoc = URL(string: "https://github.com/\(Updates.repo)/blob/main/OnAirApp/BarApp/home-assistant.yaml")!
+
+    var body: some View {
+        Section {
+            LabeledContent("Status") {
+                Text(statusText).foregroundStyle(.secondary)
+                if app.isInstalling { ProgressView().controlSize(.small) }
+                if case .unreachable = app.status {
+                    Button("Check Again") { app.checkNow(model: model) }
+                } else {
+                    Button(buttonTitle) { Task { await app.install(model: model) } }
+                        .disabled(!canInstall)
+                        .help(buttonHelp)
+                }
+            }
+            if let jobText {
+                Text(jobText).font(.callout).foregroundStyle(jobFailed ? .orange : .secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Toggle("Keep On Air Home up to date", isOn: $autoUpdate)
+            LabeledContent("Home Assistant") {
+                Text(presenceText).foregroundStyle(.secondary)
+                Link("Set Up…", destination: Self.packageDoc)
+            }
+            Text("Pick On Air Home once in the bar's APPS menu, so it starts again after the bar restarts.")
+                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        } header: {
+            Text("On Air Home")
+        } footer: {
+            Footer(footer)
+        }
+    }
+
+    private var statusText: String {
+        switch app.status {
+        case .off: return "Turn on Drive my BUSY Bar above"
+        case .checking: return "Checking…"
+        case .unreachable(let why): return "Couldn't check: \(why)"
+        case .notInstalled: return "Not installed"
+        case .installed(let v): return v == app.bundled?.version ? "Version \(v), up to date" : "Version \(v)"
+        case .updateAvailable(let v, let new): return "Version \(v). \(new) is ready to install"
+        }
+    }
+
+    private var buttonTitle: String {
+        if app.isInstalling { return "Installing…" }
+        switch app.status {
+        case .updateAvailable: return "Update"
+        case .installed(let v):
+            if let bundled = app.bundled, bundled.version != v { return "Install \(bundled.version)" }
+            return "Reinstall"
+        default: return "Install"
+        }
+    }
+
+    private var canInstall: Bool {
+        guard app.bundled != nil, !app.isInstalling, !model.tourActive else { return false }
+        switch app.status {
+        case .notInstalled, .installed, .updateAvailable: return true
+        case .off, .checking, .unreachable: return false
+        }
+    }
+
+    private var buttonHelp: String {
+        guard let bundled = app.bundled else { return "This copy of On Air doesn't carry On Air Home" }
+        if model.tourActive { return "Not while the tour runs" }
+        return "Installs On Air Home \(bundled.version) on the bar. Other apps on the bar are left alone."
+    }
+
+    private var jobText: String? {
+        switch app.job {
+        case .idle: return nil
+        case .running(let text), .done(let text), .failed(let text): return text
+        }
+    }
+
+    private var jobFailed: Bool { if case .failed = app.job { return true }; return false }
+
+    private var presenceText: String {
+        switch app.presence {
+        case .unknown: return app.status == .notInstalled ? "Needs On Air Home" : "Not read yet"
+        case .none: return "No word yet"
+        case .unreadable: return "Its ha.json isn't readable"
+        case .word(let p):
+            let when = p.at.formatted(.relative(presentation: .named))
+            guard p.isFresh(now: Date()) else { return "Last word \(when), too old to count" }
+            return p.home ? "Says you're home (\(when))" : "Says you're away (\(when))"
+        }
+    }
+
+    private var footer: String {
+        guard let bundled = app.bundled else {
+            return "This copy of On Air doesn't carry On Air Home, so install it by hand: see OnAirApp/BarApp/README.md. A copy built with scripts/build-app.sh carries it."
+        }
+        return "On Air carries On Air Home \(bundled.version) and installs it on the bar over your network, leaving the bar's other apps alone. Installing replaces the app's files, so On Air puts the theme's look straight back. Kept up to date, On Air updates it when it carries a newer version; it never installs it on a bar that doesn't have it. Home Assistant's package tells the app whether you're home every 10 minutes; word older than 30 minutes doesn't count."
+    }
 }
 
 // MARK: Theme

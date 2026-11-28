@@ -92,6 +92,28 @@ public struct BusyBarClient: Sendable {
         try await send("GET", "/api/storage/read", query: ["path": path])
     }
 
+    // MARK: JavaScript apps (local only: over USB or your network, never through BUSY Cloud)
+
+    /// The JavaScript apps installed on the bar (GET /api/apps/list).
+    public func installedApps() async throws -> [BarAppInfo] {
+        try BarApps.parseList(try await send("GET", "/api/apps/list"))
+    }
+
+    /// Uploads an app package (POST /api/apps/stage). Nothing is installed until `installApp`.
+    public func stageApp(_ package: Data) async throws -> BarAppStage {
+        try BarApps.parseStage(try await send("POST", "/api/apps/stage", body: package, timeout: 60))
+    }
+
+    /// Installs the staged package with the single-use key from `stageApp` (POST /api/apps/install).
+    public func installApp(key: Int) async throws {
+        _ = try await send("POST", "/api/apps/install", query: ["install_key": String(key)], timeout: 30)
+    }
+
+    /// Starts an installed app (POST /api/apps/launch). The bar shows it in place of its own screen.
+    public func launchApp(_ id: String) async throws {
+        _ = try await send("POST", "/api/apps/launch", query: ["app_id": id], timeout: 15)
+    }
+
     public func draw(_ payload: [String: Any]) async throws {
         _ = try await send("POST", "/api/display/draw", body: try JSONSerialization.data(withJSONObject: payload), json: true)
     }
