@@ -86,6 +86,8 @@ final class AppModel: ObservableObject {
     private var announced = Set<String>()
     private var lastHA: [String: (String, Date)] = [:]
     private var lastBar: (String, Date)?
+    /// The ids and types of On Air's elements on the bar; nil when unknown (then it clears first).
+    private var barElements: [String: String]?
     /// After a failed try, wait before the next one, so being away from home doesn't slow every tick.
     private var barRetryAt = Date.distantPast
     private var haRetryAt = Date.distantPast
@@ -973,6 +975,7 @@ final class AppModel: ObservableObject {
         assetsUploaded = false
         brightnessSent = nil
         lastBar = nil
+        barElements = nil
         lastAnim = nil
         homeStateDue = .distantPast
         homeLook.reset()
@@ -1033,8 +1036,15 @@ final class AppModel: ObservableObject {
             let key = payload.flatMap { try? JSONSerialization.data(withJSONObject: $0, options: [.sortedKeys]) }
                 .map { String(decoding: $0, as: UTF8.self) } ?? "off"
             if !SignPlanner.redrawDue(last: lastBar, key: key, now: now) { barStatus = .ok; return }
-            try await bar.clear()
-            if let payload { try await bar.draw(payload) }
+            // The last screen's leftovers go in the same draw, so the bar is never empty between
+            // two screens (On Air Home's stand-in would flash there).
+            if let payload, let barElements {
+                try await bar.draw(SignPlanner.withRemovals(payload, previous: barElements))
+            } else {
+                try await bar.clear()
+                if let payload { try await bar.draw(payload) }
+            }
+            barElements = payload.map(SignPlanner.elementTypes) ?? [:]
             if lastBar?.0 != key { log.info("bar: drew \(String(describing: self.screen.kind), privacy: .public)") }
             lastBar = (key, now)
             barStatus = .ok
@@ -1067,6 +1077,7 @@ final class AppModel: ObservableObject {
                 try await bar.writeFile(BarHome.statePath, data: homeState(Date(), online: false))
                 try await bar.clear()
                 lastBar = nil
+                barElements = nil
                 log.info("handed the bar to On Air Home")
             } catch {
                 log.error("couldn't hand the bar to On Air Home: \(error.localizedDescription, privacy: .public)")
@@ -1098,6 +1109,7 @@ final class AppModel: ObservableObject {
             try await bar.clear()
             if let payload { try await bar.draw(SignPlanner.withTimeout(payload, seconds: nil)) }
             lastBar = nil
+            barElements = nil
             log.info("left the idle screen on the bar")
         } catch {
             log.error("couldn't leave the idle screen: \(error.localizedDescription, privacy: .public)")

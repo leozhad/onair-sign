@@ -81,6 +81,35 @@ final class BarHomeTests: XCTestCase {
         XCTAssertTrue(SignPlanner.redrawDue(last: ("a", now), key: "a", now: now.addingTimeInterval(60)))
     }
 
+    /// On Air no longer clears before a redraw: the last screen's leftovers go in the same draw.
+    func testRedrawTakesDownWhatTheLastScreenLeft() throws {
+        var still = SignScreen(kind: .idle, icon: "idle", line1: "READY", color1: .white, line2: "9:41", color2: .white)
+        still.sprites = [SignSprite(name: "lcars", x: 16, y: 9)]
+        let before = try XCTUnwrap(SignPlanner.drawPayload(still, application: "onair"))
+        XCTAssertEqual(SignPlanner.elementTypes(before), ["icon": "image", "sprite0": "image", "line1": "text", "line2": "text"])
+        let moving: [String: Any] = ["application_name": "onair", "priority": 50, "elements": [
+            ["id": "screen", "type": "animation", "path": "screen-a.anim", "loop": true, "x": 0, "y": 0, "display": "front"]]]
+        let timed = SignPlanner.withTimeout(moving, seconds: SignPlanner.liveTimeout)
+        let sent = SignPlanner.withRemovals(timed, previous: SignPlanner.elementTypes(before))
+        let elements = try XCTUnwrap(sent["elements"] as? [[String: Any]])
+        XCTAssertEqual(elements.map { $0["id"] as? String }, ["screen", "icon", "line1", "line2", "sprite0"])
+        XCTAssertEqual(elements[0]["timeout"] as? Int, 180, "the new screen keeps its timeout")
+        for e in elements.dropFirst() {
+            XCTAssertEqual(e["display_until"] as? String, "1")
+            XCTAssertNil(e["timeout"], "never both")
+        }
+        XCTAssertEqual(elements[2]["text"] as? String, " ")
+        XCTAssertEqual(elements[2]["font"] as? String, "small")
+        XCTAssertEqual(elements[1]["path"] as? String, "gone.png")
+        // Back again: only the animation goes; the same screen twice sends nothing extra.
+        let back = try XCTUnwrap(SignPlanner.withRemovals(before, previous: SignPlanner.elementTypes(moving))["elements"]
+            as? [[String: Any]])
+        XCTAssertEqual(back.count, 5)
+        XCTAssertEqual(back.last?["id"] as? String, "screen")
+        XCTAssertEqual(back.last?["path"] as? String, "gone.anim")
+        XCTAssertEqual((SignPlanner.withRemovals(before, previous: SignPlanner.elementTypes(before))["elements"] as? [Any])?.count, 4)
+    }
+
     func testClearToleratesAnotherAppOnScreen() {
         XCTAssertTrue(BusyBarClient.isNothingToClear(#"{"error":"this application_name is currently not displaying anything"}"#))
         XCTAssertFalse(BusyBarClient.isNothingToClear(#"{"error":"body contains malformed JSON"}"#))

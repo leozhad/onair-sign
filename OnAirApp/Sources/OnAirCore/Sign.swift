@@ -313,6 +313,37 @@ public enum SignPlanner {
         return p
     }
 
+    /// Each element's id and type, to take down later what a new draw drops.
+    public static func elementTypes(_ payload: [String: Any]) -> [String: String] {
+        var out: [String: String] = [:]
+        for e in (payload["elements"] as? [[String: Any]]) ?? [] {
+            if let id = e["id"] as? String, let type = e["type"] as? String { out[id] = type }
+        }
+        return out
+    }
+
+    /// Adds the earlier draw's elements (`previous`, id: type) that this one drops, each with a
+    /// `display_until` in the past: the bar deletes those in the same draw (canvas.c,
+    /// canvas_element_update), so On Air needs no clear first and the screen is never empty
+    /// between two of its screens. Apply after `withTimeout`: an element can't have both.
+    public static func withRemovals(_ payload: [String: Any], previous: [String: String]) -> [String: Any] {
+        var p = payload
+        var elements = (payload["elements"] as? [[String: Any]]) ?? []
+        let kept = elementTypes(payload)
+        for (id, type) in previous.sorted(by: { $0.key < $1.key }) where kept[id] == nil {
+            var e: [String: Any] = ["id": id, "type": type, "display_until": "1", "display": "front"]
+            switch type {   // the fields the bar's parser needs for each type
+            case "text": e["text"] = " "; e["font"] = "small"
+            case "image": e["path"] = "gone.png"
+            case "animation": e["path"] = "gone.anim"
+            default: continue   // On Air draws no other types
+            }
+            elements.append(e)
+        }
+        p["elements"] = elements
+        return p
+    }
+
     /// Whether to send the screen again: it changed, or `refreshSeconds` have passed.
     public static func redrawDue(last: (key: String, at: Date)?, key: String, now: Date) -> Bool {
         guard let last, last.key == key else { return true }
