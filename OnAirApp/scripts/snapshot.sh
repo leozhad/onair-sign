@@ -16,7 +16,13 @@ rm -rf "$OUT"
   -calendarEnabled YES -calendarCommand /usr/local/bin/calendar-mcp-server \
   -pageSender alerts.example.com -pageSenderName "" \
   -awsSource cliProfile -awsProfile default \
-  -signingHelper /usr/local/bin/aws_signing_helper -barEnabled YES -barHost busybar.local
+  -signingHelper /usr/local/bin/aws_signing_helper -barEnabled YES -barHost busybar.local \
+  -themeSlug tng -alertsEnabled YES -alertLabel "SEV 2" -alertEntity input_boolean.page_alert -tourAudience me \
+  -macOffMode '<false/>' -awayIdle '<true/>' -nextWindowHours '<integer>12</integer>' \
+  -announce '<true/>' -alertSpeak '<true/>' -barVoice ha \
+  -volume '<integer>35</integer>' -macVolume '<integer>80</integer>' -barVolume '<integer>40</integer>' \
+  -tourVolume '<integer>100</integer>' \
+  -soundWarningBar '<true/>' -soundAlertBar '<true/>' -soundAlertMac '<false/>' -soundTourMac '<false/>'
 # Launching the build copy registers it; keep onair:// links going to the installed app.
 /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -u "$APP" >/dev/null 2>&1 || true
 ls "$OUT"
