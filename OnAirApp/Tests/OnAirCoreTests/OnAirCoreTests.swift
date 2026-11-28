@@ -111,6 +111,31 @@ final class TitleTests: XCTestCase {
         XCTAssertEqual(TitleCleaner.basic("   ").display, "Meeting")
     }
 
+    /// A flight from a travel app: an emoji, zero-width spaces round an arrow, and a bullet.
+    /// The sign gets only characters its font has (no "?" boxes), and the voice reads it.
+    func testSymbolsFoldForTheSignAndTheVoice() {
+        let flight = "\u{2708}\u{FE0F} SFO\u{200B}\u{2192}\u{200B}JFK \u{2022} Seat 12A"
+        XCTAssertEqual(TitleCleaner.forSign(flight), "SFO-JFK Seat 12A")
+        XCTAssertEqual(TitleCleaner.forSpeech(flight), "SFO to JFK, Seat 12A")
+        XCTAssertEqual(TitleCleaner.basic(flight), CleanTitle(display: "SFO-JFK Seat 12A", spoken: "SFO to JFK, Seat 12A"))
+        // A model that hands the symbols back unchanged is folded too.
+        let reply = #"{"display": "\#(flight)", "spoken": "\#(flight)"}"#
+        XCTAssertEqual(TitleCleaner.parseModelReply(reply)?.display, "SFO-JFK Seat 12A")
+        // Accents are spelled out; marks the font lacks go; emoji alone leave a usable title.
+        XCTAssertEqual(TitleCleaner.forSign("Café (Team) #3 ☕️ — Q&A!"), "Cafe Team 3 - Q&A")
+        XCTAssertEqual(TitleCleaner.basic("\u{1F382}\u{1F389}").display, "Meeting")
+        // A title cached before folding came in is fixed when it's read.
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let cleaner = TitleCleaner(cacheURL: dir.appendingPathComponent("titles.json"))
+        cleaner.store(flight, CleanTitle(display: flight, spoken: flight))
+        XCTAssertEqual(cleaner.best(flight), CleanTitle(display: "SFO-JFK Seat 12A", spoken: "SFO to JFK, Seat 12A"))
+        for ch in TitleCleaner.forSign(flight + " Café ☕️ — #!") {
+            XCTAssertTrue(ch.isLetter || ch.isNumber || ch == " " || TitleCleaner.signMarks.contains(ch), "\(ch)")
+            XCTAssertTrue(ch.isASCII)
+        }
+    }
+
     func testModelReplyParsing() {
         XCTAssertEqual(TitleCleaner.parseModelReply(#"Sure: {"display": "Budget Review", "spoken": "budget review"}"#),
                        CleanTitle(display: "Budget Review", spoken: "budget review"))
