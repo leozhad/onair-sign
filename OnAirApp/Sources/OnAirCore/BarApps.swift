@@ -72,6 +72,11 @@ public struct BundledBarApp: Equatable, Sendable {
     public static let folder = "OnAirHome"
     public static let packageName = "\(BarHome.appID).tgz"
 
+    public init(package: URL, version: String) {
+        self.package = package
+        self.version = version
+    }
+
     /// The version in the app's manifest.json; nil unless it is On Air Home's.
     public static func manifestVersion(_ data: Data) -> String? {
         guard let o = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
