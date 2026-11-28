@@ -1,0 +1,33 @@
+{
+  "clock" : {
+    "g" : {
+      ":" : 1,
+      "0" : 5,
+      "1" : 3,
+      "2" : 5,
+      "3" : 5,
+      "4" : 5,
+      "5" : 5,
+      "6" : 5,
+      "7" : 5,
+      "8" : 5,
+      "9" : 5
+    },
+    "tpl" : "{clock}",
+    "w" : 29,
+    "x" : 24,
+    "y" : 9
+  },
+  "colors" : {
+    "next" : "#F4F4F4FF",
+    "onAir" : "#FF2E2EFF",
+    "onAirUntil" : "#CFCFCFFF",
+    "soon" : "#FFB020FF",
+    "title" : "#8DBBFFFF"
+  },
+  "dir" : "look-a/",
+  "h24" : false,
+  "key" : "tng-fixture",
+  "kind" : "anim",
+  "v" : 1
+}

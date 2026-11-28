@@ -87,6 +87,11 @@ public struct BusyBarClient: Sendable {
         }
     }
 
+    /// Reads a file on the bar (GET /api/storage/read). A missing file is an HTTP error.
+    public func readFile(_ path: String) async throws -> Data {
+        try await send("GET", "/api/storage/read", query: ["path": path])
+    }
+
     public func draw(_ payload: [String: Any]) async throws {
         _ = try await send("POST", "/api/display/draw", body: try JSONSerialization.data(withJSONObject: payload), json: true)
     }

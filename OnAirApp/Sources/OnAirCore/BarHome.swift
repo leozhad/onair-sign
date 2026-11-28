@@ -14,12 +14,14 @@ public enum BarHome {
     public static let horizon: TimeInterval = 12 * 3600
     public static let maxMeetings = 12
 
-    /// The JSON body: `{v, hb, online, theme, soon, next, meetings: [{label, start, end, platform}]}`.
+    /// The JSON body: `{v, hb, online, theme, soon, next, meetings: [{label, start, end, platform}], look?}`.
     /// Times are Unix seconds. `label` is what line 2 shows: the display title (or the platform's
     /// label when titles are off), in printable ASCII only. `online: false` says the Mac is going
     /// to sleep or quitting, so the app takes over without waiting for the heartbeat to go stale.
+    /// `look` (BarHomeLook.state) is the theme's idle screen, sent once its files are on the bar.
     public static func state(now: Date, online: Bool, meetings: [Meeting], title: (Meeting) -> String?,
-                             theme: String, soonWindow: TimeInterval, nextWindow: TimeInterval) -> Data {
+                             theme: String, soonWindow: TimeInterval, nextWindow: TimeInterval,
+                             look: [String: Any]? = nil) -> Data {
         let ahead = meetings
             .filter { $0.end > now && $0.start.timeIntervalSince(now) <= horizon }
             .sorted { $0.start < $1.start }
@@ -30,11 +32,13 @@ public enum BarHome {
                     "start": Int(m.start.timeIntervalSince1970), "end": Int(m.end.timeIntervalSince1970),
                     "platform": m.platform.rawValue]
         }
-        let object: [String: Any] = ["v": 1, "hb": Int(now.timeIntervalSince1970), "online": online,
+        var object: [String: Any] = ["v": 1, "hb": Int(now.timeIntervalSince1970), "online": online,
                                      "theme": SignText.ascii(theme, max: 32).lowercased(),
                                      "soon": Int(soonWindow), "next": Int(nextWindow), "meetings": list]
-        // The keys are fixed and the values are numbers or ASCII, so this cannot fail.
-        return (try? JSONSerialization.data(withJSONObject: object, options: [.sortedKeys])) ?? Data("{}".utf8)
+        if let look { object["look"] = look }
+        // The keys are fixed and the values are numbers, booleans or ASCII, so this cannot fail.
+        return (try? JSONSerialization.data(withJSONObject: object, options: [.sortedKeys, .withoutEscapingSlashes]))
+            ?? Data("{}".utf8)
     }
 }
 

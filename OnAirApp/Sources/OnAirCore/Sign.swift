@@ -245,13 +245,15 @@ public enum SignPlanner {
         return s
     }
 
-    static func idle(_ i: SignInput) -> SignScreen {
+    /// `clockText` stands in for the time (On Air Home's look marks where the live clock goes).
+    static func idle(_ i: SignInput, clock clockText: String? = nil) -> SignScreen {
         let t = i.theme
         let tag = (i.idleTag.isEmpty ? t.text.tag : i.idleTag).uppercased()
         let words = (i.idleText.isEmpty ? t.text.idle1 : i.idleText).uppercased()
-        let values = ["clock": clock(i.now), "tag": tag]
+        let time = clockText ?? clock(i.now)
+        let values = ["clock": time, "tag": tag]
         var cycle = t.text.idle2.map { fillTemplate($0, values).uppercased() }.filter { !$0.isEmpty }
-        if cycle.isEmpty { cycle = [clock(i.now)] }
+        if cycle.isEmpty { cycle = [time] }
         let icon: String? = i.customIdleIcon ? "idle" : (t.idle.icon == nil ? nil : "idle")
         var s = SignScreen(kind: .idle, icon: icon, line1: words, color1: t.colors.idle1,
                            line2: cycle[0], color2: t.colors.idle2)

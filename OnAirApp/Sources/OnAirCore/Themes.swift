@@ -781,28 +781,34 @@ enum Effects {
 
 // MARK: BUSY .anim
 
-/// Writes BUSY's .anim container (signature "bicycle1"), rgb888, the same layout as the firmware's
-/// own encoder (busybar-push/vendor/seq2anim.py). Frame 1 is whole; later frames store only the
-/// pixels that changed, behind a bitmap mask.
+/// Writes BUSY's .anim container (signature "bicycle1"), the same layout as the firmware's own
+/// encoder (busybar-push/vendor/seq2anim.py). Frame 1 is whole; later frames store only the
+/// pixels that changed, behind a bitmap mask. Colours are bgr888, where nil is black; with
+/// `transparent`, bgra8888, where nil lets whatever is underneath show through.
 public enum BusyAnim {
     public static func encode(frames: [[RGB?]], width: Int = SignGeometry.width, height: Int = SignGeometry.height,
-                              fps: Int) -> Data {
+                              fps: Int, transparent: Bool = false) -> Data {
         precondition(!frames.isEmpty)
         let count = width * height
-        func rgb(_ f: [RGB?]) -> [UInt8] {
-            var out = [UInt8](); out.reserveCapacity(count * 3)
-            for i in 0..<count { let p = i < f.count ? f[i] : nil; out += [p?.r ?? 0, p?.g ?? 0, p?.b ?? 0] }
+        let size = transparent ? 4 : 3
+        func bytes(_ f: [RGB?]) -> [UInt8] {
+            var out = [UInt8](); out.reserveCapacity(count * size)
+            for i in 0..<count {
+                let p = i < f.count ? f[i] : nil
+                out += [p?.b ?? 0, p?.g ?? 0, p?.r ?? 0]   // stored blue first
+                if transparent { out.append(p == nil ? 0 : 255) }
+            }
             return out
         }
         var encoded: [Data] = []
         var maxMask = 0, maxPixels = 0
         var last: [UInt8]?
         for frame in frames {
-            let now = rgb(frame)
+            let now = bytes(frame)
             var maskBits = 0, maskBytes = Data(), maskEncoding: UInt8, pixels = Data()
             if let last {
                 var changed = [Bool](repeating: false, count: count)
-                for i in 0..<count where now[i * 3] != last[i * 3] || now[i * 3 + 1] != last[i * 3 + 1] || now[i * 3 + 2] != last[i * 3 + 2] {
+                for i in 0..<count where now[(i * size)..<(i * size + size)] != last[(i * size)..<(i * size + size)] {
                     changed[i] = true
                 }
                 if !changed.contains(true) {
@@ -818,10 +824,10 @@ public enum BusyAnim {
                         if i % 8 == 7 || i == count - 1 { maskBytes.append(byte); byte = 0 }
                     }
                 }
-                for i in 0..<count where changed[i] { pixels += [now[i * 3 + 2], now[i * 3 + 1], now[i * 3]] }   // BGR
+                for i in 0..<count where changed[i] { pixels += now[(i * size)..<(i * size + size)] }
             } else {
                 maskEncoding = 1
-                for i in 0..<count { pixels += [now[i * 3 + 2], now[i * 3 + 1], now[i * 3]] }
+                pixels = Data(now)
             }
             var f = Data([0 | (maskEncoding << 4)])           // pixel encoding 0 = raw
             f.appendLE(UInt16(maskBits)); f.appendLE(UInt16(pixels.count))
@@ -837,7 +843,7 @@ public enum BusyAnim {
         section += Data("default".utf8) + Data([0])
         let framesLength = encoded.reduce(0) { $0 + $1.count }
         var out = Data("bicycle1".utf8)
-        out += [0, UInt8(width), UInt8(height), 0]            // flags, size, colour mode rgb888
+        out += [0, UInt8(width), UInt8(height), transparent ? 2 : 0]   // flags, size, colour mode bgr888 or bgra8888
         out.appendLE(UInt16(maxMask)); out.appendLE(UInt16(maxPixels))
         out += [UInt8(min(255, fps)), 0]
         out.appendLE(UInt32(section.count)); out.appendLE(UInt32(framesLength))
