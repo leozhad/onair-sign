@@ -59,8 +59,13 @@ link whose data is the file, URI-encoded, deflated and base64-encoded.
    `README.md` ends with `<!-- readme-reviewed: X.Y.Z -->`;
 2. builds and signs that version, then notarizes and staples it with notarytool profile
    `onair-notary`, so a downloaded copy opens without a Gatekeeper warning;
-3. zips it as `On-Air-X.Y.Z.zip` with a `.sha256` and creates GitHub release `vX.Y.Z` at HEAD, with
-   that version's CHANGELOG section as the notes.
+3. makes the installer for first-time installs, `On-Air-X.Y.Z.dmg` (`scripts/make-dmg.sh`: On Air,
+   an Applications shortcut and a window that says to drag one onto the other), signs, notarizes
+   and staples it. The styled window needs [uv](https://docs.astral.sh/uv/) (it runs dmgbuild);
+   without it the image is plain. The background is drawn by `Resources/dmg/make-background.py`;
+4. zips the app as `On-Air-X.Y.Z.zip` for the updater, packs On Air Home, and creates GitHub
+   release `vX.Y.Z` at HEAD with all of them, their `.sha256` files, and that version's CHANGELOG
+   section as the notes.
 
 To set up notarization once: make an App Store Connect API key (Users and Access > Integrations >
 App Store Connect API > Team Keys > +, Access: Developer), download it, then run

@@ -49,8 +49,9 @@ Settings.
 
 ## Install
 
-1. Download `On-Air-X.Y.Z.zip` from [Releases](https://github.com/leozhad/onair-sign/releases/latest),
-   unzip it, move **On Air** to Applications and open it. It's notarized.
+1. Download `On-Air-X.Y.Z.dmg` from [Releases](https://github.com/leozhad/onair-sign/releases/latest),
+   open it and drag **On Air** onto **Applications**, then open it from Applications. The installer
+   and the app are signed and notarized.
 2. Allow what macOS asks: the local network (the bar and Home Assistant), Google Chrome (to see a
    Meet tab) and, if you use the Calendar app, your calendars.
 3. Open Settings from the menu bar icon and set up the parts you have.
@@ -252,4 +253,4 @@ come from the BUSY Bar firmware and stay under GPL-2.0-or-later. Star Trek, The 
 and the other names the themes nod to belong to their owners; the themes are unofficial, and their
 pixel art and sounds were made for this project.
 
-<!-- readme-reviewed: 1.6.0 -->
+<!-- readme-reviewed: 1.6.1 -->

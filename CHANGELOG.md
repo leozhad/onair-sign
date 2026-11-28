@@ -3,6 +3,10 @@
 What changed in each release of On Air, newest first. Each release's notes on GitHub come from its
 section here (see Releases in the README).
 
+## [1.6.1] - 2026-11-28
+
+- **Installer for first-time installs**: each release now has `On-Air-X.Y.Z.dmg`. Open it and drag On Air onto Applications. The disk image and the app inside are signed and notarized. Updates still install themselves from the zip.
+
 ## [1.6.0] - 2026-11-28
 
 - **Live flight status**: while you're away and your Mac is off the home network, the BUSY Bar shows your next flight live, in the theme's style. Before departure it shows the time, any delay and the gate; in the air the craft crosses the route while altitude, speed, the plane, miles to go and the landing time take turns; after landing it shows the time for an hour, and cancellations and diversions in the alert colours. Home Assistant finds the flight in your TripIt calendar and follows it with FlightAware's AeroAPI (the Personal tier covers it). Set up with `OnAirApp/BarApp/home-assistant-flight.yaml`; needs On Air Home 0.4.1.

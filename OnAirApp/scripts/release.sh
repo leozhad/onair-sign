@@ -1,7 +1,8 @@
 #!/bin/sh
-# Cuts a GitHub release of On Air: builds and signs the app at the version in ./VERSION, zips it,
-# and creates release vX.Y.Z on GitHub with the zip and its SHA-256. The app's updater installs
-# it from there.
+# Cuts a GitHub release of On Air: builds and signs the app at the version in ./VERSION, and
+# creates release vX.Y.Z on GitHub with the installer for first-time installs
+# (On-Air-X.Y.Z.dmg, scripts/make-dmg.sh), the zip the app's updater installs, their SHA-256s,
+# and On Air Home for the BUSY Bar.
 #
 #   scripts/release.sh              release notes from CHANGELOG.md's "## [X.Y.Z]" section
 #
@@ -74,9 +75,21 @@ fi
 ditto -c -k --keepParent "$APP" "$ZIP"
 shasum -a 256 "$ZIP" | sed 's#build/##' > "$ZIP.sha256"
 
+# The installer for first-time installs: a signed disk image with the stapled app, itself
+# notarized and stapled. The updater keeps using the zip.
+DMG="build/On-Air-$VERSION.dmg"
+scripts/make-dmg.sh "$APP"
+if [ "$NOTARY" != none ]; then
+  xcrun notarytool submit "$DMG" "$@" --wait < /dev/null
+  xcrun stapler staple "$DMG"
+  spctl --assess --type open --context context:primary-signature --verbose "$DMG"
+fi
+shasum -a 256 "$DMG" | sed 's#build/##' > "$DMG.sha256"
+
 # On Air Home, the BUSY Bar app, goes with every release, so it can be installed without a clone.
 BARAPP="build/net.leozh.onair_home.tgz"
 BarApp/pack.sh >/dev/null
-gh release create "$TAG" "$ZIP" "$ZIP.sha256" "$BARAPP" --target "$HEAD_SHA" --title "On Air $VERSION" --notes-file "$NOTES"
+gh release create "$TAG" "$DMG" "$DMG.sha256" "$ZIP" "$ZIP.sha256" "$BARAPP" \
+  --target "$HEAD_SHA" --title "On Air $VERSION" --notes-file "$NOTES"
 git -C "$REPO_ROOT" fetch -q --tags origin
 echo "Released $TAG"
