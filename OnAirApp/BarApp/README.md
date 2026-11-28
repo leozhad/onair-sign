@@ -7,7 +7,7 @@ asleep or off. It's the bar half of On Air's **Mac-off mode** (Settings > BUSY B
 |---|---|---|
 | On (heartbeat under 180 s old) | any | whatever On Air draws; under it, the app keeps the idle screen up as a stand-in for any gap (Pause, a mode switch) |
 | Off | home | the theme's meeting screens (IN MEETING / TIL 10:30, the warning with the bar's own countdown, NEXT 2:30 + title), a flight's screens (DEP 9:40 + route, then IN FLIGHT), or the idle screen |
-| Off | away, or no word from Home Assistant | the idle screen |
+| Off | away, or no word from Home Assistant | the live flight screen while a flight from Home Assistant's `flight.json` is in its window, otherwise the idle screen |
 
 The idle screen is the one of the theme On Air last used, with a live clock, once On Air has
 put that theme's files on the bar. Until then, or if the bar refuses them, it's the app's own
@@ -21,6 +21,7 @@ a look they're On Air's plain ones. Everything on screen is printable ASCII.
 |---|---|---|
 | `/ext/apps_data/js_apps/net.leozh.onair_home/state.json` (the app reads `/ext/data/state.json`) | On Air, every 60 s while it drives the bar | `{v, hb, online, theme, soon, next, meetings: [{label, start, end, platform, kind}], look}`: the next 12 hours, at most 12 meetings, Unix seconds. A flight has `kind: "flight"` and its route or flight number as `label` (FLIGHT with titles off) |
 | `/ext/apps_data/js_apps/net.leozh.onair_home/ha.json` (`/ext/data/ha.json`) | Home Assistant ([home-assistant.yaml](home-assistant.yaml)) every 10 minutes and when you come or go | `{"home": true, "t": 1800000000}` |
+| `/ext/apps_data/js_apps/net.leozh.onair_home/flight.json` (`/ext/data/flight.json`) | Home Assistant ([home-assistant-flight.yaml](home-assistant-flight.yaml)) every 3 to 15 minutes around a TripIt flight | the flight's live status from FlightAware; see [Live flight status](#live-flight-status). The app reads it every 30 s, only while you're away and the Mac is off |
 | `/ext/user_assets/net.leozh.onair_home/look-a/` or `look-b/` (the app's own folder, drawn by relative path) | On Air, when the theme, idle words, tag or icon change (`HomeLookSync.swift`) | the theme's idle screen, taken apart (`BarHomeLook.swift`), and `look.json` with its key |
 
 `look` in state.json says which folder holds the current theme and how to put the clock in:
@@ -41,10 +42,61 @@ a look they're On Air's plain ones. Everything on screen is printable ASCII.
   `{time}` to fill. `soon.prefix` goes before the bar's own countdown (IN, or a theme's word when
   it leaves room); `now.until` and `inFlight.until` are line 2 (`TIL {time}`). Screens that
   don't check out are dropped and the rest of the look stays.
+- `screens.live`: the live flight screen's `craft` (`craft.png` in the folder, with its size
+  `cw` x `ch`, at most 12 x 7) and its `landed`, `cancelled` and `diverted` words. `colors` adds
+  `alert1` and `alert2`, the theme's alert colours. Without `live` the app flies its own plain
+  airliner and says LANDED, CANCELED and DIVERTED.
 
-A flight keeps its flight screen until it leaves (never the countdown), then shows the theme's
-in-flight words with the route and the landing time taking turns, while Home Assistant says
-you're home. Away, it's the idle screen, as for meetings.
+A flight in the calendar keeps its flight screen until it leaves (never the countdown), then
+shows the theme's in-flight words with the route and the landing time taking turns, while Home
+Assistant says you're home. Away, it's the live flight screen below when Home Assistant tracks
+the flight, and the idle screen otherwise.
+
+## Live flight status
+
+While you're away and the Mac is off, the bar shows your flight as it happens, so whoever is
+home can follow it. Home Assistant's [home-assistant-flight.yaml](home-assistant-flight.yaml)
+finds your next flight in TripIt, asks FlightAware AeroAPI about it, and writes `flight.json`.
+The app shows it from 3 hours before departure to an hour after landing, in the theme's look:
+
+| Phase | Line 1 | Line 2 (one item every 5 s) |
+|---|---|---|
+| Before it leaves | the theme's flight words with the departure time (SHUTTLE, then DEP 9:40), beside the flight icon | ON TIME or DELAYED 25 (DELAY 25 where that doesn't fit, 1:25 from an hour) in the soon colour; GATE C12 (or TERM 4); the route; the flight number |
+| Taxiing and in the air | the origin, the route line with the theme's craft at the flight's progress (flown part solid, the rest dotted), the destination | the theme's in-flight words (AT WARP), altitude (35,000 FT), ground speed (512 MPH), the plane (737-800), miles to go (339 MI TO GO), LANDS 11:20 |
+| Landed, for an hour | the theme's landed words (DOCKED, then LANDED) | AT 11:24, BAGS 5, GATE B7 |
+| Cancelled or diverted | CANCELED or DIVERTED (or the theme's words) in the alert colour | the route and the flight number, in the second alert colour |
+
+Times are the bar's own time zone, which is home's. Data more than 15 minutes old (Home
+Assistant couldn't reach FlightAware, or is down) stays up with a 2 x 2 mark in the soon colour
+in the top right corner; data more than 6 hours old isn't shown. A missing or broken
+`flight.json` keeps the last good one. Home, or with the Mac on, nothing changes.
+
+`flight.json` is compact ASCII JSON, Unix seconds, `null` where FlightAware has nothing:
+
+| Field | What it is |
+|---|---|
+| `v`, `t`, `stale` | format 1; when the data came from FlightAware; `true` when the latest poll failed and this is the last good data |
+| `id`, `from`, `to`, `route` | the flight number shown (FlightAware's, ZZ1012), the airports (IATA) and `SEA-SFO` |
+| `st` | `scheduled`, `delayed` (15 minutes or more), `departed` (left the gate), `en_route`, `landed`, `arrived` (at the gate), `cancelled` or `diverted` |
+| `so`, `eo`, `ao` | scheduled, estimated and actual gate departure (out) |
+| `sf`, `ef`, `af` | takeoff (off) |
+| `sn`, `en`, `an` | landing (on) |
+| `si`, `ei`, `ai` | gate arrival (in) |
+| `dly`, `adly` | departure and arrival delay, minutes |
+| `pct`, `mi`, `flown`, `togo` | progress (%), the filed route's statute miles, miles flown and to go |
+| `alt`, `mph`, `hdg` | altitude (feet), ground speed (mph) and heading (degrees), in the air |
+| `type`, `tname`, `reg` | the ICAO type (E145), its short name (EMBRAER 145) and the registration |
+| `gate`, `term`, `agate`, `aterm`, `bag` | origin gate and terminal, destination gate and terminal, baggage claim |
+
+To try it without a flight, write a made-up `flight.json` (Mac off, `ha.json` saying away):
+
+```sh
+now=$(date +%s)
+printf '{"v":1,"t":%d,"id":"ZZ123","from":"SEA","to":"SFO","route":"SEA-SFO","st":"en_route","so":%d,"af":%d,"en":%d,"pct":40,"alt":35000,"mph":512,"tname":"737-800","mi":679,"togo":407}' \
+  "$now" "$((now-3600))" "$((now-3000))" "$((now+3300))" |
+  curl -sS -X POST -H "X-API-Token: $BAR_KEY" --data-binary @- \
+  "$BAR/api/storage/write?path=/ext/apps_data/js_apps/net.leozh.onair_home/flight.json"
+```
 
 ## How it draws
 
@@ -72,9 +124,16 @@ minutes and puts them back; quitting and reopening On Air does it at once (30 s 
 ## Build and test
 
 ```
-node OnAirApp/BarApp/test.js     # the app's logic against a fake bar
-OnAirApp/BarApp/pack.sh          # OnAirApp/build/net.leozh.onair_home.tgz (ustar, no AppleDouble files)
+node OnAirApp/BarApp/test.js                # the app's logic against a fake bar
+python3 OnAirApp/BarApp/test-flight-ha.py   # home-assistant-flight.yaml, offline (PyYAML, Jinja2)
+OnAirApp/BarApp/pack.sh                     # OnAirApp/build/net.leozh.onair_home.tgz (ustar, no AppleDouble files)
 ```
+
+`test-flight-ha.py` runs the package's automation and script minute by minute through Jinja2's
+sandbox with Home Assistant's template functions, a made-up TripIt calendar and made-up AeroAPI
+answers (`fixtures/aeroapi/`, shaped like real ones): finding the flight, the poll cadence, every
+phase of `flight.json`, a failed poll, a connection, and the aircraft table matching
+`AircraftTypes.swift`.
 
 `look-tng.json` is On Air's own `look` for TNG, which `test.js` feeds the app.
 `BarHomeLookTests` fails when it goes out of date; refresh it with

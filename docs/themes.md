@@ -130,13 +130,14 @@ the plain default.
 | `colors.platforms` | The app name under ON AIR, per app (`zoom`, `teams`, `meet`, `slack`, `facetime`, `other`) |
 | `text.onAir`, `until`, `soon`, `next`, `dnd1`, `dnd2`, `focus` | The words. `{time}` and `{minutes}` fill in. Each but `until` takes a string, or a list of two turns that take turns every few seconds, the first first (`dnd1` and `dnd2` turn together). |
 | `text.flight` | The next screen for a flight (default `DEP {time}`; `{time}` is when it leaves). Line 2 is the route and the flight number, taking turns. |
-| `text.meeting`, `text.inFlight` | On Air Home (Mac-off mode): line 1 while a meeting is on (default IN MEETING), and during a flight (IN FLIGHT) |
+| `text.meeting`, `text.inFlight` | On Air Home (Mac-off mode): line 1 while a meeting is on (default IN MEETING), and during a flight (IN FLIGHT). `inFlight` also opens line 2's turns on the live in-flight screen. |
+| `text.landed`, `text.cancelled`, `text.diverted` | On Air Home's live flight screen (Home Assistant's `flight.json`): line 1 for an hour after landing (default LANDED), and when the flight is cancelled or diverted (CANCELED, DIVERTED, in the alert colours `alert.color1` and `color2`). A string or two turns; they sit beside the `flight` icon with 3 pixels kept on the right for the stale mark, so about 8 letters. |
 | `text.idle1` | The idle screen's words. Settings can override them. |
 | `text.idle2` | Line 2 of the idle screen. A list takes turns. `{clock}` and `{tag}` fill in. |
 | `text.tag` | What `{tag}` shows. Settings can override it. |
 | `images` | Pixel art: `rows` of characters with a `palette` (`.` is see-through), or `file` for a PNG in the theme folder. Up to 72 x 16. |
 | `tints.focus` | Recolours the built-in Focus moon |
-| `icons` | Swaps a screen's icon for one of the theme's images: `focus` (Do Not Disturb and Focus), `dnd` (Do Not Disturb only), `alert`, `next`, `soon`, `flight`, or an app (`zoom`, `teams`, `meet`, `slack`, `facetime`, `other`). For `next`, `soon`, `dnd` and `flight`, an image narrower than 16 pixels moves the words to 2 pixels from its edge, which gives them room. |
+| `icons` | Swaps a screen's icon for one of the theme's images: `focus` (Do Not Disturb and Focus), `dnd` (Do Not Disturb only), `alert`, `next`, `soon`, `flight`, or an app (`zoom`, `teams`, `meet`, `slack`, `facetime`, `other`). For `next`, `soon`, `dnd` and `flight`, an image narrower than 16 pixels moves the words to 2 pixels from its edge, which gives them room. `craft` is the small sprite that moves along the route on On Air Home's live in-flight screen: at most 12 x 7, nose to the right (without it, a plain white airliner, 9 x 5). |
 | `badges.background`, `badges.glyph` | Recolours all the built-in badges (each app's and the flight's), keeping each glyph. A black glyph (`#000000`) is cut out of the badge. |
 | `badges.platforms` | One badge colour per app (`zoom`, ..., `flight`), over `background` |
 | `badges.shape` | An image (16 x 16) for the badges' outline: its white (`#FFFFFF`) pixels take the badge's colour, other colours stay, and the glyph is cut to it |
@@ -174,9 +175,35 @@ So "AWS-SFO offsite planning", "Q4 OKR sync" and "DL 2026 review" stay meetings.
 | Next (inside Settings' next-meeting window) | the theme's `text.flight` with the time it leaves, the `flight` icon, and the route and flight number taking turns on line 2 (FLIGHT when titles are off). It stays up to the time it leaves: a flight never gets the 3-minute warning screen. |
 | During it (Mac on) | nothing changes: On Air draws ON AIR only for a call it detects, so a call from the plane is still ON AIR, and the rest of the time it's the idle screen (you're away anyway). |
 | During it (Mac off, Home Assistant says home) | On Air Home shows the theme's `text.inFlight` with the route and the landing time taking turns |
-| During it (away) | the idle screen, as for meetings |
+| During it (away) | the idle screen, as for meetings, unless Home Assistant follows the flight (below) |
 
 A flight is never announced: no spoken "call in 3 minutes" and no `onair_meeting_soon` event.
+
+### The live flight screen
+
+With [home-assistant-flight.yaml](../OnAirApp/BarApp/home-assistant-flight.yaml), Home Assistant
+follows your next TripIt flight with FlightAware and On Air Home shows it while you're away and
+the Mac is off (the [README](../README.md#live-flight-status) has the setup). Every phase uses
+the theme:
+
+| Phase | Theme fields |
+|---|---|
+| Before it leaves | `text.flight` and the `flight` icon on line 1; `colors.soon` for a delay, `colors.title` for the rest of line 2 |
+| In the air | `icons.craft` on the route line, `colors.next` for the airports and the flown part, a dimmed `colors.title` for the rest; `text.inFlight` first among line 2's turns |
+| Landed | `text.landed` and the `flight` icon |
+| Cancelled, diverted | `text.cancelled`, `text.diverted`, in `alert.color1` with line 2 in `alert.color2` |
+
+The built-in themes:
+
+| Theme | Craft | Landed | Cancelled | Diverted |
+|---|---|---|---|---|
+| Star Trek TNG | a shuttlecraft, 8 x 4 | DOCKED / LANDED | SCRUBBED / CANCELED | REROUTED / DIVERTED |
+| The Matrix | a hovercraft, 9 x 4 | UNPLUGGED / LANDED | GLITCH / CANCELED | DEJA VU / DIVERTED |
+| Klingon | a Bird-of-Prey, 9 x 5 | VICTORY / LANDED | DISHONOR / CANCELED | RETREAT / DIVERTED |
+| James Bond | a business jet, 9 x 5 | IN PLACE / LANDED | ABORTED / CANCELED | EVASIVE / DIVERTED |
+| Borg | a cube, 5 x 5 | COMPLETE / LANDED | FUTILE / CANCELED | ADAPTING / DIVERTED |
+
+On Air sends these with the theme's look (`screens.live`, and `craft.png` in the look's folder).
 
 ## How it reaches the bar
 
@@ -236,4 +263,5 @@ bar 180 seconds after the Mac's last refresh, so the bar never keeps a stale ON 
 With Mac-off mode on (Settings > BUSY Bar > When the Mac sleeps or quits), the bar's own On Air Home app takes over instead
 of that idle screen. On Air puts the current theme's idle screen in the app's folder, and the
 app shows it with a live clock, animation and all, and shows your meetings in the theme's
-colours while you're home. See [`OnAirApp/BarApp/README.md`](../OnAirApp/BarApp/README.md).
+colours while you're home. While you're away and flying, it shows [the live flight
+screen](#the-live-flight-screen) instead. See [`OnAirApp/BarApp/README.md`](../OnAirApp/BarApp/README.md).

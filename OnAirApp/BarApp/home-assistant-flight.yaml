@@ -4,7 +4,7 @@
 #
 # You need:
 #   1. A FlightAware AeroAPI key on the Personal tier (https://www.flightaware.com/aeroapi/portal).
-#      It includes $5 of queries a month; a flight costs about $0.30 to $1.80 (see the README).
+#      It includes $5 of queries a month; a flight costs about $0.40 to $1.80 (see the README).
 #   2. Your TripIt calendar feed in Home Assistant: Settings > Devices & services > Add
 #      integration > Remote Calendar, with the feed URL from TripIt (Settings > Calendar Feed),
 #      named TripIt so the entity is calendar.tripit. A different name: change `calendar` below.
