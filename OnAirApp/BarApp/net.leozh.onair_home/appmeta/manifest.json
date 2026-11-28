@@ -2,8 +2,9 @@
   "format_version": 1,
   "id": "net.leozh.onair_home",
   "name": "On Air Home",
-  "version": "0.3.0",
+  "version": "0.4.1",
   "api_version": "27.16.0",
   "description": "On Air's screens while the Mac is off",
-  "author": "On Air"
+  "author": "On Air",
+  "heap_size_kib": 192
 }

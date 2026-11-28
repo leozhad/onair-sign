@@ -449,7 +449,7 @@ function hex6(color) { return color.slice(0, 7); }
 function dim(color) {
   var out = "#";
   for (var i = 1; i < 7; i += 2) {
-    var v = Math.floor(parseInt(color.substr(i, 2), 16) / 2);
+    var v = Math.floor(parseInt(color.slice(i, i + 2), 16) / 2);
     out += (v < 16 ? "0" : "") + v.toString(16).toUpperCase();
   }
   return out;

@@ -799,6 +799,15 @@ test("a flight from 3 hours out to an hour after landing: one request at a time,
   assert.ok(draws(app.bar).length <= (5 * 3600) / 5 + 60, "at most a draw a tick: " + draws(app.bar).length);
 });
 
+// The bar's JerryScript leaves out ECMAScript's optional Annex B methods: calling one throws
+// "TypeError: Expected a function" on the device only (Node has them), which stopped every tick.
+test("uses no Annex B string methods, which the bar's engine lacks", () => {
+  const banned = /\.(substr|anchor|big|blink|bold|fixed|fontcolor|fontsize|italics|link|small|strike|sub|sup|trimLeft|trimRight)\(/g;
+  const code = SOURCE.replace(/\/\/[^\n]*/g, "");
+  assert.deepEqual(code.match(banned) || [], []);
+  assert.ok(!/\bescape\(|\bunescape\(|__proto__|\.getYear\(|\.setYear\(|\.toGMTString\(/.test(code));
+});
+
 test("the manifest fits the firmware's rules", () => {
   const raw = fs.readFileSync(path.join(DIR, "appmeta/manifest.json"));
   assert.ok(raw.length <= 512, "manifest is at most 512 bytes");
