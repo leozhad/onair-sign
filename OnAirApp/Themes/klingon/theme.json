@@ -54,7 +54,7 @@
       "{clock}"
     ],
     "tag": "Klingon",
-    "onAir": "In Battle",
+    "onAir": ["In Battle", "On Air"],
     "soon": "Battle in {minutes}",
     "next": [
       "Battle",

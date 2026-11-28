@@ -53,7 +53,7 @@
       "{clock}"
     ],
     "tag": "MI6",
-    "onAir": "In Action",
+    "onAir": ["In Action", "On Air"],
     "soon": [
       "M calling",
       "In {minutes} min"

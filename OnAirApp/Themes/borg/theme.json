@@ -46,7 +46,7 @@
       "{clock}"
     ],
     "tag": "Zero One",
-    "onAir": "Linked",
+    "onAir": ["Linked", "On Air"],
     "soon": [
       "Comply",
       "In {minutes} min"

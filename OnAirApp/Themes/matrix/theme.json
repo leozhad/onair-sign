@@ -49,7 +49,7 @@
       "{clock}"
     ],
     "tag": "Zion",
-    "onAir": "Hardline",
+    "onAir": ["Hardline", "On Air"],
     "soon": [
       "Incoming",
       "Call in {minutes}"

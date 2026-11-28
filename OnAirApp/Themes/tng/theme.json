@@ -53,7 +53,7 @@
       "{clock}"
     ],
     "tag": "1701-D",
-    "onAir": "On Screen",
+    "onAir": ["On Screen", "On Air"],
     "soon": [
       "Incoming",
       "In {minutes} min"
