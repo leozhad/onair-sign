@@ -4,6 +4,8 @@ import Foundation
 // while a flight is in the air. Line 1 is the origin, a one-pixel route line with the theme's
 // craft at the flight's progress, and the destination; line 2 takes turns through the stats.
 // The tour shows it with a made-up flight. The sums are main.js's, so both draw the same pixels.
+// shortcut: only the in-air phase, without the stale mark (the tour's data is never stale); add
+// main.js's before-departure, landed, cancelled and diverted cards here if On Air ever previews them.
 
 /// A flight in the air: as much of Home Assistant's flight.json as the live screen shows.
 public struct LiveFlight: Equatable, Sendable {
