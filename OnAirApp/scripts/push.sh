@@ -34,8 +34,11 @@ if [ "$(visibility)" = PUBLIC ]; then
   # GitHub turns git access off for a short while as it applies the change.
   for _ in $(seq 1 24); do git ls-remote -q origin HEAD >/dev/null 2>&1 && break; sleep 5; done
 fi
-if [ $# -eq 0 ]; then
-  git push --follow-tags origin HEAD
-else
-  git push "$@"
-fi
+[ $# -eq 0 ] && set -- --follow-tags origin HEAD
+# Right after a visibility change GitHub can still answer "repository is disabled" for a while,
+# so a failed push is tried again, up to about two minutes, before it counts as failed.
+for try in 1 2 3 4 5 6 7 8 9 10 11 12; do
+  git push "$@" && exit 0
+  [ "$try" = 12 ] && { echo "Push failed." >&2; exit 1; }
+  sleep 10
+done
