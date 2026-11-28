@@ -16,7 +16,8 @@
     "green": "#13F253",
     "warn": "#FF8847",
     "steel": "#D8C8B0",
-    "grip": "#8A3A10"
+    "grip": "#8A3A10",
+    "white": "#FFFFFF"
   },
   "colors": {
     "onAir": "$blood",
@@ -26,17 +27,46 @@
     "title": "$green",
     "focus": "$orange",
     "idle1": "$amber",
-    "idle2": "$green"
+    "idle2": "$green",
+    "focus2": "$amber",
+    "platforms": {
+      "zoom": "$amber",
+      "teams": "$amber",
+      "meet": "$amber",
+      "slack": "$amber",
+      "chime": "$amber",
+      "facetime": "$amber",
+      "other": "$amber"
+    }
   },
   "text": {
-    "dnd1": "Do Not",
-    "dnd2": "Disturb",
+    "dnd1": [
+      "Warrior",
+      "Do not"
+    ],
+    "dnd2": [
+      "On guard",
+      "Disturb"
+    ],
     "idle1": "Qapla'",
     "idle2": [
       "{tag}",
       "{clock}"
     ],
-    "tag": "Klingon"
+    "tag": "Klingon",
+    "onAir": "In Battle",
+    "soon": "Battle in {minutes}",
+    "next": [
+      "Battle",
+      "Next {time}"
+    ],
+    "focus": "Duty",
+    "meeting": "In Battle",
+    "flight": [
+      "Launch",
+      "Dep {time}"
+    ],
+    "inFlight": "Cloaked"
   },
   "images": {
     "emblem": {
@@ -84,6 +114,78 @@
         ".gg..........gg.",
         "................"
       ]
+    },
+    "blade": {
+      "palette": {
+        "W": "$white"
+      },
+      "rows": [
+        "...WWWWWWWWWW...",
+        "..WWWWWWWWWWWW..",
+        ".WWWWWWWWWWWWWW.",
+        "WWWWWWWWWWWWWWWW",
+        "WWWWWWWWWWWWWWWW",
+        "WWWWWWWWWWWWWWWW",
+        "WWWWWWWWWWWWWWWW",
+        "WWWWWWWWWWWWWWWW",
+        "WWWWWWWWWWWWWWWW",
+        "WWWWWWWWWWWWWWWW",
+        "WWWWWWWWWWWWWWWW",
+        ".WWWWWWWWWWWWWW.",
+        "..WWWWWWWWWWWW..",
+        "...WWWWWWWWWW...",
+        ".....WWWWWW.....",
+        ".......WW......."
+      ]
+    },
+    "dagger": {
+      "palette": {
+        "s": "$steel",
+        "S": "$pale",
+        "a": "$amber",
+        "g": "$grip"
+      },
+      "rows": [
+        "...s...",
+        "...s...",
+        "..sSs..",
+        "..sSs..",
+        "s.sSs.s",
+        "sssSsss",
+        ".sssss.",
+        "..sSs..",
+        "...s...",
+        ".aaaaa.",
+        "...g...",
+        "..ggg..",
+        "..ggg..",
+        "..ggg..",
+        "...a...",
+        "..aaa.."
+      ]
+    },
+    "bird-of-prey": {
+      "palette": {
+        "a": "$amber",
+        "R": "$red",
+        "o": "$orange",
+        "g": "$green"
+      },
+      "rows": [
+        "................",
+        "................",
+        "................",
+        "......aRRa......",
+        "......aRRa......",
+        ".....aRRRRa.....",
+        "a...aRRRRRRa...a",
+        "aa.aRRRggRRRa.aa",
+        ".aaRRRRRRRRRRaa.",
+        "..aRRaaooaaRRa..",
+        "..aRa......aRa..",
+        "..aa........aa..",
+        "................"
+      ]
     }
   },
   "idle": {
@@ -108,11 +210,14 @@
     "accent": "$orange"
   },
   "icons": {
-    "focus": "batleth"
+    "focus": "batleth",
+    "soon": "dagger",
+    "flight": "bird-of-prey"
   },
   "badges": {
     "background": "$deep",
-    "glyph": "$amber"
+    "glyph": "$amber",
+    "shape": "blade"
   },
   "alert": {
     "line1": [

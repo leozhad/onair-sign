@@ -28,18 +28,17 @@ final class ContactSheetTests: XCTestCase {
 enum ContactSheet {
     struct Row {
         let label: String
-        let screen: SignScreen
-        /// Moments to draw, in seconds since the screen appeared.
-        let phases: [Double]
+        /// One picture per column: a screen at a moment, in seconds since it appeared.
+        let cells: [(SignScreen, Double)]
     }
 
     static let now = Date(timeIntervalSince1970: 1_800_000_000)   // made up: a Friday morning
 
     static func input(_ theme: SignTheme, call: Platform? = nil, until: Date? = nil, next: Meeting? = nil,
                       title: CleanTitle? = nil, focus: FocusState = .off, home: Bool? = true, alternate: Bool = false,
-                      alert: String? = nil) -> SignInput {
+                      alert: String? = nil, titles: Bool = true) -> SignInput {
         SignInput(now: now, call: call, callUntil: until, next: next, nextTitle: title, focus: focus, showFocus: true,
-                  showNext: true, showTitles: title != nil, soonWindow: 180, nextWindow: 12 * 3600, isHome: home,
+                  showNext: true, showTitles: titles, soonWindow: 180, nextWindow: 12 * 3600, isHome: home,
                   paused: false, alternate: alternate, theme: theme, alert: alert, alertLabel: alert == nil ? nil : "Disk Full")
     }
 
@@ -48,33 +47,37 @@ enum ContactSheet {
                             platform: .zoom, title: "Q4 Budget Review")
         let soon = Meeting(id: "b", start: now.addingTimeInterval(150), end: now.addingTimeInterval(1950),
                            platform: .teams, title: "Roadmap Sync")
+        let trip = Meeting(id: "c", start: now.addingTimeInterval(9000), end: now.addingTimeInterval(16200), platform: .other,
+                           title: "SEA to SFO AS 330", flight: Flight(route: "SEA-SFO", number: "AS 330"))
         let q4 = CleanTitle(display: "Q4 Budget", spoken: "Q4 budget")
         let long = CleanTitle(display: "Quarterly Planning Offsite", spoken: "")
-        func still(_ label: String, _ s: SignScreen) -> Row { Row(label: label, screen: s, phases: [0.2]) }
+        /// Both turns of a screen that alternates (the same screen twice when it doesn't).
+        func turns(_ label: String, _ make: (Bool) -> SignInput) -> Row {
+            Row(label: label, cells: [(SignPlanner.plan(make(false)), 0.2), (SignPlanner.plan(make(true)), 0.2)])
+        }
         func moving(_ label: String, _ s: SignScreen) -> Row {
             let step = max(s.cycleSeconds, 0.6)
             let start = s.effect?.kind == .barrel ? s.loopSeconds * 0.66 : 0.4
-            return Row(label: label, screen: s, phases: [start, start + step, start + 2 * step])
+            return Row(label: label, cells: [(s, start), (s, start + step), (s, start + 2 * step)])
         }
         var rows = [
             moving("Idle", SignPlanner.plan(input(t))),
             moving("Away (Home Assistant)", SignPlanner.plan(input(t, home: false))),
             moving("Away (Mac asleep)", SignPlanner.away(input(t))),
-            still("Next, with title", SignPlanner.plan(input(t, next: later, title: q4))),
-            still("Next, titles off", SignPlanner.plan(input(t, next: later))),
-            still("Next, long title", SignPlanner.plan(input(t, next: later, title: long))),
-            Row(label: "Soon (blinks)", screen: SignPlanner.plan(input(t, next: soon, title: CleanTitle(display: "Roadmap", spoken: ""))),
-                phases: [0.2, 0.7]),
+            turns("Next, with title") { input(t, next: later, title: q4, alternate: $0) },
+            turns("Next, titles off") { input(t, next: later, alternate: $0, titles: false) },
+            turns("Next, long title") { input(t, next: later, title: long, alternate: $0) },
+            turns("Soon") { input(t, next: soon, title: CleanTitle(display: "Roadmap", spoken: ""), alternate: $0) },
+            turns("Next: flight") { input(t, next: trip, title: q4, alternate: $0) },
+            turns("Flight, titles off") { input(t, next: trip, alternate: $0, titles: false) },
         ]
         for p in Platform.allCases {
-            rows.append(still("On a call: \(p.rawValue)", SignPlanner.plan(input(t, call: p, until: now.addingTimeInterval(1800)))))
+            rows.append(turns("On a call: \(p.rawValue)") { input(t, call: p, until: now.addingTimeInterval(1800), alternate: $0) })
         }
-        rows.append(still("On a call: until", SignPlanner.plan(input(t, call: .zoom, until: now.addingTimeInterval(1800), alternate: true))))
-        rows.append(still("Do Not Disturb", SignPlanner.plan(input(t, focus: FocusState(isOn: true, name: "Do Not Disturb")))))
-        rows.append(still("Focus: Work", SignPlanner.plan(input(t, focus: FocusState(isOn: true, name: "Work")))))
+        rows.append(turns("Do Not Disturb") { input(t, focus: FocusState(isOn: true, name: "Do Not Disturb"), alternate: $0) })
+        rows.append(turns("Focus: Work") { input(t, focus: FocusState(isOn: true, name: "Work"), alternate: $0) })
         rows.append(moving("Page alert", SignPlanner.plan(input(t, alert: "Sev 2"))))
-        // Animated screens may have moved on: draw the still ones as still and the rest as planned.
-        return rows.map { r in r.screen.isAnimated || r.label.hasPrefix("Soon") ? r : Row(label: r.label, screen: r.screen, phases: [0.2]) }
+        return rows
     }
 
     // MARK: Drawing
@@ -83,7 +86,7 @@ enum ContactSheet {
 
     static func png(title: String, rows: [Row], icons: [String: PixelIcon]) -> Data? {
         let screenW = SignGeometry.width * scale, screenH = SignGeometry.height * scale
-        let columns = rows.map(\.phases.count).max() ?? 1
+        let columns = rows.map(\.cells.count).max() ?? 1
         let width = labelWidth + columns * (screenW + gap)
         let height = top + rows.count * (screenH + gap)
         guard let ctx = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
@@ -103,8 +106,8 @@ enum ContactSheet {
         for (n, row) in rows.enumerated() {
             let y0 = top + n * (screenH + gap)
             text(row.label, x: 16, yFromTop: y0 + screenH / 2 + 7, size: 18)
-            for (c, phase) in row.phases.enumerated() {
-                let px = SignRenderer.render(row.screen, icons: icons, phase: phase)
+            for (c, cell) in row.cells.enumerated() {
+                let px = SignRenderer.render(cell.0, icons: icons, phase: cell.1)
                 let x0 = labelWidth + c * (screenW + gap)
                 for y in 0..<SignGeometry.height {
                     for x in 0..<SignGeometry.width {

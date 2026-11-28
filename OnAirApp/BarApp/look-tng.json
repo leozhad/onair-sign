@@ -19,11 +19,11 @@
     "y" : 9
   },
   "colors" : {
-    "next" : "#F4F4F4FF",
+    "next" : "#FF9933FF",
     "onAir" : "#FF2E2EFF",
-    "onAirUntil" : "#CFCFCFFF",
-    "soon" : "#FFB020FF",
-    "title" : "#8DBBFFFF"
+    "onAirUntil" : "#FFCC99FF",
+    "soon" : "#FFCC66FF",
+    "title" : "#9999FFFF"
   },
   "dir" : "look-a/",
   "h24" : false,

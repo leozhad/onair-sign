@@ -16,17 +16,35 @@
     "silverShade": "#A3AAB5",
     "gold": "#E9AE2E",
     "redAlert": "#FF2E2E",
-    "alertDim": "#2A0606"
+    "alertDim": "#2A0606",
+    "anakiwa": "#99CCFF",
+    "goldenTanoi": "#FFCC66",
+    "seafoam": "#66CCAA",
+    "lime": "#99DD66",
+    "cutout": "#000000",
+    "white": "#FFFFFF",
+    "hull": "#D8DCE4",
+    "hullShade": "#8C93A0"
   },
   "colors": {
     "onAir": "$redAlert",
-    "onAirUntil": "#CFCFCF",
-    "soon": "#FFB020",
-    "next": "#F4F4F4",
-    "title": "#8DBBFF",
-    "focus": "#8E8CFF",
+    "onAirUntil": "$tanoi",
+    "soon": "$goldenTanoi",
+    "next": "$neonCarrot",
+    "title": "$melrose",
+    "focus": "$melrose",
     "idle1": "$neonCarrot",
-    "idle2": "$melrose"
+    "idle2": "$melrose",
+    "focus2": "$lilac",
+    "platforms": {
+      "zoom": "$anakiwa",
+      "teams": "$melrose",
+      "meet": "$seafoam",
+      "slack": "$hopbush",
+      "chime": "$tanoi",
+      "facetime": "$lime",
+      "other": "$neonCarrot"
+    }
   },
   "text": {
     "idle1": "Ready Room",
@@ -34,7 +52,31 @@
       "{tag}",
       "{clock}"
     ],
-    "tag": "1701-D"
+    "tag": "1701-D",
+    "onAir": "On Screen",
+    "soon": [
+      "Incoming",
+      "In {minutes} min"
+    ],
+    "next": [
+      "Briefing",
+      "Next {time}"
+    ],
+    "dnd1": [
+      "Shields",
+      "Do not"
+    ],
+    "dnd2": [
+      "Up",
+      "Disturb"
+    ],
+    "focus": "Engaged",
+    "meeting": "On Duty",
+    "flight": [
+      "Shuttle",
+      "Dep {time}"
+    ],
+    "inFlight": "At Warp"
   },
   "images": {
     "combadge": {
@@ -125,6 +167,78 @@
         "..ffffffffffff..",
         "................"
       ]
+    },
+    "lcars-pill": {
+      "palette": {
+        "W": "$white"
+      },
+      "rows": [
+        ".....WWWWWWWWWWW",
+        "...WWWWWWWWWWWWW",
+        "..WWWWWWWWWWWWWW",
+        ".WWWWWWWWWWWWWWW",
+        ".WWWWWWWWWWWWWWW",
+        "WWWWWWWWWWWWWWWW",
+        "WWWWWWWWWWWWWWWW",
+        "WWWWWWWWWWWWWWWW",
+        "WWWWWWWWWWWWWWWW",
+        "WWWWWWWWWWWWWWWW",
+        "WWWWWWWWWWWWWWWW",
+        ".WWWWWWWWWWWWWWW",
+        ".WWWWWWWWWWWWWWW",
+        "..WWWWWWWWWWWWWW",
+        "...WWWWWWWWWWWWW",
+        ".....WWWWWWWWWWW"
+      ]
+    },
+    "shields": {
+      "palette": {
+        "b": "$melrose",
+        "a": "$anakiwa",
+        "s": "$hull",
+        "n": "$hopbush"
+      },
+      "rows": [
+        "................",
+        ".....bbbbbb.....",
+        "...bb......bb...",
+        "..b..........b..",
+        ".b............b.",
+        ".a...ssssss...a.",
+        "a..ssssssssss..a",
+        "a....ssssss....a",
+        "a......ss......a",
+        "a..nnnn..nnnn..a",
+        ".a....ssss....a.",
+        ".b............b.",
+        "..b..........b..",
+        "...bb......bb...",
+        ".....bbbbbb.....",
+        "................"
+      ]
+    },
+    "shuttle": {
+      "palette": {
+        "h": "$hull",
+        "d": "$hullShade",
+        "w": "$anakiwa",
+        "o": "$neonCarrot",
+        "n": "$melrose"
+      },
+      "rows": [
+        "................",
+        "................",
+        "................",
+        ".hhhhhh.........",
+        ".hhhhhhhhh......",
+        ".hhhhhhhhhhh....",
+        ".hhhhhhhhhhhhw..",
+        ".hhhhhhhhhhhhhw.",
+        ".oooooooooooooo.",
+        ".ddddddddddddd..",
+        "..nnnnnnnnnnn...",
+        "................"
+      ]
     }
   },
   "idle": {
@@ -159,7 +273,10 @@
     "accent": "$neonCarrot"
   },
   "icons": {
-    "focus": "padd"
+    "focus": "padd",
+    "soon": "combadge",
+    "dnd": "shields",
+    "flight": "shuttle"
   },
   "alert": {
     "line1": [
@@ -180,6 +297,20 @@
         "#2A0000"
       ],
       "loopSeconds": 1.2
+    }
+  },
+  "badges": {
+    "shape": "lcars-pill",
+    "glyph": "$cutout",
+    "platforms": {
+      "zoom": "$anakiwa",
+      "teams": "$melrose",
+      "meet": "$seafoam",
+      "slack": "$hopbush",
+      "chime": "$tanoi",
+      "facetime": "$lime",
+      "other": "$neonCarrot",
+      "flight": "$neonCarrot"
     }
   }
 }

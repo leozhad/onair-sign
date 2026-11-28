@@ -49,8 +49,8 @@ var STAND_IN_RETRY = 30;        // s: after On Air's screen refuses the stand-in
 
 // Star Trek TNG colours and pixel art, from On Air's Themes/tng/theme.json and SignIcons.
 var C = {
-  onAir: "#FF2E2EFF", onAirUntil: "#CFCFCFFF", soon: "#FFB020FF", next: "#F4F4F4FF",
-  title: "#8DBBFFFF", idle1: "#FF9933FF", idle2: "#9999FFFF"
+  onAir: "#FF2E2EFF", onAirUntil: "#FFCC99FF", soon: "#FFCC66FF", next: "#FF9933FF",
+  title: "#9999FFFF", idle1: "#FF9933FF", idle2: "#9999FFFF"
 };
 var COMBADGE = xpm([
   "......SS......",

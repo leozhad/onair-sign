@@ -165,7 +165,7 @@ test("the 3-minute warning counts down on the bar itself", async () => {
   const d = lastDraw(bar);
   assert.equal(byId(d, "line1").text, "IN");
   assert.deepEqual(byId(d, "count"), { id: "count", type: "countdown", timestamp: String(T0 + 150),
-    direction: "time_left", show_hours: "when_non_zero", color: "#FFB020FF", x: 31, y: 0, align: "top_left",
+    direction: "time_left", show_hours: "when_non_zero", color: "#FFCC66FF", x: 31, y: 0, align: "top_left",
     display: "front" });
   assert.equal(byId(d, "line2").text, "Q4 BUDGET");
 });
@@ -426,7 +426,7 @@ test("meeting screens take the theme's colours", async () => {
   assert.equal(byId(lastDraw(bar), "line1").color, TNG_LOOK.colors.onAir);
   const look = Object.assign({}, TNG_LOOK, { colors: { onAir: "#00FF00FF", title: "nope" } });
   const app = await boot({ "state.json": withLook(look, { meetings: [meeting(T0 + 300, T0 + 900)] }), "ha.json": homeFile(true) });
-  assert.equal(byId(lastDraw(app.bar), "line2").color, "#8DBBFFFF", "a bad colour keeps TNG's");
+  assert.equal(byId(lastDraw(app.bar), "line2").color, "#9999FFFF", "a bad colour keeps TNG's");
   await at(app, T0 + 310);
   assert.equal(byId(lastDraw(app.bar), "line1").color, "#00FF00FF");
 });
