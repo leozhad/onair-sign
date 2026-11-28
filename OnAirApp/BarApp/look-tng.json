@@ -19,6 +19,8 @@
     "y" : 9
   },
   "colors" : {
+    "alert1" : "#FF2E2EFF",
+    "alert2" : "#F4F4F4FF",
     "next" : "#FF9933FF",
     "onAir" : "#FF2E2EFF",
     "onAirUntil" : "#FFCC99FF",
@@ -45,6 +47,23 @@
         "AT WARP"
       ],
       "x" : 18
+    },
+    "live" : {
+      "cancelled" : [
+        "SCRUBBED",
+        "CANCELED"
+      ],
+      "ch" : 4,
+      "craft" : "craft.png",
+      "cw" : 8,
+      "diverted" : [
+        "REROUTED",
+        "DIVERTED"
+      ],
+      "landed" : [
+        "DOCKED",
+        "LANDED"
+      ]
     },
     "next" : {
       "icon" : "app",

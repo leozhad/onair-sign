@@ -68,9 +68,28 @@
       "Transwarp",
       "Dep {time}"
     ],
-    "inFlight": "In Conduit"
+    "inFlight": "In Conduit",
+    "landed": ["Complete", "Landed"],
+    "cancelled": ["Futile", "Canceled"],
+    "diverted": ["Adapting", "Diverted"]
   },
   "images": {
+    "cube-mini": {
+      "palette": {
+        "t": "$hullTop",
+        "f": "$hullLeft",
+        "r": "$hullRight",
+        "g": "$mid",
+        "G": "$alcove"
+      },
+      "rows": [
+        ".tttt",
+        "ttttr",
+        "ffgfr",
+        "fGffr",
+        "ffff."
+      ]
+    },
     "cube": {
       "palette": {
         "t": "$hullTop",
@@ -176,7 +195,8 @@
   "icons": {
     "focus": "alcove",
     "next": "cube-small",
-    "flight": "cube-small"
+    "flight": "cube-small",
+    "craft": "cube-mini"
   },
   "badges": {
     "background": "$badge",

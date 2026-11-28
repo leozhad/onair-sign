@@ -44,6 +44,9 @@ public struct SignTheme: Equatable, Sendable {
         public var meeting = ["IN MEETING"]
         /// The next screen for a flight ({time} is when it leaves), and On Air Home's screen during one.
         public var flight = ["DEP {time}"], inFlight = ["IN FLIGHT"]
+        /// On Air Home's live flight screen (Home Assistant's flight.json): line 1 after landing,
+        /// and when the flight is cancelled or diverted.
+        public var landed = ["LANDED"], cancelled = ["CANCELED"], diverted = ["DIVERTED"]
         public var idle1 = "READY", idle2 = ["{clock}"], tag = ""
         public init() {}
     }
@@ -121,6 +124,7 @@ public struct SignTheme: Equatable, Sendable {
     public var speech = Speech()
     /// Swaps a screen's icon for one of the theme's images: "focus", "dnd", "alert", "next",
     /// "soon", "flight", or an app ("zoom", "teams", "meet", "slack", "facetime", "other").
+    /// "craft" is the small sprite that moves along the route on the live in-flight screen.
     public var icons: [String: String] = [:]
     /// Screens whose words start beside a narrow icon (see SignPlanner.textX).
     public static let narrowIconScreens: Set<String> = ["dnd", "next", "soon", "flight"]
@@ -296,6 +300,7 @@ public enum ThemeLoader {
             try turns("onAir", \.onAir); try turns("soon", \.soon); try turns("next", \.next)
             try turns("dnd1", \.dnd1); try turns("dnd2", \.dnd2); try turns("focus", \.focus)
             try turns("meeting", \.meeting); try turns("flight", \.flight); try turns("inFlight", \.inFlight)
+            try turns("landed", \.landed); try turns("cancelled", \.cancelled); try turns("diverted", \.diverted)
             set("until", \.until); set("idle1", \.idle1); set("tag", \.tag)
             if let v = x["idle2"] as? String { t.text.idle2 = [v] }
             if let v = x["idle2"] as? [String], !v.isEmpty { t.text.idle2 = v }
@@ -339,10 +344,13 @@ public enum ThemeLoader {
         }
         if let app = root["app"] as? [String: Any] { t.accent = try color(app["accent"], "app.accent") }
 
-        let screens = ["focus", "dnd", "alert", "next", "soon", "flight"] + Platform.allCases.map(\.rawValue)
+        let screens = ["focus", "dnd", "alert", "next", "soon", "flight", "craft"] + Platform.allCases.map(\.rawValue)
         for (key, value) in (root["icons"] as? [String: Any]) ?? [:] {
             guard screens.contains(key) else { throw ThemeError.invalid("icons: \(key) isn't one of \(screens)") }
-            guard let name = value as? String, t.images[name] != nil else { throw ThemeError.invalid("icons.\(key): no such image") }
+            guard let name = value as? String, let image = t.images[name] else { throw ThemeError.invalid("icons.\(key): no such image") }
+            if key == "craft", image.width > 12 || image.height > 7 {
+                throw ThemeError.invalid("icons.craft: \(name) is \(image.width) x \(image.height); the route has room for 12 x 7")
+            }
             t.icons[key] = name
         }
         if let b = root["badges"] as? [String: Any] {

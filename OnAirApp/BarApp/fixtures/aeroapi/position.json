@@ -1,0 +1,65 @@
+{
+ "ident": "ZZZ1012",
+ "ident_icao": "ZZZ1012",
+ "ident_iata": "ZZ1012",
+ "fa_flight_id": "ZZZ1012-1799990000-airline-0001p",
+ "actual_off": "2027-01-15T18:50:00Z",
+ "actual_on": null,
+ "foresight_predictions_available": true,
+ "predicted_out": null,
+ "predicted_off": null,
+ "predicted_on": null,
+ "predicted_in": null,
+ "predicted_out_source": null,
+ "predicted_off_source": null,
+ "predicted_on_source": null,
+ "predicted_in_source": null,
+ "origin": {
+  "code": "KSEA",
+  "code_icao": "KSEA",
+  "code_iata": "SEA",
+  "code_lid": "SEA",
+  "timezone": "America/Los_Angeles",
+  "name": "Seattle-Tacoma Intl",
+  "city": "Seattle",
+  "airport_info_url": "/airports/KSEA"
+ },
+ "destination": {
+  "code": "KSFO",
+  "code_icao": "KSFO",
+  "code_iata": "SFO",
+  "code_lid": "SFO",
+  "timezone": "America/Los_Angeles",
+  "name": "San Francisco Intl",
+  "city": "San Francisco",
+  "airport_info_url": "/airports/KSFO"
+ },
+ "first_position_time": "2027-01-15T18:30:00Z",
+ "last_position": {
+  "fa_flight_id": "ZZZ1012-1799990000-airline-0001p",
+  "altitude": 370,
+  "altitude_change": "-",
+  "groundspeed": 445,
+  "heading": 182,
+  "latitude": 44.5,
+  "longitude": -122.7,
+  "timestamp": "2027-01-15T19:10:00Z",
+  "update_type": "A"
+ },
+ "bounding_box": [
+  47.45,
+  -122.39,
+  45.0,
+  -122.6
+ ],
+ "ident_prefix": null,
+ "aircraft_type": "E145",
+ "waypoints": [
+  47.45,
+  -122.31,
+  46.0,
+  -122.5,
+  37.62,
+  -122.38
+ ]
+}

@@ -4,12 +4,18 @@
 //   /ext/data/state.json  from On Air every 60 s (Unix seconds):
 //     {v, hb, online, theme, soon, next, meetings: [{label, start, end, platform}]}
 //   /ext/data/ha.json     from Home Assistant every 10 minutes and when you come or go: {home, t}
+//   /ext/data/flight.json from Home Assistant every 2 to 5 minutes around a TripIt flight
+//     (home-assistant-flight.yaml, FlightAware AeroAPI): {v, t, stale, id, from, to, st, so..ai, ...}
 // While On Air's heartbeat is fresh, the app keeps a stand-in up, the idle screen, at priority 20.
 // On Air draws at 50 and always wins, so the stand-in shows only in gaps in On Air's own screen
 // (Pause, a mode switch) instead of the launcher's "Loading...". When On Air refuses it (409),
 // the app tries again only every 30 s, and it never clears anything while the Mac is on.
 // When the heartbeat is stale and you're home, the app shows the meetings On Air last sent, or
-// the idle screen. When you're away, or Home Assistant hasn't said, it shows the idle screen.
+// the idle screen. When you're away, or Home Assistant hasn't said, it shows the idle screen, or
+// the live flight screen from 3 hours before departure to an hour after landing: the departure
+// time, delay and gate; then the craft moving along the route with altitude, speed, plane type,
+// miles to go and landing time taking turns; then the landing time and baggage claim. Data older
+// than 15 minutes stays up with a small stale mark in the top right corner.
 //
 // The idle screen is the one of the theme On Air last used, when state.json has its `look`
 // (BarHomeLook.swift): On Air puts the files in this app's own folder (look-a/ or look-b/), and
@@ -47,11 +53,18 @@ var FLIP_GIVE_UP_MS = 5000;     // and after this long, leave it to the next tic
 var FLIP_QUIET_MS = 1500;       // ticks start no reads this close before the minute's redraw
 var STAND_IN_RETRY = 30;        // s: after On Air's screen refuses the stand-in, wait this long
 var TURN_SECONDS = 10;          // a meeting screen's two turns of words take this long each
+var READ_FLIGHT_EVERY = 30;     // s: flight.json, read only while you're away and the Mac is off
+var FLIGHT_BEFORE = 3 * 3600;   // the live flight screen starts this long before departure
+var FLIGHT_AFTER = 3600;        // and ends this long after landing
+var FLIGHT_STALE_AFTER = 900;   // data older than this shows with the stale mark
+var FLIGHT_GIVE_UP = 6 * 3600;  // and older than this isn't shown at all
+var STAT_SECONDS = 5;           // the live flight screen's line 2 turns this often
+var MARK = 3;                   // px kept on the right of line 1 for the stale mark
 
 // Star Trek TNG colours and pixel art, from On Air's Themes/tng/theme.json and SignIcons.
 var C = {
   onAir: "#FF2E2EFF", onAirUntil: "#FFCC99FF", soon: "#FFCC66FF", next: "#FF9933FF",
-  title: "#9999FFFF", idle1: "#FF9933FF", idle2: "#9999FFFF"
+  title: "#9999FFFF", idle1: "#FF9933FF", idle2: "#9999FFFF", alert1: "#FF2E2EFF", alert2: "#F4F4F4FF"
 };
 var COMBADGE = xpm([
   "......SS......",
@@ -113,6 +126,11 @@ var SCREENS = {
   flight: { icon: "app", x: 18, words: ["DEP {time}"] },
   inFlight: { icon: "app", x: 18, words: ["IN FLIGHT"], until: "TIL {time}" }
 };
+// The live flight screen without a theme's: its words, and an airliner from the side, nose right
+// (SignIcons.craft in On Air). Before departure it uses the flight screen above, in the air the
+// in-flight words.
+var LIVE = { craft: "", cw: 0, ch: 0, landed: ["LANDED"], cancelled: ["CANCELED"], diverted: ["DIVERTED"] };
+var CRAFT_ROWS = ["#........", "##.......", "#########", ".#######.", "...##...."];
 var EDGE = ["..xxxxxxxxxxxx..", ".xxxxxxxxxxxxxx."];
 var FULL = "xxxxxxxxxxxxxxxx";
 var badges = {};
@@ -138,6 +156,8 @@ var shownAnim = "";             // the look key of the moving theme screen on di
 var flipAt = 0;                 // ms: when the minute's redraw is due; 0 when none is set
 var flipSeq = 0;                // the number of the minute's redraw that counts
 var standInAfter = 0;           // no stand-in draw before this (s): On Air's screen refused the last
+var flightData = null;          // the last good flight.json
+var flightReadAt = -Infinity;
 
 function nowSec() { return Math.floor(Date.now() / 1000); }
 
@@ -255,9 +275,24 @@ function screensFrom(sc) {
 
 // state.look, checked: null unless every part the app uses is there and the right type. Its
 // screens go on their own when they don't check out.
+// look.screens.live, checked: null unless the craft and every list of words are the right types.
+function liveFrom(l) {
+  var keys = ["landed", "cancelled", "diverted"], i, j;
+  if (!l || typeof l !== "object" || typeof l.craft !== "string") return null;
+  if (l.craft !== "" && !/^[a-z0-9-]{1,32}\.png$/.test(l.craft)) return null;
+  if (l.craft !== "" && !(l.cw >= 1 && l.cw <= 12 && l.ch >= 1 && l.ch <= 7)) return null;
+  for (i = 0; i < keys.length; i++) {
+    var w = l[keys[i]];
+    if (!Array.isArray(w) || w.length < 1 || w.length > 2) return null;
+    for (j = 0; j < w.length; j++) if (typeof w[j] !== "string" || w[j].length > 24 || !/^[\x20-\x7E]+$/.test(w[j])) return null;
+  }
+  return l;
+}
+
 function lookFrom(s) {
   var l = s && s.look, i;
   if (l && l.screens !== undefined && !screensFrom(l.screens)) delete l.screens;
+  if (l && l.screens && l.screens.live !== undefined && !liveFrom(l.screens.live)) delete l.screens.live;
   if (!l || l.v !== 1 || typeof l.key !== "string" || typeof l.dir !== "string" || !/^look-[ab]\/$/.test(l.dir)) {
     return null;
   }
@@ -371,6 +406,144 @@ function meetingScreen(kind, m, now) {
     text("line2", label, c.title, x, 9, 72 - x)]);
 }
 
+// ---- The live flight screen (flight.json from Home Assistant) ----
+
+// flight.json, checked: null unless it has a version, a time, a status and a departure.
+function flightFrom(f) {
+  if (!f || typeof f !== "object" || f.v !== 1 || typeof f.t !== "number" || typeof f.st !== "string") return null;
+  return when(f.so, f.sf, f.eo, f.ef) ? f : null;
+}
+
+// The first of these that is a time (Unix seconds), or 0.
+function when() {
+  for (var i = 0; i < arguments.length; i++) if (typeof arguments[i] === "number" && arguments[i] > 0) return arguments[i];
+  return 0;
+}
+
+// From 3 hours before departure to an hour after landing (or after it was due to land).
+function flightWindow(f) {
+  var leaves = when(f.so, f.sf, f.eo, f.ef);
+  var lands = when(f.an, f.ai, f.en, f.ei, f.sn, f.si) || leaves + 6 * 3600;
+  return [leaves - FLIGHT_BEFORE, lands + FLIGHT_AFTER];
+}
+
+// The flight to show now: one in its window whose data isn't too old to trust, or null.
+function liveFlight(f, now) {
+  if (!f || now - f.t > FLIGHT_GIVE_UP) return null;
+  var w = flightWindow(f);
+  return now >= w[0] && now <= w[1] ? f : null;
+}
+
+function phaseOf(f) {
+  if (f.st === "cancelled" || f.st === "diverted") return f.st;
+  if (f.st === "landed" || f.st === "arrived" || when(f.an, f.ai)) return "landed";
+  if (f.st === "en_route" || f.st === "departed" || when(f.af, f.ao)) return "air";
+  return "before";
+}
+
+function live() { return screens().live || LIVE; }   // lookFrom has checked it
+
+function hex6(color) { return color.slice(0, 7); }
+
+// Half as bright, for the part of the route still to fly.
+function dim(color) {
+  var out = "#";
+  for (var i = 1; i < 7; i += 2) {
+    var v = Math.floor(parseInt(color.substr(i, 2), 16) / 2);
+    out += (v < 16 ? "0" : "") + v.toString(16).toUpperCase();
+  }
+  return out;
+}
+
+function commas(n) {
+  var s = String(Math.round(n)), out = "";
+  while (s.length > 3) { out = "," + s.slice(-3) + out; s = s.slice(0, -3); }
+  return s + out;
+}
+
+// Minutes as "25", or "1:25" from an hour up.
+function minutes(m) { return m >= 60 ? Math.floor(m / 60) + ":" + (m % 60 < 10 ? "0" : "") + (m % 60) : String(m); }
+
+function fits(words, width) { return textWidth(words) <= width - 2; }
+
+// Line 2's turns: one item every STAT_SECONDS.
+function stat(items, now) { return items[Math.floor(now / STAT_SECONDS) % items.length]; }
+
+function item(words, color) { return { words: ascii(words), color: color }; }
+
+function staleMark(f, now, c) {
+  if (f.stale !== true && now - f.t <= FLIGHT_STALE_AFTER) return null;
+  return image("stale", xpm(["ss", "ss"], { s: hex6(c.soon) }), 72 - 2, 0);
+}
+
+// The flight icon and two lines, beside it: before departure, landed, cancelled and diverted.
+function flightCard(f, now, words, color1, items, c) {
+  var spec = screens().flight, x = spec.x, line2 = stat(items, now);
+  return compact([iconFor(spec, { kind: "flight", platform: "other" }),
+    text("line1", turn(words, now), color1, x, 0, 72 - MARK - x),
+    text("line2", line2.words, line2.color, x, 9, 72 - x), staleMark(f, now, c)]);
+}
+
+// In the air: ORIG, the route with the craft at the flight's progress, DEST; line 2 in turns.
+function flightRoute(f, now, items, c) {
+  var from = ascii(f.from) || "?", to = ascii(f.to) || "?", lv = live(), i;
+  var x0 = textWidth(from) + 3, toX = 72 - MARK - textWidth(to), len = Math.max(8, toX - 3 - x0);
+  var themed = look && look.key !== brokenLook && look.screens && lv.craft;
+  var cw = themed ? lv.cw : 9, ch = themed ? lv.ch : 5;
+  var pct = Math.max(0, Math.min(100, typeof f.pct === "number" ? f.pct : 0));
+  var cx = x0 + Math.round(pct / 100 * Math.max(0, len - cw)), row = "";
+  for (i = 0; i < len; i++) row += x0 + i < cx + Math.floor(cw / 2) ? "f" : (i % 2 ? "." : "r");
+  var track = image("track", xpm([row], { f: hex6(c.next), r: dim(hex6(c.title)) }), x0, 3);
+  var craft = themed ? picture("craft", look.dir + lv.craft, cx, Math.max(0, 3 - Math.floor(ch / 2)))
+    : image("craft", xpm(CRAFT_ROWS, { "#": "#F4F4F4" }), cx, 1);
+  if (track) track.z_index = 1;
+  if (craft) craft.z_index = 2;
+  var line2 = stat(items, now);
+  return compact([text("orig", from, c.next, 0, 0), track, craft, text("dest", to, c.next, toX, 0),
+    text("line2", line2.words, line2.color, 0, 9, 72), staleMark(f, now, c)]);
+}
+
+function flightScreen(f, now) {
+  var c = palette(), sc = screens(), lv = live(), phase = phaseOf(f), items = [], i;
+  var route = ascii(f.from) + "-" + ascii(f.to), ident = ascii(f.id);
+  if (phase === "cancelled" || phase === "diverted") {
+    items = compact([item(route, c.alert2), ident ? item(ident, c.alert2) : null]);
+    return flightCard(f, now, lv[phase], c.alert1, items, c);
+  }
+  if (phase === "landed") {
+    var landed = when(f.an, f.ai);
+    if (landed) items.push(item("AT " + clock(landed), c.title));
+    if (f.bag) items.push(item("BAGS " + f.bag, c.title));
+    if (f.agate) items.push(item("GATE " + f.agate, c.title));
+    if (!items.length) items.push(item(route, c.title));
+    return flightCard(f, now, lv.landed, c.next, items, c);
+  }
+  if (phase === "air") {
+    for (i = 0; i < sc.inFlight.words.length; i++) items.push(item(sc.inFlight.words[i], c.next));
+    if (f.alt > 0) items.push(item(commas(f.alt) + " FT", c.title));
+    if (f.mph > 0) items.push(item(f.mph + " MPH", c.title));
+    if (f.tname || f.type) items.push(item(f.tname || f.type, c.title));
+    if (f.togo > 0) items.push(item(commas(f.togo) + " MI TO GO", c.title));
+    var lands = when(f.en, f.ei, f.sn, f.si);
+    if (lands) items.push(item("LANDS " + clock(lands), c.title));
+    return flightRoute(f, now, items, c);
+  }
+  var leaves = when(f.eo, f.so, f.ef, f.sf), late = typeof f.dly === "number" ? Math.round(f.dly) : 0, words = [];
+  for (i = 0; i < sc.flight.words.length; i++) words.push(fill(sc.flight.words[i], leaves));
+  var width = 72 - sc.flight.x;
+  if (f.st === "delayed" || late >= 15) {
+    var full = "DELAYED " + minutes(late);
+    items.push(item(late <= 0 ? "DELAYED" : fits(full, width) ? full : "DELAY " + minutes(late), c.soon));
+  } else {
+    items.push(item("ON TIME", c.title));
+  }
+  if (f.gate) items.push(item("GATE " + f.gate, c.title));
+  else if (f.term) items.push(item("TERM " + f.term, c.title));
+  items.push(item(route, c.title));
+  if (ident) items.push(item(ident, c.title));
+  return flightCard(f, now, words, c.next, items, c);
+}
+
 function moving(elements) {
   if (!elements) return false;
   for (var i = 0; i < elements.length; i++) if (elements[i].type === "animation") return true;
@@ -392,6 +565,7 @@ function homeFrom(ha, now, last) {
 }
 
 // The screen's elements. The Mac on: the stand-in under On Air's screen.
+// Away: the live flight in its window > the clock.
 // Home: a meeting now > one starting within `soon` > the next within `next` > the clock.
 function plan(s, atHome, now) {
   if (macOnline(s, now)) {
@@ -399,7 +573,10 @@ function plan(s, atHome, now) {
     standIn.standIn = true;   // not sent, like `look`
     return standIn;
   }
-  if (!atHome) return idleScreen(now);
+  if (!atHome) {
+    var f = liveFlight(flightData, now);
+    return f ? flightScreen(f, now) : idleScreen(now);
+  }
   var list = s && Array.isArray(s.meetings) ? s.meetings : [], next = null;
   for (var i = 0; i < list.length; i++) {
     var m = list[i];
@@ -544,6 +721,14 @@ function step(now) {
     p = p.then(function () { return readJSON("ha.json"); })
       .then(function (h) { haReadAt = now; home = homeFrom(h, now, home); });
   }
+  p = p.then(function () {   // only the away screen uses it
+    if (home || macOnline(state, now) || now - flightReadAt < READ_FLIGHT_EVERY) return null;
+    return readJSON("flight.json").then(function (f) {
+      flightReadAt = now;
+      var checked = flightFrom(f);
+      if (checked) flightData = checked;   // a missing or broken file keeps the last good one
+    });
+  });
   return p.then(function () {
     // A Mac screen with no timeout (older On Air) can hold the bar after the Mac is gone. Never
     // while the Mac is on (CLEAR_AFTER is past OFFLINE_AFTER), and the stand-in's refusals don't count.

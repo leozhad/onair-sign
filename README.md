@@ -96,7 +96,7 @@ Calendar, Focus, Page Alerts, Sounds and Theme.
 | Bedrock credentials | The AWS CLI profile's own sign-in (for example SSO or a `credential_process`), via `aws configure export-credentials`, or IAM Roles Anywhere with a role that can only call Bedrock. **Set Up…** makes the certificate and the role for you with one admin profile, and **Set Up by Hand…** shows the commands. See [docs/roles-anywhere.md](docs/roles-anywhere.md). |
 | Bedrock model | Picked by name from Bedrock's own list of text models from every provider (Anthropic, Amazon, Meta, Mistral, OpenAI and more), or Automatic (the newest Claude Haiku that isn't being retired). No model IDs or ARNs to type. |
 | Themes | Built in (TNG, Matrix, Klingon, James Bond, Borg) or yours, from a GitHub repo, a link or a folder. All of them live in `~/Library/Application Support/On Air/Themes`; On Air keeps the built-in copies up to date. See [docs/themes.md](docs/themes.md). |
-| Mac-off mode | Off by default. On Air sends the bar's own On Air Home app (`OnAirApp/BarApp/`) a heartbeat and the next 12 hours of meetings every minute. On Air also puts the current theme's idle screen in the app's folder. While the Mac sleeps or is off, the app shows those meetings when Home Assistant says you're home, and the theme's idle screen with a live clock otherwise. While the Mac is on, the app keeps that idle screen under On Air's, so a gap never shows "Loading...". The bar stays in APPS mode with On Air Home picked. |
+| Mac-off mode | Off by default. On Air sends the bar's own On Air Home app (`OnAirApp/BarApp/`) a heartbeat and the next 12 hours of meetings every minute. On Air also puts the current theme's idle screen in the app's folder. While the Mac sleeps or is off, the app shows those meetings when Home Assistant says you're home, your live flight when you're away and flying (see [Live flight status](#live-flight-status)), and the theme's idle screen with a live clock otherwise. While the Mac is on, the app keeps that idle screen under On Air's, so a gap never shows "Loading...". The bar stays in APPS mode with On Air Home picked. |
 | Locked at home | On the power adapter, On Air keeps the Mac from idle sleep while you're home, so a locked Mac shows the same screens. On battery or with the lid closed it sleeps, and the bar shows the theme's idle screen. |
 | Updates | Checks GitHub Releases once a day (or Check for Updates…), and installs a new version only if it's signed by the same developer. |
 | BUSY Bar | `10.0.4.20` over USB, or its Wi-Fi name or address, with the bar's HTTP access key in Keychain (`busybar-access-key`). macOS only lets apps use plain http with an IP address, so On Air looks up a Wi-Fi name and uses its address, only when it's on your own network. Tested on firmware 1.5.1 (API 27.16.0); firmware 1.0.2 can't play On Air's moving screens. |
@@ -206,6 +206,52 @@ the repo is private (or GitHub limits calls) it asks again with the GitHub CLI's
 checks that the new app meets this app's designated code requirement (same Developer ID
 team and bundle ID) and has the release's version, then quits, swaps the app, and opens it.
 A copy that isn't signed with a Developer ID can't update itself.
+
+## Live flight status
+
+When you're flying, the BUSY Bar at home shows your flight as it happens, so whoever is home can
+follow it without asking. It needs no Mac: Home Assistant follows the flight and the bar's On Air
+Home app draws it, in the current theme's look.
+
+- **Before you leave** (from 3 hours out): the departure time, ON TIME or the delay, and the gate.
+- **In the air**: the theme's craft moving along a line from origin to destination, with the
+  altitude, ground speed, plane type, miles to go and landing time taking turns underneath.
+- **After landing**, for an hour: the landing time, baggage claim and arrival gate.
+- **Cancelled or diverted**: in the theme's alert colours.
+
+It shows while Home Assistant says you're away and the Mac is off; at home nothing changes.
+`OnAirApp/BarApp/README.md` has the screens and the `flight.json` format.
+
+### Setup
+
+1. **FlightAware AeroAPI key.** Sign up for the Personal tier at
+   [flightaware.com/aeroapi](https://www.flightaware.com/aeroapi/portal) and create a key. The
+   tier includes $5 of queries a month. A poll is $0.005, plus $0.010 for the position in the
+   air: about $0.40 for a 40-minute hop, $0.55 for an hour in the air and $1.75 for five hours
+   (most of the ground cost is the 3 hours before departure). Change `ground_every`, `air_every` and `done_every` at the top
+   of the automation to poll less.
+2. **TripIt feed.** In TripIt, Settings > Calendar Feed gives a private iCal URL. In Home
+   Assistant add it with Settings > Devices & services > Add integration > Remote Calendar, named
+   TripIt, so the entity is `calendar.tripit`. Flights show up titled like `UA123 SFO to SEA`.
+3. **The package.** Copy [`OnAirApp/BarApp/home-assistant-flight.yaml`](OnAirApp/BarApp/home-assistant-flight.yaml)
+   to `/config/packages/onair_flight.yaml` (packages need
+   `homeassistant: packages: !include_dir_named packages` in `configuration.yaml`) and restart
+   Home Assistant. The presence package, `home-assistant.yaml`, has to be there too: the bar
+   shows the flight only while you're away.
+4. **Secrets.** In `secrets.yaml`, next to `busybar_key` from the presence package:
+
+   ```yaml
+   aeroapi_key: "YOUR_AEROAPI_KEY"
+   busybar_flight_url: "http://BAR_ADDRESS/api/storage/write?path=/ext/apps_data/js_apps/net.leozh.onair_home/flight.json"
+   ```
+
+5. **The bar app** must be a version with the live flight screen; reinstall it from
+   `OnAirApp/BarApp/` (`pack.sh`, then stage, install and launch).
+
+Each minute the automation looks for the next TripIt flight. TripIt's flight number isn't always
+FlightAware's, so it finds the flight once by airline, airports and departure time, then follows
+FlightAware's own id. `sensor.on_air_home_flight` shows what it's doing (`finding`, `scheduled`,
+`en_route`, `arrived` and so on). AeroAPI's terms limit Personal-tier data to personal use.
 
 ## Home Assistant pieces
 

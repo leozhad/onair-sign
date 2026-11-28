@@ -139,6 +139,18 @@ final class BarHomeTests: XCTestCase {
                               ("title", c.title), ("idle1", c.idle1), ("idle2", c.idle2)] {
             XCTAssertTrue(js.contains("\(name): \"\(color.busyHex)\""), name)
         }
+        let a = Themes.tng.alert
+        for (name, color) in [("alert1", a.color1), ("alert2", a.color2)] {
+            XCTAssertTrue(js.contains("\(name): \"\(color.busyHex)\""), name)
+        }
+        // The live flight screen's plain craft is On Air's.
+        let craft = SignIcons.craft
+        let rows = (0..<craft.height).map { y in String((0..<craft.width).map { craft.pixel($0, y) == nil ? "." : "#" }) }
+        XCTAssertTrue(js.contains("var CRAFT_ROWS = [" + rows.map { "\"\($0)\"" }.joined(separator: ", ") + "];"), "\(rows)")
+        let plain = SignTheme.fallback.text
+        func list(_ words: [String]) -> String { "[" + words.map { "\"\($0)\"" }.joined(separator: ", ") + "]" }
+        XCTAssertTrue(js.contains("landed: \(list(plain.landed)), cancelled: \(list(plain.cancelled)), diverted: \(list(plain.diverted))"),
+                      "the live flight screen's plain words are On Air's")
         let manifest = try Data(contentsOf: folder.appendingPathComponent("appmeta/manifest.json"))
         let object = try XCTUnwrap(JSONSerialization.jsonObject(with: manifest) as? [String: Any])
         XCTAssertEqual(object["id"] as? String, BarHome.appID)

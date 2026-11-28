@@ -51,6 +51,8 @@ public struct BarHomeLook {
     /// or a file in the slot, `x` is where the words start, and `words` are one or two turns
     /// ({time} fills in). `soon` adds `prefix`, the words before the bar's own countdown; `now`
     /// and `inFlight` add `until` ("TIL {time}"). Upper-case printable ASCII only.
+    /// `live` is the live flight screen's: `craft` (a file in the slot, or "") with its size `cw`
+    /// and `ch`, and the `landed`, `cancelled` and `diverted` words.
     public let screens: [String: [String: Any]]
     /// Changes whenever anything the bar gets changes.
     public let key: String
@@ -92,8 +94,9 @@ public struct BarHomeLook {
         let turns = marked.line2Cycle.isEmpty ? [marked.line2] : marked.line2Cycle
         let clockTurns = Set(turns.filter { $0.contains(mark) })
         let c = input.theme.colors
-        let colors = ["onAir": c.onAir, "onAirUntil": c.onAirUntil, "soon": c.soon, "next": c.next, "title": c.title]
-            .mapValues(\.busyHex)
+        let a = input.theme.alert
+        let colors = ["onAir": c.onAir, "onAirUntil": c.onAirUntil, "soon": c.soon, "next": c.next, "title": c.title,
+                      "alert1": a.color1, "alert2": a.color2].mapValues(\.busyHex)
         var files: [File] = []
         var elements: [[String: Any]] = []
         var clock: Clock?
@@ -172,6 +175,15 @@ public struct BarHomeLook {
         let prefix = [before, before.split(separator: " ").first.map(String.init) ?? "", "IN"]
             .first { !$0.isEmpty && PixelFont.width(of: $0) <= room } ?? "IN"
         let flightIcon = icon("flight")
+        // The live flight screen (Home Assistant's flight.json): the craft that moves along the
+        // route, and line 1 after landing or when the flight is cancelled or diverted. Before it
+        // leaves it uses `flight`, and in the air `inFlight`'s words open line 2's turns.
+        var live: [String: Any] = ["craft": "", "cw": 0, "ch": 0, "landed": words(t.text.landed),
+                                   "cancelled": words(t.text.cancelled), "diverted": words(t.text.diverted)]
+        if let craft = icons["craft"], let png = craft.png() {
+            files.append(File(name: "craft.png", data: png))
+            live["craft"] = "craft.png"; live["cw"] = craft.width; live["ch"] = craft.height
+        }
         let screens: [String: [String: Any]] = [
             "next": ["icon": icon("next"), "x": x("next"), "words": words(t.text.next)],
             "soon": ["icon": icon("soon"), "x": x("soon"), "words": words(t.text.soon.filter { !$0.contains("{minutes}") }),
@@ -179,6 +191,7 @@ public struct BarHomeLook {
             "now": ["icon": "app", "x": 18, "words": words(t.text.meeting), "until": words([t.text.until])[0]],
             "flight": ["icon": flightIcon, "x": x("flight"), "words": words(t.text.flight)],
             "inFlight": ["icon": flightIcon, "x": x("flight"), "words": words(t.text.inFlight), "until": words([t.text.until])[0]],
+            "live": live,
         ]
         return (screens, files)
     }

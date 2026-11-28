@@ -75,9 +75,26 @@
       "Shuttle",
       "Dep {time}"
     ],
-    "inFlight": "At Warp"
+    "inFlight": "At Warp",
+    "landed": ["Docked", "Landed"],
+    "cancelled": ["Scrubbed", "Canceled"],
+    "diverted": ["Rerouted", "Diverted"]
   },
   "images": {
+    "shuttle-mini": {
+      "palette": {
+        "h": "$hull",
+        "w": "$anakiwa",
+        "o": "$neonCarrot",
+        "n": "$melrose"
+      },
+      "rows": [
+        "hhhh....",
+        "hhhhhhhw",
+        "oooooooo",
+        ".nnnnnn."
+      ]
+    },
     "combadge": {
       "palette": {
         "S": "$silver",
@@ -275,7 +292,8 @@
     "focus": "padd",
     "soon": "combadge",
     "dnd": "shields",
-    "flight": "shuttle"
+    "flight": "shuttle",
+    "craft": "shuttle-mini"
   },
   "alert": {
     "line1": [

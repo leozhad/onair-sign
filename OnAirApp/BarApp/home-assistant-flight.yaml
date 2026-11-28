@@ -1,0 +1,422 @@
+# Home Assistant side of On Air Home's live flight screen. It follows your next flight from
+# TripIt with FlightAware AeroAPI and writes flight.json into the BUSY Bar's On Air Home app,
+# which shows it while you're away and the Mac is off (BarApp/README.md, "Live flight status").
+#
+# You need:
+#   1. A FlightAware AeroAPI key on the Personal tier (https://www.flightaware.com/aeroapi/portal).
+#      It includes $5 of queries a month; a flight costs about $0.40 to $1.80 (see the README).
+#   2. Your TripIt calendar feed in Home Assistant: Settings > Devices & services > Add
+#      integration > Remote Calendar, with the feed URL from TripIt (Settings > Calendar Feed),
+#      named TripIt so the entity is calendar.tripit. A different name: change `calendar` below.
+#   3. On Air Home's presence package (home-assistant.yaml): the bar shows the flight only while
+#      Home Assistant says you're away.
+#
+# Use it as a package: save this file as /config/packages/onair_flight.yaml, with
+#   homeassistant:
+#     packages: !include_dir_named packages
+# in configuration.yaml, and restart Home Assistant (it adds a template sensor and a script).
+#
+# secrets.yaml needs three entries. !secret replaces a whole value, so busybar_flight_url is the
+# full write URL, not just the bar's address. busybar_key is the one home-assistant.yaml uses.
+#   aeroapi_key: "YOUR_AEROAPI_KEY"
+#   busybar_flight_url: "http://BAR_ADDRESS/api/storage/write?path=/ext/apps_data/js_apps/net.leozh.onair_home/flight.json"
+#   busybar_key: "BAR_ACCESS_KEY"
+#
+# How it works. Every minute the automation reads the calendar. A flight is an event titled the
+# way TripIt titles them, "UA123 SFO to SEA"; other events are skipped. From 3 hours before the
+# flight leaves to an hour after it lands, it asks AeroAPI about it: every 5 minutes on the
+# ground, every 3 in the air (with the position, for altitude and speed), and every 15 once it's
+# at the gate or cancelled. Outside that window it calls nothing.
+# TripIt's flight number isn't always FlightAware's (a regional airline's "ZZ12" can be
+# FlightAware's "ZZ1012"), so the flight is found once by airline, airports and departure time
+# (within 45 minutes): first /flights/<TripIt's number>, then the origin's scheduled departures
+# for the airline, then its recent departures, one query a minute. After that it follows
+# FlightAware's own flight id. When AeroAPI fails, the last good data is written again with
+# "stale": true and its old time, and the bar marks it.
+# sensor.on_air_home_flight holds what it found (its `memo` attribute) and survives a restart.
+# Times in flight.json are Unix seconds. The format is in BarApp/README.md.
+#
+# Templates use only Home Assistant's own Jinja (tested offline by BarApp/test-flight-ha.py).
+
+rest_command:
+  onair_aeroapi:
+    url: "https://aeroapi.flightaware.com/aeroapi/{{ path }}"
+    method: get
+    headers:
+      x-apikey: !secret aeroapi_key
+      Accept: "application/json"
+    timeout: 20
+  onair_flight_write:
+    url: !secret busybar_flight_url
+    method: post
+    headers:
+      X-API-Token: !secret busybar_key
+    content_type: "application/octet-stream"
+    payload: "{{ flight | to_json(ensure_ascii=True) }}"
+    timeout: 10
+
+template:
+  - triggers:
+      - trigger: event
+        event_type: onair_flight_memo
+    sensor:
+      - name: "On Air Home flight"
+        unique_id: onair_home_flight
+        icon: mdi:airplane
+        state: "{{ trigger.event.data.memo.st | default('none', true) }}"
+        attributes:
+          memo: "{{ trigger.event.data.memo }}"
+
+script:
+  onair_flight_publish:
+    alias: "On Air Home: write flight.json"
+    description: "Used by the On Air Home live flight automation: picks the flight, builds flight.json, writes it to the bar."
+    mode: queued
+    fields:
+      trip:
+        description: "The TripIt flight: key, al, num, orig, dest, start, end."
+      memo:
+        description: "What sensor.on_air_home_flight knew."
+      step:
+        description: "What was asked: ident, sched, gone (finding the flight), poll or air."
+      items:
+        description: "The flights AeroAPI answered, or none on an error."
+      pos:
+        description: "AeroAPI's last_position, in the air."
+    variables:
+      # ICAO aircraft type to a short name for the bar. OnAirCore's AircraftTypes.swift has the
+      # same table (AircraftTypeTests checks); an unknown type shows its code.
+      # aircraft types: start
+      types:
+        A19N: "A319NEO"
+        A20N: "A320NEO"
+        A21N: "A321NEO"
+        A318: "A318"
+        A319: "A319"
+        A320: "A320"
+        A321: "A321"
+        A306: "A300"
+        A310: "A310"
+        A332: "A330-200"
+        A333: "A330-300"
+        A338: "A330-800"
+        A339: "A330-900"
+        A343: "A340-300"
+        A346: "A340-600"
+        A359: "A350-900"
+        A35K: "A350-1000"
+        A388: "A380"
+        BCS1: "A220-100"
+        BCS3: "A220-300"
+        B712: "717"
+        B733: "737-300"
+        B734: "737-400"
+        B735: "737-500"
+        B736: "737-600"
+        B737: "737-700"
+        B738: "737-800"
+        B739: "737-900"
+        B37M: "737 MAX 7"
+        B38M: "737 MAX 8"
+        B39M: "737 MAX 9"
+        B3XM: "737 MAX 10"
+        B744: "747-400"
+        B748: "747-8"
+        B752: "757-200"
+        B753: "757-300"
+        B762: "767-200"
+        B763: "767-300"
+        B764: "767-400"
+        B772: "777-200"
+        B77L: "777-200LR"
+        B77W: "777-300ER"
+        B778: "777-8"
+        B779: "777-9"
+        B788: "787-8"
+        B789: "787-9"
+        B78X: "787-10"
+        MD11: "MD-11"
+        MD88: "MD-88"
+        MD90: "MD-90"
+        E135: "EMBRAER 135"
+        E145: "EMBRAER 145"
+        E170: "EMBRAER 170"
+        E75L: "EMBRAER 175"
+        E75S: "EMBRAER 175"
+        E190: "EMBRAER 190"
+        E195: "EMBRAER 195"
+        E290: "E190-E2"
+        E295: "E195-E2"
+        CRJ2: "CRJ-200"
+        CRJ7: "CRJ-700"
+        CRJ9: "CRJ-900"
+        CRJX: "CRJ-1000"
+        DH8A: "DASH 8-100"
+        DH8B: "DASH 8-200"
+        DH8C: "DASH 8-300"
+        DH8D: "DASH 8-400"
+        AT43: "ATR 42-300"
+        AT45: "ATR 42-500"
+        AT46: "ATR 42-600"
+        AT72: "ATR 72"
+        AT75: "ATR 72-500"
+        AT76: "ATR 72-600"
+        SF34: "SAAB 340"
+        B190: "BEECH 1900"
+        C208: "CARAVAN"
+        PC12: "PILATUS PC-12"
+        GLF5: "GULFSTREAM V"
+        GLF6: "G650"
+        GL7T: "GLOBAL 7500"
+        CL35: "CHALLENGER"
+        C68A: "LATITUDE"
+      # aircraft types: end
+    sequence:
+      - variables:
+          now_ts: "{{ now().timestamp() | int }}"
+          # What the sensor knew about this flight; nothing when it was another one.
+          old: "{{ memo if memo is mapping and memo.key | default('') == trip.key else {} }}"
+          # The flight AeroAPI answered: by FlightAware's id once known, else by airline (asked),
+          # airports and the departure time closest to TripIt's, within 45 minutes.
+          found: >-
+            {%- set cands = items if items is iterable and items is not string and items is not mapping else [] -%}
+            {%- if step in ['poll', 'air'] -%}
+              {{ (cands | selectattr('fa_flight_id', 'eq', old.fa | default('')) | list + [none])[0] }}
+            {%- else -%}
+              {%- set ns = namespace(best=none, gap=2701) -%}
+              {%- for f in cands if f is mapping -%}
+                {%- set t = as_timestamp(f.get('scheduled_out') or f.get('scheduled_off'), 0) | int(0) -%}
+                {%- set gap = (t - trip.start) | abs -%}
+                {%- if t > 0 and gap < ns.gap and (f.get('origin') or {}).get('code_iata') == trip.orig
+                      and (f.get('destination') or {}).get('code_iata') == trip.dest -%}
+                  {%- set ns.best = f -%}{%- set ns.gap = gap -%}
+                {%- endif -%}
+              {%- endfor -%}
+              {{ ns.best }}
+            {%- endif -%}
+          # flight.json, compact and ASCII. On an error while following the flight: the last good
+          # one, marked stale.
+          flight: >-
+            {%- if found is mapping -%}
+              {%- set f = found -%}
+              {%- set ns = namespace(d={}) -%}
+              {%- for k, src in [('so', 'scheduled_out'), ('eo', 'estimated_out'), ('ao', 'actual_out'),
+                                  ('sf', 'scheduled_off'), ('ef', 'estimated_off'), ('af', 'actual_off'),
+                                  ('sn', 'scheduled_on'), ('en', 'estimated_on'), ('an', 'actual_on'),
+                                  ('si', 'scheduled_in'), ('ei', 'estimated_in'), ('ai', 'actual_in')] -%}
+                {%- set ns.d = dict(ns.d, **{k: (as_timestamp(f.get(src), 0) | int(0)) or none}) -%}
+              {%- endfor -%}
+              {%- set d = ns.d -%}
+              {%- set st = 'cancelled' if f.get('cancelled') else 'diverted' if f.get('diverted')
+                     else 'arrived' if d.ai else 'landed' if d.an else 'en_route' if d.af
+                     else 'departed' if d.ao else 'delayed' if (f.get('departure_delay') or 0) | int(0) >= 900
+                     else 'scheduled' -%}
+              {%- set air = st in ['en_route', 'diverted'] and d.af and not d.an -%}
+              {%- set last = old.flight if old.flight is defined and old.flight is mapping else {} -%}
+              {%- set p = pos if pos is mapping and air else none -%}
+              {#- Position: altitude in hundreds of feet, ground speed in knots. Without a new one in
+                  the air, the last good one. -#}
+              {%- set alt = (p.get('altitude') | int(0) * 100) if p and p.get('altitude') is not none
+                     else (last.get('alt') if air else none) -%}
+              {%- set mph = (p.get('groundspeed') | float(0) * 1.15078) | round | int if p and p.get('groundspeed') is not none
+                     else (last.get('mph') if air else none) -%}
+              {%- set hdg = p.get('heading') if p else (last.get('hdg') if air else none) -%}
+              {%- set pct = f.get('progress_percent') | int(0) -%}
+              {%- set mi = f.get('route_distance') | int(0) -%}
+              {%- set flown = (mi * pct / 100) | round | int -%}
+              {#- AeroAPI pads some strings: the airport lists give "E135 ". -#}
+              {%- set code = (f.get('aircraft_type') or '') | string | trim | upper -%}
+              {%- set orig = ((f.get('origin') or {}).get('code_iata') or trip.orig) | string | trim -%}
+              {%- set dest = ((f.get('destination') or {}).get('code_iata') or trip.dest) | string | trim -%}
+              {{ dict(d, **{
+                'v': 1, 't': now_ts, 'stale': false,
+                'id': (f.get('ident_iata') or f.get('ident') or (trip.al ~ trip.num)) | string | trim,
+                'from': orig, 'to': dest, 'route': orig ~ '-' ~ dest, 'st': st,
+                'dly': ((f.get('departure_delay') or 0) | int(0) / 60) | round | int,
+                'adly': ((f.get('arrival_delay') or 0) | int(0) / 60) | round | int,
+                'pct': pct, 'alt': alt, 'mph': mph, 'hdg': hdg,
+                'type': code, 'tname': types.get(code, code), 'reg': (f.get('registration') or '') | string | trim,
+                'gate': (f.get('gate_origin') or '') | string | trim, 'term': (f.get('terminal_origin') or '') | string | trim,
+                'agate': (f.get('gate_destination') or '') | string | trim,
+                'aterm': (f.get('terminal_destination') or '') | string | trim,
+                'bag': (f.get('baggage_claim') or '') | string | trim,
+                'mi': mi, 'flown': flown, 'togo': [mi - flown, 0] | max}) }}
+            {%- elif step in ['poll', 'air'] and old.flight is defined and old.flight is mapping -%}
+              {{ dict(old.flight, stale=true) }}
+            {%- else -%}
+              {{ none }}
+            {%- endif -%}
+          new_memo: >-
+            {%- set got = found is mapping -%}
+            {%- set fl = flight if flight is mapping else {} -%}
+            {{ {
+              'key': trip.key,
+              'fa': found.fa_flight_id if got else old.fa | default(''),
+              'tried': step if step in ['ident', 'sched', 'gone'] else old.tried | default(''),
+              'miss': now_ts if step == 'gone' and not got else 0 if step == 'ident' else old.miss | default(0),
+              'polled': now_ts if got or step in ['poll', 'air'] else old.polled | default(0),
+              'air': (fl.get('af') or 0) > 0 and not fl.get('an') and fl.get('st') in ['en_route', 'diverted'],
+              'done': fl.get('st') in ['arrived', 'cancelled'] or ((fl.get('an') or 0) > 0 and now_ts - fl.get('an') > 1800),
+              'end': fl.get('ai') or fl.get('an') or fl.get('ei') or fl.get('en') or fl.get('si') or fl.get('sn') or trip.end,
+              'st': fl.get('st') or 'finding',
+              'flight': flight if flight is mapping else none
+            } }}
+      - if:
+          - condition: template
+            value_template: "{{ flight is mapping }}"
+        then:
+          - action: rest_command.onair_flight_write
+            data:
+              flight: "{{ flight }}"
+            continue_on_error: true
+      - event: onair_flight_memo
+        event_data:
+          memo: "{{ new_memo }}"
+
+automation:
+  - id: onair_home_flight
+    alias: "On Air Home: live flight status"
+    description: "Follows the next TripIt flight with FlightAware AeroAPI and writes flight.json to the BUSY Bar's On Air Home app."
+    mode: single
+    max_exceeded: silent
+    triggers:
+      - trigger: time_pattern
+        minutes: "/1"
+    variables:
+      calendar: calendar.tripit
+      # Minutes between AeroAPI polls. Each is $0.005, plus $0.010 for the position in the air.
+      ground_every: 5
+      air_every: 3
+      done_every: 15
+    actions:
+      - action: calendar.get_events
+        target:
+          entity_id: "{{ calendar }}"
+        data:
+          start_date_time: "{{ (now() - timedelta(hours=20)).isoformat() }}"
+          duration:
+            hours: 44
+        response_variable: cal
+        continue_on_error: true
+      - variables:
+          now_ts: "{{ now().timestamp() | int }}"
+          memo: "{{ state_attr('sensor.on_air_home_flight', 'memo') or {} }}"
+          # The flight to follow now: from 3 hours before it leaves to an hour after it lands (later
+          # if FlightAware says it lands later). With two in that window, the earlier one until it
+          # has landed, then the next.
+          trip: >-
+            {%- set ns = namespace(all=[], open=[]) -%}
+            {%- set events = cal[calendar].events if cal is defined and cal is mapping and calendar in cal else [] -%}
+            {%- for e in events -%}
+              {%- set m = (e.summary | default('') | string) | regex_findall('^ *([A-Z0-9]{2}) ?([0-9]{1,4}) +([A-Z]{3}) +to +([A-Z]{3}) *$') -%}
+              {%- if m and 'T' in (e.start | string) -%}
+                {%- set s = as_timestamp(e.start, 0) | int(0) -%}
+                {%- set num = m[0][1] | int(0) | string -%}
+                {%- set ns.all = ns.all + [{'key': m[0][0] ~ num ~ '-' ~ m[0][2] ~ m[0][3] ~ '-' ~ s, 'al': m[0][0],
+                    'num': num, 'orig': m[0][2], 'dest': m[0][3], 'start': s, 'end': as_timestamp(e.end, s) | int(s)}] -%}
+              {%- endif -%}
+            {%- endfor -%}
+            {%- set mkey = memo.key | default('') -%}
+            {%- set mend = memo.end | default(0) | int(0) -%}
+            {%- for f in ns.all | sort(attribute='start') -%}
+              {%- set last = [f.end, mend if f.key == mkey else 0] | max -%}
+              {%- if f.start > 0 and f.start - 10800 <= now_ts <= last + 3600 -%}
+                {%- set ns.open = ns.open + [f] -%}
+              {%- endif -%}
+            {%- endfor -%}
+            {%- set keep = ns.open | selectattr('key', 'eq', mkey) | list -%}
+            {%- if not ns.open -%}{{ {} }}
+            {%- elif keep and (not memo.done | default(false) or ns.open[-1].key == mkey) -%}{{ keep[0] }}
+            {%- elif keep -%}{{ (ns.open | selectattr('start', 'gt', keep[0].start) | list)[0] }}
+            {%- else -%}{{ ns.open[0] }}
+            {%- endif -%}
+          # What to ask AeroAPI this minute, if anything.
+          step: >-
+            {%- if not trip -%}
+            {%- elif memo.key | default('') != trip.key -%}ident
+            {%- elif not memo.fa | default('') -%}
+              {%- if memo.miss | default(0) | int(0) > 0 -%}{{ 'ident' if now_ts - memo.miss | int(0) >= 600 else '' }}
+              {%- elif memo.tried | default('') == 'ident' -%}sched
+              {%- elif memo.tried | default('') == 'sched' -%}gone
+              {%- else -%}ident
+              {%- endif -%}
+            {%- else -%}
+              {%- set every = (done_every if memo.done | default(false) else air_every if memo.air | default(false)
+                               else ground_every) | int(5) * 60 - 30 -%}
+              {%- if now_ts - memo.polled | default(0) | int(0) >= every -%}{{ 'air' if memo.air | default(false) else 'poll' }}{%- endif -%}
+            {%- endif -%}
+      - condition: template
+        value_template: "{{ step != '' }}"
+      - choose:
+          - conditions:
+              - condition: template
+                value_template: "{{ step == 'ident' }}"
+            sequence:
+              - action: rest_command.onair_aeroapi
+                data:
+                  path: "flights/{{ trip.al }}{{ trip.num }}?max_pages=1"
+                response_variable: r
+                continue_on_error: true
+              - action: script.onair_flight_publish
+                data: &publish
+                  trip: "{{ trip }}"
+                  memo: "{{ memo }}"
+                  step: "{{ step }}"
+                  items: >-
+                    {%- set c = r.content if r is defined and r.status == 200 and r.content is mapping else {} -%}
+                    {{ c.get('flights') or c.get('scheduled_departures') or c.get('departures') or none }}
+                  pos: "{{ p.content.last_position if p is defined and p.status == 200 and p.content is mapping else none }}"
+          - conditions:
+              - condition: template
+                value_template: "{{ step == 'sched' }}"
+            sequence:
+              - action: rest_command.onair_aeroapi
+                data:
+                  path: >-
+                    airports/{{ trip.orig }}/flights/scheduled_departures?airline={{ trip.al
+                    }}&start={{ (trip.start - 3600) | timestamp_custom('%Y-%m-%dT%H:%M:%SZ', false)
+                    }}&end={{ (trip.start + 3600) | timestamp_custom('%Y-%m-%dT%H:%M:%SZ', false) }}&max_pages=2
+                response_variable: r
+                continue_on_error: true
+              - action: script.onair_flight_publish
+                data: *publish
+          - conditions:
+              - condition: template
+                value_template: "{{ step == 'gone' }}"
+            sequence:
+              - action: rest_command.onair_aeroapi
+                data:
+                  path: >-
+                    airports/{{ trip.orig }}/flights/departures?airline={{ trip.al
+                    }}&start={{ (trip.start - 3600) | timestamp_custom('%Y-%m-%dT%H:%M:%SZ', false) }}&max_pages=2
+                response_variable: r
+                continue_on_error: true
+              - action: script.onair_flight_publish
+                data: *publish
+          - conditions:
+              - condition: template
+                value_template: "{{ step == 'poll' }}"
+            sequence:
+              - action: rest_command.onair_aeroapi
+                data:
+                  path: "flights/{{ memo.fa }}"
+                response_variable: r
+                continue_on_error: true
+              - action: script.onair_flight_publish
+                data: *publish
+          - conditions:
+              - condition: template
+                value_template: "{{ step == 'air' }}"
+            sequence:
+              - action: rest_command.onair_aeroapi
+                data:
+                  path: "flights/{{ memo.fa }}"
+                response_variable: r
+                continue_on_error: true
+              - action: rest_command.onair_aeroapi
+                data:
+                  path: "flights/{{ memo.fa }}/position"
+                response_variable: p
+                continue_on_error: true
+              - action: script.onair_flight_publish
+                data: *publish

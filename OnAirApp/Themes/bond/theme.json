@@ -72,9 +72,26 @@
     "focus": "Operation",
     "meeting": "On Mission",
     "flight": "Jet {time}",
-    "inFlight": "Airborne"
+    "inFlight": "Airborne",
+    "landed": ["In place", "Landed"],
+    "cancelled": ["Aborted", "Canceled"],
+    "diverted": ["Evasive", "Diverted"]
   },
   "images": {
+    "jet-mini": {
+      "palette": {
+        "s": "$silver",
+        "w": "$glass",
+        "g": "$gold"
+      },
+      "rows": [
+        "g........",
+        "sg.......",
+        "ssswswsss",
+        ".sssssss.",
+        "...ss...."
+      ]
+    },
     "martini": {
       "palette": {
         "s": "$silver",
@@ -245,7 +262,8 @@
     "focus": "bowtie",
     "next": "briefcase",
     "soon": "ppk",
-    "flight": "jet"
+    "flight": "jet",
+    "craft": "jet-mini"
   },
   "badges": {
     "background": "$badge",

@@ -569,8 +569,19 @@ public enum SignIcons {
     public static let all: [String: PixelIcon] = {
         var out = Dictionary(uniqueKeysWithValues: apps.map { ($0.0, badge($0.1, glyph: $0.2)) })
         out["focus"] = moon
+        out["craft"] = craft
         return out
     }()
+
+    /// An airliner from the side, nose right: what moves along the route while a flight is in the
+    /// air (On Air Home's live flight screen). main.js has the same rows for when there's no look.
+    static let craft = PixelIcon(rows: [
+            "#........",
+            "##.......",
+            "#########",
+            ".#######.",
+            "...##....",
+        ], palette: ["#": RGB(0xF4F4F4)], width: 9, height: 5)
 
     static let moon = PixelIcon(rows: [
             "", "",
