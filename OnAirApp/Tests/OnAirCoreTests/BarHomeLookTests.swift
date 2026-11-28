@@ -247,5 +247,9 @@ final class BarHomeLookFixtureTests: XCTestCase {
         data.append(0x0A)
         if ProcessInfo.processInfo.environment["ONAIR_WRITE_FIXTURES"] != nil { try data.write(to: url) }
         XCTAssertEqual(try Data(contentsOf: url), data, "refresh it: ONAIR_WRITE_FIXTURES=1 swift test --filter BarHomeLookFixtureTests")
+        let js = try String(contentsOf: url.deletingLastPathComponent()
+            .appendingPathComponent("\(BarHome.appID)/scripts/main.js"), encoding: .utf8)
+        XCTAssertTrue(js.contains("var GLYPH_PAD = \(BarHomeLook.pad);"), "main.js places glyphs with the same margin")
+        XCTAssertTrue(js.contains("\"g\" + s.charCodeAt(i) + \".anim\""), "and the same file names")
     }
 }

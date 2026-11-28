@@ -94,12 +94,44 @@ const homeFile = (home, t) => ({ home, t: t === undefined ? T0 - 60 : t });
 const tests = [];
 const test = (name, fn) => tests.push([name, fn]);
 
-test("starts one interval and draws nothing while the Mac is on", async () => {
-  const { bar } = await boot({ "state.json": offline({ hb: T0 - 30 }), "ha.json": homeFile(true) });
+test("starts one interval; with the Mac on, a stand-in idle screen under On Air's", async () => {
+  const { bar } = await boot({ "state.json": offline({ hb: T0 - 30, meetings: [meeting(T0 - 60, T0 + 600)] }),
+    "ha.json": homeFile(true) });
   assert.deepEqual(bar.intervals, [5000]);
-  assert.deepEqual(bar.calls.map((c) => c.query.path), ["/ext/data/state.json", "/ext/data/ha.json"]);
-  assert.equal(draws(bar).length, 0);
+  assert.deepEqual(bar.calls.slice(0, 2).map((c) => c.query.path), ["/ext/data/state.json", "/ext/data/ha.json"]);
+  assert.equal(draws(bar).length, 1);
+  const d = lastDraw(bar);
+  assert.equal(d.body.priority, 20, "under On Air's 50");
+  assert.equal(byId(d, "line1").text, "READY ROOM", "the idle screen, not the meeting: On Air shows that");
   assert.equal(deletes(bar).length, 0);
+});
+
+test("with the Mac on, a refused stand-in waits 30 s, and nothing is ever cleared", async () => {
+  const app = await boot({ "state.json": offline({ hb: T0 - 30 }), "ha.json": homeFile(false) }, () => 409);
+  const files = app.bar.files;
+  for (let s = 5; s <= 600; s += 5) {
+    files["state.json"] = offline({ hb: T0 + s - 30 });   // On Air's heartbeat keeps coming
+    await at(app, T0 + s);
+  }
+  const times = draws(app.bar).map((d) => d.t - T0);
+  assert.deepEqual(times.slice(0, 4), [0, 30, 60, 90]);
+  assert.ok(times.length <= 21, "about one try every 30 s: " + times.length);
+  assert.equal(deletes(app.bar).length, 0, "never the stale-screen clear while the Mac is on");
+  assert.ok(app.ctx.CLEAR_AFTER > app.ctx.OFFLINE_AFTER, "a heartbeat old enough to clear is one the app calls off");
+  assert.equal(app.ctx.refusals, 0, "the stand-in's refusals don't count toward the clear");
+});
+
+test("the stand-in fills a gap in On Air's screen within 30 s", async () => {
+  let onAir = true;   // On Air's screen is up, then Pause takes it down
+  const app = await boot({ "state.json": offline({ hb: T0 - 30 }), "ha.json": homeFile(false) },
+    () => (onAir ? 409 : 200));
+  await at(app, T0 + 5);
+  onAir = false;
+  await at(app, T0 + 10);
+  assert.equal(draws(app.bar).length, 1, "still waiting");
+  for (let s = 15; s <= 30; s += 5) await at(app, T0 + s);
+  assert.equal(draws(app.bar).length, 2);
+  assert.equal(byId(lastDraw(app.bar), "line1").text, "READY ROOM");
 });
 
 test("Mac off and away: the idle screen at priority 20 under the app's own name", async () => {
@@ -155,10 +187,11 @@ test("online: false takes over at once, with a fresh heartbeat", async () => {
 });
 
 test("heartbeat at exactly 180 s is still on; 181 s is off", async () => {
-  let app = await boot({ "state.json": offline({ hb: T0 - 180 }) });
-  assert.equal(draws(app.bar).length, 0);
-  app = await boot({ "state.json": offline({ hb: T0 - 181 }) });
-  assert.equal(draws(app.bar).length, 1);
+  const now = [meeting(T0 - 60, T0 + 600)];
+  let app = await boot({ "state.json": offline({ hb: T0 - 180, meetings: now }), "ha.json": homeFile(true) });
+  assert.equal(byId(lastDraw(app.bar), "line1").text, "READY ROOM", "on: the stand-in");
+  app = await boot({ "state.json": offline({ hb: T0 - 181, meetings: now }), "ha.json": homeFile(true) });
+  assert.equal(byId(lastDraw(app.bar), "line1").text, "IN MEETING", "off: the app's own screens");
 });
 
 test("an unchanged screen is sent again only after 60 s", async () => {
@@ -183,16 +216,14 @@ test("a new layout removes the old one's leftovers in the same draw", async () =
   assert.equal(deletes(app.bar).length, 0);
 });
 
-test("when the Mac comes back, the app takes its screen down once", async () => {
-  const files = { "state.json": offline(), "ha.json": homeFile(false) };
+test("when the Mac comes back, the meeting screen gives way to the stand-in, with no clear", async () => {
+  const files = { "state.json": offline({ meetings: [meeting(T0 - 60, T0 + 3600)] }), "ha.json": homeFile(true) };
   const app = await boot(files);
-  files["state.json"] = offline({ hb: T0 + 10 });
+  assert.equal(byId(lastDraw(app.bar), "line1").text, "IN MEETING");
+  files["state.json"] = offline({ hb: T0 + 10, meetings: [meeting(T0 - 60, T0 + 3600)] });
   await at(app, T0 + 15);
-  await at(app, T0 + 30);
-  const d = deletes(app.bar);
-  assert.equal(d.length, 1);
-  assert.equal(d[0].query.application_name, APP);
-  assert.equal(draws(app.bar).length, 1);
+  assert.equal(byId(lastDraw(app.bar), "line1").text, "READY ROOM");
+  assert.equal(deletes(app.bar).length, 0);
 });
 
 test("refused draws while the heartbeat is long stale clear the bar, at most every 10 minutes", async () => {
@@ -400,16 +431,22 @@ test("meeting screens take the theme's colours", async () => {
   assert.equal(byId(lastDraw(app.bar), "line1").color, "#00FF00FF");
 });
 
-test("when the Mac comes back, the theme screen comes down once and the minute's redraw does nothing", async () => {
+test("the stand-in is the theme's screen too, and backs off while On Air's screen is up", async () => {
+  let onAir = false;
   const files = { "state.json": withLook(TNG_LOOK), "ha.json": homeFile(false) };
-  const app = await boot(files);
+  const app = await boot(files, () => (onAir ? 409 : 200));
+  onAir = true;   // the Mac is back and On Air draws over everything
   files["state.json"] = withLook(TNG_LOOK, { hb: T0 + 10 });
   await at(app, T0 + 15);
-  assert.equal(deletes(app.bar).length, 1);
-  await until(app, T0 + 60.1);
-  await at(app, T0 + 65);
-  assert.equal(draws(app.bar).length, 1);
-  assert.equal(deletes(app.bar).length, 1);
+  assert.equal(draws(app.bar).length, 1, "the same theme screen: nothing to send");
+  await until(app, T0 + 60.1);   // the minute's redraw is refused...
+  assert.equal(draws(app.bar).length, 2);
+  for (let s = 65; s <= 85; s += 5) await at(app, T0 + s);
+  assert.equal(draws(app.bar).length, 2, "...so 30 s go by before the next try");
+  await at(app, T0 + 90);
+  assert.equal(draws(app.bar).length, 3);
+  assert.deepEqual(anims(lastDraw(app.bar)).map((e) => e.id)[0].slice(0, 2), "bg");
+  assert.equal(deletes(app.bar).length, 0);
 });
 
 test("with a theme: one request at a time, every body read, no warnings, for half an hour", async () => {

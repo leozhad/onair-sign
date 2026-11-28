@@ -4,10 +4,12 @@
 //   /ext/data/state.json  from On Air every 60 s (Unix seconds):
 //     {v, hb, online, theme, soon, next, meetings: [{label, start, end, platform}]}
 //   /ext/data/ha.json     from Home Assistant every 10 minutes and when you come or go: {home, t}
-// While On Air's heartbeat is fresh, the app draws nothing: On Air draws at priority 50 and owns
-// the screen. When the heartbeat is stale and you're home, the app shows the meetings On Air last
-// sent, or the idle screen. When you're away, or Home Assistant hasn't said, it shows the idle
-// screen.
+// While On Air's heartbeat is fresh, the app keeps a stand-in up, the idle screen, at priority 20.
+// On Air draws at 50 and always wins, so the stand-in shows only in gaps in On Air's own screen
+// (Pause, a mode switch) instead of the launcher's "Loading...". When On Air refuses it (409),
+// the app tries again only every 30 s, and it never clears anything while the Mac is on.
+// When the heartbeat is stale and you're home, the app shows the meetings On Air last sent, or
+// the idle screen. When you're away, or Home Assistant hasn't said, it shows the idle screen.
 //
 // The idle screen is the one of the theme On Air last used, when state.json has its `look`
 // (BarHomeLook.swift): On Air puts the files in this app's own folder (look-a/ or look-b/), and
@@ -43,6 +45,7 @@ var FLIP_LATE_MS = 20;          // the minute's redraw goes this long after the 
 var FLIP_RETRY_MS = 250;        // a read still in flight then: try again this soon
 var FLIP_GIVE_UP_MS = 5000;     // and after this long, leave it to the next tick
 var FLIP_QUIET_MS = 1500;       // ticks start no reads this close before the minute's redraw
+var STAND_IN_RETRY = 30;        // s: after On Air's screen refuses the stand-in, wait this long
 
 // Star Trek TNG colours and pixel art, from On Air's Themes/tng/theme.json and SignIcons.
 var C = {
@@ -124,6 +127,7 @@ var gen = "A";                  // a moving theme screen's ids take turns, so ea
 var shownAnim = "";             // the look key of the moving theme screen on display
 var flipAt = 0;                 // ms: when the minute's redraw is due; 0 when none is set
 var flipSeq = 0;                // the number of the minute's redraw that counts
+var standInAfter = 0;           // no stand-in draw before this (s): On Air's screen refused the last
 
 function nowSec() { return Math.floor(Date.now() / 1000); }
 
@@ -325,10 +329,14 @@ function homeFrom(ha, now, last) {
   return last;
 }
 
-// The screen's elements, or null: the Mac is on, so On Air decides.
+// The screen's elements. The Mac on: the stand-in under On Air's screen.
 // Home: a meeting now > one starting within `soon` > the next within `next` > the clock.
 function plan(s, atHome, now) {
-  if (macOnline(s, now)) return null;
+  if (macOnline(s, now)) {
+    var standIn = idleScreen(now);
+    standIn.standIn = true;   // not sent, like `look`
+    return standIn;
+  }
   if (!atHome) return idleScreen(now);
   var list = s && Array.isArray(s.meetings) ? s.meetings : [], next = null;
   for (var i = 0; i < list.length; i++) {
@@ -406,11 +414,8 @@ function renamed(elements) {
 
 // `force`: draw even an unchanged screen (the minute's redraw restarts the theme's loops).
 function show(elements, now, force) {
-  if (!elements) {   // the Mac is on: take ours down once
-    refusals = 0;
-    if (!shownKey && !Object.keys(shown).length) return null;
-    return request("DELETE", "display/draw?application_name=" + APP).then(forget);   // 400: already gone
-  }
+  var standIn = !!elements.standIn;
+  if (standIn && now < standInAfter) return null;   // On Air's screen is up: don't knock every 5 s
   var key = JSON.stringify(elements), theme = elements.look, loops = moving(elements);
   if (!force && key === shownKey && now - drawnAt < REDRAW_EVERY) return null;
   if (!force && key === failedKey && now - failedAt < REDRAW_EVERY) return null;
@@ -424,7 +429,12 @@ function show(elements, now, force) {
       return;
     }
     shownKey = ""; shownAnim = "";
-    if (r.status === 409) { shown = {}; refusals++; return; }   // the winner deleted ours
+    if (r.status === 409) {   // a higher priority holds the screen, and it deleted ours
+      shown = {};
+      if (standIn) standInAfter = now + STAND_IN_RETRY;   // On Air's own screen: as it should be
+      else refusals++;
+      return;
+    }
     console.warn("draw " + r.status + ": " + r.text.slice(0, 120));
     if (r.status === 400 && theme) { brokenLook = theme; return; }   // the TNG screens from now on
     if (r.status === 400 && !plain) { plain = true; return; }   // keep the words, drop the art
@@ -473,7 +483,8 @@ function step(now) {
       .then(function (h) { haReadAt = now; home = homeFrom(h, now, home); });
   }
   return p.then(function () {
-    // A Mac screen with no timeout (older On Air) can hold the bar after the Mac is gone.
+    // A Mac screen with no timeout (older On Air) can hold the bar after the Mac is gone. Never
+    // while the Mac is on (CLEAR_AFTER is past OFFLINE_AFTER), and the stand-in's refusals don't count.
     if (state && heartbeatAge(state, now) > CLEAR_AFTER && refusals >= CLEAR_AFTER_REFUSALS
         && now - clearedAt >= CLEAR_GAP) {
       clearedAt = now; refusals = 0;
