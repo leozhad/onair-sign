@@ -184,7 +184,10 @@ switch in Settings.
 
 `OnAirApp/VERSION` holds the version. `scripts/release.sh` builds and signs that version,
 zips it as `On-Air-X.Y.Z.zip` with a `.sha256`, and creates GitHub release `vX.Y.Z` at the
-pushed HEAD, with notes from `docs/releases/X.Y.Z.md`. It also notarizes and staples the
+pushed HEAD, with notes from that version's section of [CHANGELOG.md](CHANGELOG.md). Every
+release updates the docs: `release.sh` stops unless CHANGELOG.md has the version's section and
+this README's `readme-reviewed` line (at the bottom) names the version, so the README and its
+screenshots are checked each time. It also notarizes and staples the
 app with notarytool profile `onair-notary`, so a copy downloaded in a browser opens without
 a Gatekeeper warning, and it stops if it can't. To set that up once: make an App Store
 Connect API key (Users and Access > Integrations > App Store Connect API > Team Keys > +,
@@ -227,3 +230,5 @@ A copy that isn't signed with a Developer ID can't update itself.
 
 When you're away, or the Mac sleeps or quits, the bar shows the theme's idle screen; see
 [`docs/themes.md`](docs/themes.md#when-youre-away).
+
+<!-- readme-reviewed: 1.5.1 -->

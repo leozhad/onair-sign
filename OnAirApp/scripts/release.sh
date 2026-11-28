@@ -3,7 +3,11 @@
 # and creates release vX.Y.Z on GitHub with the zip and its SHA-256. The app's updater installs
 # it from there.
 #
-#   scripts/release.sh              release notes from docs/releases/X.Y.Z.md, else GitHub's own
+#   scripts/release.sh              release notes from CHANGELOG.md's "## [X.Y.Z]" section
+#
+# Every release updates the docs: it stops unless CHANGELOG.md has a section for this version and
+# README.md says it was reviewed for it (a "<!-- readme-reviewed: X.Y.Z -->" line, changed once the
+# README, its screenshots included, matches the release).
 #
 # Notarizes and staples the app with notarytool profile "onair-notary" (or $ONAIR_NOTARY_PROFILE),
 # which scripts/notary-setup.sh saves. If the keychain can't give it (lost, or locked while the
@@ -25,6 +29,18 @@ git -C "$REPO_ROOT" fetch -q origin
 HEAD_SHA="$(git -C "$REPO_ROOT" rev-parse HEAD)"
 git -C "$REPO_ROOT" branch -r --contains "$HEAD_SHA" | grep -q . || { echo "Push HEAD to origin first." >&2; exit 1; }
 if gh release view "$TAG" >/dev/null 2>&1; then echo "$TAG is already released. Bump VERSION." >&2; exit 1; fi
+
+# The docs come with every release: the changelog entry, and a README reviewed for this version.
+CHANGELOG="$REPO_ROOT/CHANGELOG.md"
+NOTES="$(mktemp)"
+trap 'rm -f "$NOTES"' EXIT
+awk -v v="$VERSION" '
+  /^## \[/ { if (found) exit; if (index($0, "## [" v "]") == 1) { found = 1; next } }
+  found { print }
+' "$CHANGELOG" 2>/dev/null | sed -e '/./,$!d' > "$NOTES" || true
+[ -s "$NOTES" ] || { echo "Add a \"## [$VERSION] - $(date +%Y-%m-%d)\" section to CHANGELOG.md first." >&2; exit 1; }
+grep -q "<!-- readme-reviewed: $VERSION -->" "$REPO_ROOT/README.md" || {
+  echo "Review README.md (and its screenshots) for $VERSION, then set its <!-- readme-reviewed: $VERSION --> line." >&2; exit 1; }
 
 ONAIR_VERSION="$VERSION" scripts/build-app.sh
 APP="build/On Air.app"
@@ -58,12 +74,6 @@ fi
 ditto -c -k --keepParent "$APP" "$ZIP"
 shasum -a 256 "$ZIP" | sed 's#build/##' > "$ZIP.sha256"
 
-NOTES="$REPO_ROOT/docs/releases/$VERSION.md"
-if [ -f "$NOTES" ]; then
-  set -- --notes-file "$NOTES"
-else
-  set -- --generate-notes
-fi
-gh release create "$TAG" "$ZIP" "$ZIP.sha256" --target "$HEAD_SHA" --title "On Air $VERSION" "$@"
+gh release create "$TAG" "$ZIP" "$ZIP.sha256" --target "$HEAD_SHA" --title "On Air $VERSION" --notes-file "$NOTES"
 git -C "$REPO_ROOT" fetch -q --tags origin
 echo "Released $TAG"

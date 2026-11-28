@@ -1,0 +1,96 @@
+# Changelog
+
+What changed in each release of On Air, newest first. Each release's notes on GitHub come from its
+section here (see Releases in the README).
+
+## [1.5.1] - 2026-11-28
+
+- **Amazon Chime support removed**: the Chime service has ended, so On Air no longer detects Chime calls or shows a Chime badge. A chime.aws link in a meeting counts as an ordinary meeting, and themes that still give Chime a colour load as before.
+
+## [1.5.0] - 2026-11-28
+
+- **Every screen fits its theme**: the next meeting, the warning before it, calls, Do Not Disturb and Focus now have each theme's own words, colours and pixel art (TNG's BRIEFING and SHIELDS UP, Matrix's THE ORACLE, Klingon's BATTLE IN 3, Bond's MISSION, Borg's COLLECTIVE). Call screens take turns between the theme's words and ON AIR, and the app stays recognisable. Custom themes can do the same with new optional fields; old themes look as before.
+- **Flights**: a flight in your calendar is recognised (a plane emoji, an airport pair like SFO-JFK, or a flight number) and gets the theme's flight screen with the departure time, route and flight number. Flights are never announced as calls.
+- **Sounds tab**: one table sets where each kind of sound plays (meeting warnings, page alerts, the tour) across the house speakers, this Mac and the BUSY Bar, with a volume and a test for each. Your current choices carry over.
+- **Page alerts play the theme's alert sound first**, then the spoken line, on every output their row picks. Add your own sound as `Sounds/<theme>/alert.*`. Test it with Test Page Alert or `onair://test-page-alert`.
+- **System default output**: "System default" in This Mac's outputs follows whatever output your Mac uses.
+- **Settings reorganised**: Page Alerts and Sounds have their own tabs, meeting-title switches sit together in Calendar, and setup steps fold away.
+- **On Air Home 0.3.0** for the BUSY Bar shows the themed screens and flights when the Mac is off.
+
+## [1.4.1] - 2026-11-28
+
+- **Titles with symbols show cleanly**: meeting titles with emoji, arrows, bullets or invisible characters (common in flight and travel events) no longer show "?" in the menu or odd marks on the BUSY Bar. The sign gets only characters it can draw ("SFO-JFK Seat 12A"), and the voice reads arrows as "to". Titles already saved are fixed too.
+
+## [1.4.0] - 2026-11-28
+
+- **Mac-off mode shows your theme**: when the Mac is off, the BUSY Bar's On Air Home app now shows the idle screen of the theme you last used, exactly as On Air draws it, with a live clock. On Air keeps the theme's look on the bar and updates it when you change themes. Meeting screens use the theme's colours. Needs On Air Home 0.2.0 on the bar.
+- **No more "Loading..." in APPS mode**: while the Mac is on, On Air Home keeps the theme's idle screen under On Air's, so gaps (Pause, moving the switch) show the idle screen instead of the bar's loading text.
+- **Smoother redraws**: On Air changes the bar's screen in one draw instead of clearing it first.
+
+## [1.3.1] - 2026-11-28
+
+- **Bond gun barrel, timed like the film's**: a dark beat, a dot crosses the screen and opens into a cream rifled barrel, the barrel follows the walk, he turns and fires, the barrel darkens, red runs down over it with the figure showing through, and it fades to black. The tour's Bond line waits for all of it.
+- **Updates without an account, always**: when GitHub's limit for calls without an account is used up, the update check reads the public Releases page instead.
+- **On Air Home has an icon** in the BUSY Bar's APPS menu.
+
+## [1.3.0] - 2026-11-28
+
+- **Take the Tour**: a narrated tour of everything the sign does, now built into On Air. Open it from the menu. It plays on the BUSY Bar's speaker with every screen and theme, including each theme's alert, and ends with a transporter beam-out. It narrates for you, or for someone else on your behalf: choose "For someone else" and type their name. The panel has Begin Tour and Halt, a live copy of the bar's screen, the tour and bar volume, and the time left, and it can run full screen.
+- **Your own tour sounds**: put sound files in `~/Library/Application Support/On Air/Sounds/<theme>/` (`alert`, `intro`, and `tng/transporter`) and the tour plays them instead of its built-in sounds. Settings > BUSY Bar > Tour explains the names.
+- **Page email and tools are settings now**: the page email sender, an optional sender name, and extra tool folders for the AWS CLI and the calendar server are set in Settings instead of being built in. Page email stays off until you enter a sender.
+- **Bond theme**: after the shot, the red runs down unevenly, in streams and drips.
+
+## [1.2.0] - 2026-11-28
+
+- **Mac-off mode**: with the new On Air Home app on the BUSY Bar, the bar keeps showing your day when the Mac is asleep or off. On Air sends the bar a heartbeat and your next meetings every minute. When the heartbeat stops and you're home, the bar shows the clock, your next meeting, a countdown before it starts, and "In meeting" during it. When you're away it shows the idle screen. Turn it on in Settings > BUSY Bar.
+- **On Air takes the screen back**: when another app held the bar's screen, On Air's redraws failed. On Air now takes it back on its next draw.
+- **Screens clear when the Mac goes away**: On Air's screens now expire after 3 minutes unless they're redrawn, so a sleeping Mac doesn't leave a stale screen.
+
+## [1.1.7] - 2026-11-27
+
+- **Updates keep working on a busy network**: when GitHub limits calls without a token, the update check asks again with the GitHub CLI's token.
+
+## [1.1.6] - 2026-11-27
+
+- **Clearer voice preview**: the Home Assistant voice button is now Preview on Mac, since it plays only on this Mac. Play Test Announcement plays on every speaker you chose.
+
+## [1.1.5] - 2026-11-27
+
+- **BUSY Bar speaker**: Settings > Announcements > BUSY Bar plays meeting warnings and page alerts on the bar's own speaker, in Home Assistant's voice or the Mac's, at its own volume. It plays together with any Home Assistant speakers and Mac outputs you chose.
+
+## [1.1.4] - 2026-11-27
+
+- **BUSY Bar over Wi-Fi by name**: enter the bar's Wi-Fi name (or address) in Settings > BUSY Bar. On Air uses the name's address on your own network, since macOS only allows plain http to an address.
+- **Recovers after a bar restart**: if the bar can't overwrite the moving screen it is playing, On Air clears its screen and tries again.
+- **James Bond theme**: the barrel walks in from the right, and the figure turns to face you and fires a small pistol.
+- Tested on a real BUSY Bar with firmware 1.5.1: idle, alert, Do Not Disturb, every theme, timed screens, and the idle screen left on quit.
+
+## [1.1.3] - 2026-11-26
+
+- **Clearer status**: the menu now names what it is connected to (Home Assistant, Calendar, BUSY Bar), with a symbol for each state instead of three bare dots. Hover one for the reason when it is off or broken.
+
+## [1.1.2] - 2026-11-26
+
+- **Notarized**: this release is notarized and stapled by Apple, so a copy downloaded in a browser opens without a Gatekeeper warning.
+- **One AWS setup**: busybar-push now uses On Air's IAM Roles Anywhere setup, and the older busybar-crop-ai stack is gone.
+
+## [1.1.1] - 2026-11-26
+
+- **Any Bedrock model**: Settings > Calendar > Titles > Model lists text models from every provider on Amazon Bedrock (Anthropic, Amazon, Meta, Mistral, OpenAI and more), by name. Automatic still follows the newest Claude Haiku.
+- **Newer Claude models work**: On Air drops the temperature setting for models that choose their own, such as Claude Haiku 5.5.
+- **Any AWS CLI profile**: the Set Up and Profile pickers list every profile the AWS CLI knows, with its account number when the config names one.
+- **IAM Roles Anywhere**: the role Set Up makes can call any Bedrock model, so switching models needs no new setup. Set Up turns on a model's first use with the admin profile when the account hasn't used it yet.
+- **Notarization**: releases are notarized once the notary key is saved (scripts/notary-setup.sh).
+
+## [1.1.0] - 2026-11-26
+
+The first release with an updater: from now on, On Air checks this page once a day and can install new versions itself.
+
+- **Updates**: Settings > General > Updates. Check for updates automatically, or click Check for Updates…. On Air only installs a build signed by the same developer as the copy you have.
+- **IAM Roles Anywhere setup**: Settings > Calendar > Titles. Set Up… makes a certificate and a Claude-only Bedrock role in your AWS account with one admin profile, or Set Up by Hand… shows the commands.
+- **Bedrock models by name**: Settings > Calendar > Titles > Model lists Claude models from Bedrock. Automatic (the default) follows the newest Claude Haiku, so a retired model doesn't stop titles.
+- **Locked at home**: on the power adapter, a locked Mac keeps the sign the same as an unlocked one.
+- **Page titles spoken**: the spoken alert ends with the page's title (Settings > General > Page alerts).
+- **Themes folder**: the built-in themes are in the Themes folder too, marked as built in.
+- **James Bond theme**: one gun barrel walks across with a figure in black tie inside, who fires before the red.
+- **Klingon theme**: the tag says KLINGON.
