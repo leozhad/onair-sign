@@ -2,7 +2,13 @@ import Foundation
 
 /// A call or meeting app On Air knows how to recognize.
 public enum Platform: String, Codable, CaseIterable, Sendable {
-    case zoom, teams, meet, slack, chime, facetime, other
+    case zoom, teams, meet, slack, facetime, other
+
+    /// A value saved by an older On Air for an app it no longer knows (Amazon Chime, retired)
+    /// reads as a plain meeting.
+    public init(from decoder: Decoder) throws {
+        self = Platform(rawValue: try decoder.singleValueContainer().decode(String.self)) ?? .other
+    }
 
     /// Name shown in the menu and Settings.
     public var displayName: String {
@@ -11,7 +17,6 @@ public enum Platform: String, Codable, CaseIterable, Sendable {
         case .teams: return "Microsoft Teams"
         case .meet: return "Google Meet"
         case .slack: return "Slack Huddle"
-        case .chime: return "Amazon Chime"
         case .facetime: return "FaceTime"
         case .other: return "Meeting"
         }
@@ -24,7 +29,6 @@ public enum Platform: String, Codable, CaseIterable, Sendable {
         case .teams: return "TEAMS"
         case .meet: return "MEET"
         case .slack: return "HUDDLE"
-        case .chime: return "CHIME"
         case .facetime: return "FACETIME"
         case .other: return "MEETING"
         }
@@ -37,14 +41,16 @@ public enum Platform: String, Codable, CaseIterable, Sendable {
         case .teams: return "Teams call"
         case .meet: return "Google Meet"
         case .slack: return "Slack huddle"
-        case .chime: return "Chime call"
         case .facetime: return "FaceTime call"
         case .other: return "Meeting"
         }
     }
 
     /// When two calls are live at once and started together, the first one here wins.
-    public static let priority: [Platform] = [.zoom, .teams, .meet, .slack, .chime, .facetime]
+    public static let priority: [Platform] = [.zoom, .teams, .meet, .slack, .facetime]
+
+    /// Apps On Air no longer supports. Themes that still name them load, and the name is ignored.
+    public static let retired: Set<String> = ["chime"]
 }
 
 /// One calendar meeting, after filtering.

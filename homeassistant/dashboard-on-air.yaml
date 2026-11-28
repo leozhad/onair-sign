@@ -16,7 +16,7 @@ views:
       icon: mdi:broadcast
     - type: markdown
       content: '{% set names = {''zoom'':''Zoom'',''teams'':''Microsoft Teams'',''meet'':''Google Meet'',''slack'':''Slack
-        Huddle'',''chime'':''Amazon Chime'',''facetime'':''FaceTime'',''other'':''Meeting''} %}
+        Huddle'',''facetime'':''FaceTime'',''other'':''Meeting''} %}
 
         {% set call = states(''sensor.onair_call'') %}
 
@@ -107,7 +107,7 @@ views:
       icon: mdi:calendar-clock
     - type: markdown
       content: '{% set names = {''zoom'':''Zoom'',''teams'':''Microsoft Teams'',''meet'':''Google Meet'',''slack'':''Slack
-        Huddle'',''chime'':''Amazon Chime'',''facetime'':''FaceTime'',''other'':''Meeting''} %}
+        Huddle'',''facetime'':''FaceTime'',''other'':''Meeting''} %}
 
         {% set e = ''sensor.onair_next_meeting'' %}
 

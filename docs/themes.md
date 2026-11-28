@@ -127,7 +127,7 @@ the plain default.
 | `colors.soon`, `next`, `title` | IN 3 MIN (blinks), NEXT 2:00, and the meeting title under them |
 | `colors.focus`, `focus2` | DO NOT DISTURB and FOCUS: line 1, and line 2 (`focus2`, default `focus`) |
 | `colors.idle1`, `idle2` | The idle screen's two lines |
-| `colors.platforms` | The app name under ON AIR, per app (`zoom`, `teams`, `meet`, `slack`, `chime`, `facetime`, `other`) |
+| `colors.platforms` | The app name under ON AIR, per app (`zoom`, `teams`, `meet`, `slack`, `facetime`, `other`) |
 | `text.onAir`, `until`, `soon`, `next`, `dnd1`, `dnd2`, `focus` | The words. `{time}` and `{minutes}` fill in. Each but `until` takes a string, or a list of two turns that take turns every few seconds, the first first (`dnd1` and `dnd2` turn together). |
 | `text.flight` | The next screen for a flight (default `DEP {time}`; `{time}` is when it leaves). Line 2 is the route and the flight number, taking turns. |
 | `text.meeting`, `text.inFlight` | On Air Home (Mac-off mode): line 1 while a meeting is on (default IN MEETING), and during a flight (IN FLIGHT) |
@@ -136,7 +136,7 @@ the plain default.
 | `text.tag` | What `{tag}` shows. Settings can override it. |
 | `images` | Pixel art: `rows` of characters with a `palette` (`.` is see-through), or `file` for a PNG in the theme folder. Up to 72 x 16. |
 | `tints.focus` | Recolours the built-in Focus moon |
-| `icons` | Swaps a screen's icon for one of the theme's images: `focus` (Do Not Disturb and Focus), `dnd` (Do Not Disturb only), `alert`, `next`, `soon`, `flight`, or an app (`zoom`, `teams`, `meet`, `slack`, `chime`, `facetime`, `other`). For `next`, `soon`, `dnd` and `flight`, an image narrower than 16 pixels moves the words to 2 pixels from its edge, which gives them room. |
+| `icons` | Swaps a screen's icon for one of the theme's images: `focus` (Do Not Disturb and Focus), `dnd` (Do Not Disturb only), `alert`, `next`, `soon`, `flight`, or an app (`zoom`, `teams`, `meet`, `slack`, `facetime`, `other`). For `next`, `soon`, `dnd` and `flight`, an image narrower than 16 pixels moves the words to 2 pixels from its edge, which gives them room. |
 | `badges.background`, `badges.glyph` | Recolours all the built-in badges (each app's and the flight's), keeping each glyph. A black glyph (`#000000`) is cut out of the badge. |
 | `badges.platforms` | One badge colour per app (`zoom`, ..., `flight`), over `background` |
 | `badges.shape` | An image (16 x 16) for the badges' outline: its white (`#FFFFFF`) pixels take the badge's colour, other colours stay, and the glyph is cut to it |

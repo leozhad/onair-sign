@@ -18,7 +18,6 @@ Anything I could not confirm from a source or a local test is marked **UNVERIFIE
 | Microsoft Teams (new) | 26289.204.5281.6363 | `com.microsoft.teams2` | `com.microsoft.teams2.helper` (WebView), `com.microsoft.teams2.modulehost` |
 | Slack | 4.53.287 | `com.tinyspeck.slackmacgap` | `com.tinyspeck.slackmacgap.helper` (all Electron helpers) |
 | Google Chrome | 158.0.8127.38 | `com.google.Chrome` | `com.google.Chrome.helper`, `com.google.Chrome.helper.renderer` |
-| Amazon Chime | 5.23.22488 | `com.amazon.Amazon-Chime` | `com.amazon.Amazon-Chime.helper` |
 | Meeting Maid (a meeting recorder, also installed) | – | `com.meetingmaid.app` | – |
 | Home Assistant Companion | **not installed** in /Applications | – | – |
 
@@ -102,9 +101,8 @@ macOS-specific sensors (entity IDs as documented):
   - On an enterprise Slack workspace, a personal app with that scope probably needs admin approval: **UNVERIFIED**. This is a policy question to check before building it.
 - Whether Slack releases the mic when you're muted in a huddle, or never opens it if you join with the mic off: **UNVERIFIED**. No source found. Test it with the probe.
 
-### Amazon Chime (`com.amazon.Amazon-Chime`)
-- AWS ended support for the Amazon Chime service on **2026-02-20** ([AWS admin guide](https://docs.aws.amazon.com/chime/latest/ag/amazon-chime-transition-features.html), [Chime support](https://answers.chime.aws/hc/en-us/articles/45510173388443-Support-for-Amazon-Chime-is-ending-February-20-2026)). Extended support ran to **2026-09-29** ([Chime support](https://answers.chime.aws/hc/en-us/articles/53823743261211-Extended-Support-for-Amazon-Chime-is-ending-September-8-2026-now-extended-to-September-29-2026)).
-- Chime 5.23 is installed here. Detect it the same way: a process under the `com.amazon.Amazon-Chime` prefix with `IsRunningInput=1`. It's an Electron-style app with `.helper` bundles.
+### Amazon Chime
+- Not supported. AWS ended the Amazon Chime service on 2026-02-20, so On Air doesn't detect it; a chime.aws link is treated as an ordinary meeting.
 
 ## 4. Existing open-source (and one commercial) tools
 
@@ -126,7 +124,7 @@ Stars and dates come from `gh repo view` / `gh release list` on 2026-11-25.
 | [kaledev/on-air](https://github.com/kaledev/on-air), [triblondon/on-air-lights](https://github.com/triblondon/on-air-lights), [tradiff/OnAirLightMacOS](https://github.com/tradiff/OnAirLightMacOS) | 2–3 | none (2021–2024) | Webcam on/off | No | MQTT / Pi |
 | HA Companion app (above) | – | 2026.10.3 | Device-level mic/cam + frontmost app | No | mobile_app |
 
-No open-source tool found does what's needed here: identify Zoom, Teams, Meet, Slack, and Chime by bundle ID and push the result to HA. Omi and Cicada contain the right detection code, but they are meeting-recorder apps, not HA publishers.
+No open-source tool found does what's needed here: identify Zoom, Teams, Meet and Slack by bundle ID and push the result to HA. Omi and Cicada contain the right detection code, but they are meeting-recorder apps, not HA publishers.
 
 ## 5. False positives and false negatives
 
@@ -159,15 +157,14 @@ out_apps  = { owner(bundleID) for each process where IsRunningOutput == 1 }
 zoom  = "us.zoom.xos"               in mic_apps  OR  process named "CptHost" exists
 teams = "com.microsoft.teams2"      in mic_apps  OR  teams_log_call_active          # optional log reader
 slack = "com.tinyspeck.slackmacgap" in mic_apps  OR  slack_huddle_state == "in_a_huddle"   # optional, needs token
-chime = "com.amazon.Amazon-Chime"   in mic_apps
 meet  = meet_tab_open AND ( "com.google.Chrome" in mic_apps
                             OR (meet_latched AND "com.google.Chrome" in out_apps) )   # out_apps part UNVERIFIED
         where meet_tab_open = any Chrome tab URL matches ^https://meet\.google\.com/[a-z]{3}-[a-z]{4}-[a-z]{3}
         (AppleScript, run only while Chrome is running, every 5 s)
         meet_latched = Meet started via the mic rule and the Meet tab is still open
 
-in_call  = any(zoom, teams, slack, chime, meet)
-platform = the one that turned true most recently (tie-break: zoom > teams > meet > slack > chime)
+in_call  = any(zoom, teams, slack, meet)
+platform = the one that turned true most recently (tie-break: zoom > teams > meet > slack)
 
 debounce: report ON after the signal holds 2 s; report OFF after it is absent 10-15 s
 ignore:   everything else, including com.apple.* (Siri, dictation), recorders, dictation apps
@@ -206,7 +203,7 @@ template:
         state: "{{ trigger.json.in_call | bool }}"
         auto_off: "00:03:00"          # helper re-posts every 60 s while in a call
         attributes:
-          platform: "{{ trigger.json.platform }}"     # zoom | teams | meet | slack | chime | none
+          platform: "{{ trigger.json.platform }}"     # zoom | teams | meet | slack | none
           mic_active: "{{ trigger.json.mic_active }}"
           camera_active: "{{ trigger.json.camera_active }}"
 ```

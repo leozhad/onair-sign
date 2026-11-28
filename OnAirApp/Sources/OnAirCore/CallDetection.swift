@@ -115,7 +115,6 @@ public final class CallStateMachine {
         (.zoom, "us.zoom."),
         (.teams, "com.microsoft.teams2"),
         (.slack, "com.tinyspeck.slackmacgap"),
-        (.chime, "com.amazon.Amazon-Chime"),
         (.facetime, "com.apple.FaceTime"),
     ]
     public static let chrome = "com.google.Chrome"

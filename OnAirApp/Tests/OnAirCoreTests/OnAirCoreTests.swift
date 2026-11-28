@@ -66,7 +66,7 @@ final class CalendarTests: XCTestCase {
             "https://teams.microsoft.com/l/meetup-join/19%3ameeting": .teams,
             "https://meet.google.com/abc-defg-hij": .meet,
             "https://app.slack.com/huddle/T0/C0": .slack,
-            "https://chime.aws/1234567890": .chime,
+            "https://chime.aws/1234567890": .other,   // Amazon Chime is retired: a plain meeting
             "Conference room 5": .other,
             "https://meet.google.com/abc-defg-hij then https://example.zoom.us/j/1": .meet,
         ]

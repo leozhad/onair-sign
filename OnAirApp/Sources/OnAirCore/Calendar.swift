@@ -7,7 +7,6 @@ public enum CalendarRules {
         (.meet, rx(#"https?://meet\.google\.com/[a-z]{3,}-[a-z]{4,}-[a-z]{3,}"#)),
         (.teams, rx(#"https?://teams\.(?:microsoft\.com|live\.com)/"#)),
         (.slack, rx(#"https?://app\.slack\.com/huddle/"#)),
-        (.chime, rx(#"https?://(?:app\.)?chime\.aws/"#)),
     ]
 
     private static func rx(_ pattern: String) -> NSRegularExpression {

@@ -389,7 +389,6 @@ public enum Theme {
         case .teams: return RGB(0x9B9DF5)
         case .meet: return RGB(0x34D058)
         case .slack: return RGB(0xE8B4E8)
-        case .chime: return RGB(0x64C8FF)
         case .facetime: return RGB(0x34C759)
         case .other: return .grey
         }
@@ -528,21 +527,6 @@ public enum SignIcons {
         "..##........##..",
         "", "", "", "",
     ]
-    static let bell = [
-        "", "",
-        ".......##.......",
-        ".....######.....",
-        "....########....",
-        "....########....",
-        "....########....",
-        "...##########...",
-        "...##########...",
-        "..############..",
-        "..############..",
-        "................",
-        "......####......",
-        "", "", "",
-    ]
     static let calendar = [
         "", "",
         "....#......#....",
@@ -578,7 +562,7 @@ public enum SignIcons {
     /// Each badge's colour and glyph: the apps, and "flight" for the next screen of a flight.
     static let apps: [(String, RGB, [String])] = [
         ("zoom", RGB(0x2D7CFF), camera), ("teams", RGB(0x6264D9), letterT), ("slack", RGB(0x611F69), headphones),
-        ("meet", RGB(0x00897B), camera), ("chime", RGB(0x1E88E5), bell), ("facetime", RGB(0x34C759), camera),
+        ("meet", RGB(0x00897B), camera), ("facetime", RGB(0x34C759), camera),
         ("other", RGB(0x6E6E73), calendar), ("flight", RGB(0x1C6FB8), plane),
     ]
 

@@ -33,7 +33,6 @@
       "teams": "$alcove",
       "meet": "$alcove",
       "slack": "$alcove",
-      "chime": "$alcove",
       "facetime": "$alcove",
       "other": "$alcove"
     },

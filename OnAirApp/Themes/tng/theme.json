@@ -41,7 +41,6 @@
       "teams": "$melrose",
       "meet": "$seafoam",
       "slack": "$hopbush",
-      "chime": "$tanoi",
       "facetime": "$lime",
       "other": "$neonCarrot"
     }
@@ -307,7 +306,6 @@
       "teams": "$melrose",
       "meet": "$seafoam",
       "slack": "$hopbush",
-      "chime": "$tanoi",
       "facetime": "$lime",
       "other": "$neonCarrot",
       "flight": "$neonCarrot"

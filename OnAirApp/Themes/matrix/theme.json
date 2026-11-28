@@ -36,7 +36,6 @@
       "teams": "$ice",
       "meet": "$ice",
       "slack": "$ice",
-      "chime": "$ice",
       "facetime": "$ice",
       "other": "$ice"
     },

@@ -171,7 +171,7 @@ How a call is detected:
 | Teams | mic held by `com.microsoft.teams2*` |
 | Slack Huddle | mic held by `com.tinyspeck.slackmacgap*` |
 | Google Meet | Chrome holds the mic and a `meet.google.com/xxx-xxxx-xxx` tab is open; stays on while muted if Chrome is still playing audio |
-| Chime, FaceTime | mic held by their bundles |
+| FaceTime | mic held by their bundles |
 
 On after 2 s, off after 15 s. Siri, dictation and recorder apps are ignored.
 

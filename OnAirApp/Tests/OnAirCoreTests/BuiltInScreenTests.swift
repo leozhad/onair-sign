@@ -90,7 +90,8 @@ final class BuiltInScreenTests: XCTestCase {
                 seen.insert(icons[p.rawValue]?.pixels ?? [])
             }
             // Zoom, Meet and FaceTime share the camera glyph; the app's name below tells them apart.
-            XCTAssertGreaterThanOrEqual(seen.count, 5, "\(slug): one badge per glyph at least")
+            // Four glyphs: camera, T (Teams), headphones (Slack), calendar (other meetings).
+            XCTAssertGreaterThanOrEqual(seen.count, 4, "\(slug): one badge per glyph at least")
             if let glyph = t.badges.glyph, glyph != RGB(0) {
                 for p in Platform.allCases {
                     let bg = t.badges.platforms[p.rawValue] ?? t.badges.background ?? RGB(0)

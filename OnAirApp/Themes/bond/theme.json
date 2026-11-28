@@ -41,7 +41,6 @@
       "teams": "$white",
       "meet": "$white",
       "slack": "$white",
-      "chime": "$white",
       "facetime": "$white",
       "other": "$white"
     }

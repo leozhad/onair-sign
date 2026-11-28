@@ -120,7 +120,7 @@ public struct SignTheme: Equatable, Sendable {
     public var alert = Alert()
     public var speech = Speech()
     /// Swaps a screen's icon for one of the theme's images: "focus", "dnd", "alert", "next",
-    /// "soon", "flight", or an app ("zoom", "teams", "meet", "slack", "chime", "facetime", "other").
+    /// "soon", "flight", or an app ("zoom", "teams", "meet", "slack", "facetime", "other").
     public var icons: [String: String] = [:]
     /// Screens whose words start beside a narrow icon (see SignPlanner.textX).
     public static let narrowIconScreens: Set<String> = ["dnd", "next", "soon", "flight"]
@@ -274,6 +274,7 @@ public enum ThemeLoader {
             try set("idle1", \.idle1); try set("idle2", \.idle2)
             t.colors.focus2 = try color(c["focus2"], "colors.focus2")
             for (key, value) in (c["platforms"] as? [String: Any]) ?? [:] {
+                if Platform.retired.contains(key) { continue }   // an older theme's colour for a retired app
                 guard let p = Platform(rawValue: key) else { throw ThemeError.invalid("colors.platforms: unknown app \(key)") }
                 t.colors.platforms[p] = try color(value, "colors.platforms.\(key)")
             }

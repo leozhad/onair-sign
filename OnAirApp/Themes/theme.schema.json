@@ -211,7 +211,6 @@
               "teams",
               "meet",
               "slack",
-              "chime",
               "facetime",
               "other"
             ]
@@ -424,7 +423,6 @@
           "teams",
           "meet",
           "slack",
-          "chime",
           "facetime",
           "other"
         ]
@@ -453,7 +451,6 @@
               "teams",
               "meet",
               "slack",
-              "chime",
               "facetime",
               "other",
               "flight"
