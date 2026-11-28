@@ -33,6 +33,12 @@ public enum TourEffect: CaseIterable, Sendable {
 
     static let whoop = 0.62, whoopGap = 0.16
 
+    /// The alert of a built-in theme, by its slug ("tng"). Nil for any other theme.
+    public init?(themeSlug: String) {
+        guard let effect = Self.allCases.first(where: { $0.themeSlug == themeSlug }) else { return nil }
+        self = effect
+    }
+
     /// The built-in theme whose alert this is, which is also its folder for your own sound.
     public var themeSlug: String {
         switch self {
@@ -276,6 +282,14 @@ public struct TourSoundKit: Sendable {
             .first { FileManager.default.fileExists(atPath: $0.path) }
     }
 
+    /// Your alert sound for any theme, `<folder>/<theme>/alert.*`, cut to 6 s with a fade, and its
+    /// name for the log ("tng/alert.wav"). Nil when there's no file or it won't decode.
+    public static func yourAlert(in folder: URL?, theme: String) -> (samples: [Double], file: String)? {
+        guard let url = file(in: folder, theme: theme, name: "alert"),
+              let mine = try? TourAudio.soundFile(url, seconds: maxAlertSeconds) else { return nil }
+        return (mine, "\(theme)/\(url.lastPathComponent)")
+    }
+
     /// `<theme>/intro.json`: `leadIn` (0 to 5 s), `voiceAt` (0 to 14 s) and `duck` (0 to 1).
     /// A missing file, or a value that isn't a number, leaves that setting at its default.
     public static func introOptions(in folder: URL?, theme: String) -> TourIntro.Options {
@@ -297,10 +311,9 @@ public struct TourSoundKit: Sendable {
     public static func load(from folder: URL?, themes: [String] = TourScript.themes) -> TourSoundKit {
         var kit = TourSoundKit()
         for effect in TourEffect.allCases {
-            if let url = file(in: folder, theme: effect.themeSlug, name: "alert"),
-               let mine = try? TourAudio.soundFile(url, seconds: maxAlertSeconds) {
-                kit.alerts[effect] = mine
-                kit.custom.append("\(effect.themeSlug)/\(url.lastPathComponent)")
+            if let mine = yourAlert(in: folder, theme: effect.themeSlug) {
+                kit.alerts[effect] = mine.samples
+                kit.custom.append(mine.file)
             }
         }
         for theme in themes {

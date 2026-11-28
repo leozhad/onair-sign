@@ -161,7 +161,27 @@ public final class MacSpeaker: @unchecked Sendable {
         guard !outputs.isEmpty else { return }
         let buffers = await render(text, voiceID: voiceID)
         guard let format = buffers.first?.format else { throw OnAirError.badReply("no speech audio") }
+        try await play(buffers, format: format, outputs: outputs, volume: volume)
+    }
 
+    /// Plays a clip in the bar's PCM (BarSound: 16-bit mono, 44.1 kHz) on every output at once,
+    /// such as a page alert's sound mixed with its line.
+    public func play(pcm: Data, outputs: [AudioOutput], volume: Float = 1) async throws {
+        guard !outputs.isEmpty else { return }
+        let frames = pcm.count / 2
+        guard frames > 0,
+              let format = AVAudioFormat(standardFormatWithSampleRate: BarSound.sampleRate, channels: 1),
+              let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(frames)),
+              let out = buffer.floatChannelData?[0] else { throw OnAirError.badReply("no audio to play") }
+        buffer.frameLength = AVAudioFrameCount(frames)
+        pcm.withUnsafeBytes { raw in
+            for (i, s) in raw.bindMemory(to: Int16.self).enumerated() { out[i] = Float(Int16(littleEndian: s)) / 32767 }
+        }
+        try await play([buffer], format: format, outputs: outputs, volume: volume)
+    }
+
+    /// Plays buffers on every output at once.
+    private func play(_ buffers: [AVAudioPCMBuffer], format: AVAudioFormat, outputs: [AudioOutput], volume: Float) async throws {
         // AirPlay receivers share one Core Audio device: point it at all of them, then put it back.
         var restore: [(AudioObjectID, [UInt32])] = []
         let airplay = Dictionary(grouping: outputs.filter { $0.dataSource != nil }, by: \.deviceUID)
