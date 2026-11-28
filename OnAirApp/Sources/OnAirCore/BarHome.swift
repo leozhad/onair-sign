@@ -7,6 +7,8 @@ public enum BarHome {
     public static let appID = "net.leozh.onair_home"
     /// The app's sandbox, as seen from outside the bar.
     public static let statePath = "/ext/apps_data/js_apps/\(appID)/state.json"
+    /// Where Home Assistant's package (BarApp/home-assistant.yaml) says whether you're home.
+    public static let haPath = "/ext/apps_data/js_apps/\(appID)/ha.json"
     /// How often On Air writes the file. The app treats the Mac as off after three missed writes.
     public static let heartbeat: TimeInterval = 60
     public static let offlineAfter: TimeInterval = 180
