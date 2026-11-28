@@ -142,7 +142,7 @@ readable.
 
 ## Page alerts
 
-Settings > General > Page alerts turns them on or off. An alert takes over the sign (it
+Settings > Page Alerts turns them on or off, and Settings > Sounds picks where they're spoken. An alert takes over the sign (it
 still goes blank when you're away) until it's cleared in the menu, from the switch, or after
 the time limit. It's raised by:
 
@@ -150,24 +150,26 @@ the time limit. It's raised by:
 |---|---|
 | Home Assistant | Pick a switch. `input_boolean.on_air_alert` ("On Air alert") is made for this; the On Air dashboard has a toggle for it. Clearing the alert in the app turns the switch off. |
 | A link | `onair://alert?level=SEV2` and `onair://alert/off` |
-| Test | Settings > General > **Test Alert** |
+| Test | Settings > Page Alerts > **Test Alert** |
 
 Real pages, automatically: if your paging service can email each page to your work address,
-turn that on there, then enter its sender in Settings > General > Page alerts > **Page email
-sender contains**: the address, or a part of it such as the domain, so all of the service's
+turn that on there, then enter its sender in Settings > Page Alerts > From Outlook email >
+**Sender contains**: the address, or a part of it such as the domain, so all of the service's
 addresses count (for example `alerts.example.com` for `pager@alerts.example.com` and
 `pager-prod@alerts.example.com`). If the MCP server lists only the sender's name, fill in
 **Sender name contains** too. Page email stays off while the sender is empty. On Air then
 checks Outlook every minute, through the same MCP server as the calendar, for that mail
 (subjects like "INC-123 New Sev2 - …" or "You have a page from …"), and raises the alert.
 Only the severity (SEV 2, SEV-2.5 or severity 1, found in the subject or preview, else the
-label in Settings) goes to the sign and the speakers; Home Assistant gets just on or off.
+label in Settings) goes to the sign; Home Assistant's sensors get just on or off.
 The Mac has to be awake.
 
-Settings > General > Page alerts > **Show on the sign** can add the page's own title, shortened
+Settings > Page Alerts > Page titles > **Show on the sign** can add the page's own title, shortened
 to about 12 letters: by rules, or by Claude on Bedrock when that's on (cached once per title,
-like meeting titles). Titles are shown on the sign only; they're never spoken or sent to Home
-Assistant. A page title can name a security issue, so this is off by default.
+like meeting titles). A page title can name a security issue, so this is off by default.
+Home Assistant's sensors never get a page title. **Say the page's title** (on by default) adds
+it to the spoken alert; Home Assistant's text-to-speech gets that sentence when its voice is the
+one speaking.
 
 ## When you're away
 
@@ -177,7 +179,7 @@ theme's idle screen on the bar with no time limit, minus the clock, which would 
 tag shows instead (1701-D, ZION, KLINGON, MI6, ZERO ONE). Every other screen expires on the
 bar 180 seconds after the Mac's last refresh, so the bar never keeps a stale ON AIR.
 
-With Mac-off mode on (Settings > BUSY Bar), the bar's own On Air Home app takes over instead
+With Mac-off mode on (Settings > BUSY Bar > When the Mac sleeps or quits), the bar's own On Air Home app takes over instead
 of that idle screen. On Air puts the current theme's idle screen in the app's folder, and the
 app shows it with a live clock, animation and all, and shows your meetings in the theme's
 colours while you're home. See [`OnAirApp/BarApp/README.md`](../OnAirApp/BarApp/README.md).
