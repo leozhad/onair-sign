@@ -508,9 +508,10 @@ struct TourPanel: View {
         .accessibilityElement(children: .combine)
     }
 
-    /// One labelled chip per step: done ones lit, the current one flashing, the rest dark.
+    /// One labelled chip per step: done ones lit, the current one flashing, the rest dark. Six to
+    /// a row, so the tour's 23 steps take the four rows the panel has room for.
     private func progress(tick: Int) -> some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.fixed(101.6), spacing: 5), count: 5), alignment: .leading, spacing: 5) {
+        LazyVGrid(columns: Array(repeating: GridItem(.fixed(83.8), spacing: 5), count: 6), alignment: .leading, spacing: 5) {
             ForEach(runner.steps) { step in
                 let state: Int = {
                     guard let i = runner.current else { return runner.phase == .done ? 0 : 2 }
