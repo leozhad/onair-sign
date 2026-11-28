@@ -14,9 +14,10 @@ public enum BarHome {
     public static let horizon: TimeInterval = 12 * 3600
     public static let maxMeetings = 12
 
-    /// The JSON body: `{v, hb, online, theme, soon, next, meetings: [{label, start, end, platform}], look?}`.
+    /// The JSON body: `{v, hb, online, theme, soon, next, meetings: [{label, start, end, platform, kind?}], look?}`.
     /// Times are Unix seconds. `label` is what line 2 shows: the display title (or the platform's
-    /// label when titles are off), in printable ASCII only. `online: false` says the Mac is going
+    /// label when titles are off), in printable ASCII only. A flight has `kind: "flight"` and its
+    /// route (or flight number) as the label, or FLIGHT with titles off. `online: false` says the Mac is going
     /// to sleep or quitting, so the app takes over without waiting for the heartbeat to go stale.
     /// `look` (BarHomeLook.state) is the theme's idle screen, sent once its files are on the bar.
     public static func state(now: Date, online: Bool, meetings: [Meeting], title: (Meeting) -> String?,
@@ -27,10 +28,19 @@ public enum BarHome {
             .sorted { $0.start < $1.start }
             .prefix(maxMeetings)
         let list: [[String: Any]] = ahead.map { m in
-            let label = SignText.ascii(title(m) ?? "")
-            return ["label": label.isEmpty ? m.platform.signLabel : label,
-                    "start": Int(m.start.timeIntervalSince1970), "end": Int(m.end.timeIntervalSince1970),
-                    "platform": m.platform.rawValue]
+            let shown = title(m)
+            var entry: [String: Any] = ["start": Int(m.start.timeIntervalSince1970), "end": Int(m.end.timeIntervalSince1970),
+                                        "platform": m.platform.rawValue]
+            if let f = m.flight {
+                // A flight shows its route (or number) like On Air's own screen, and only with titles on.
+                let label = shown == nil ? "" : SignText.ascii(f.route ?? f.number ?? shown ?? "")
+                entry["kind"] = "flight"
+                entry["label"] = label.isEmpty ? "FLIGHT" : label
+            } else {
+                let label = SignText.ascii(shown ?? "")
+                entry["label"] = label.isEmpty ? m.platform.signLabel : label
+            }
+            return entry
         }
         var object: [String: Any] = ["v": 1, "hb": Int(now.timeIntervalSince1970), "online": online,
                                      "theme": SignText.ascii(theme, max: 32).lowercased(),

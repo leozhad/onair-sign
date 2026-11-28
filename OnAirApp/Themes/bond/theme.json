@@ -22,17 +22,29 @@
     "silhouette": "#000000",
     "flash": "#FFF2B0",
     "pistol": "#4C4C54",
-    "badge": "#3A2E0A"
+    "badge": "#3A2E0A",
+    "pure": "#FFFFFF",
+    "leather": "#8C8C96"
   },
   "colors": {
     "onAir": "$red",
     "onAirUntil": "$silver",
     "soon": "$gold",
-    "next": "$white",
-    "title": "$gold",
-    "focus": "$silver",
+    "next": "$gold",
+    "title": "$white",
+    "focus": "$gold",
     "idle1": "$gold",
-    "idle2": "$white"
+    "idle2": "$white",
+    "focus2": "$white",
+    "platforms": {
+      "zoom": "$white",
+      "teams": "$white",
+      "meet": "$white",
+      "slack": "$white",
+      "chime": "$white",
+      "facetime": "$white",
+      "other": "$white"
+    }
   },
   "text": {
     "idle1": "007",
@@ -40,7 +52,28 @@
       "{tag}",
       "{clock}"
     ],
-    "tag": "MI6"
+    "tag": "MI6",
+    "onAir": "In Action",
+    "soon": [
+      "M calling",
+      "In {minutes} min"
+    ],
+    "next": [
+      "Mission",
+      "Next {time}"
+    ],
+    "dnd1": [
+      "Top",
+      "Do not"
+    ],
+    "dnd2": [
+      "Secret",
+      "Disturb"
+    ],
+    "focus": "Operation",
+    "meeting": "On Mission",
+    "flight": "Jet {time}",
+    "inFlight": "Airborne"
   },
   "images": {
     "martini": {
@@ -89,6 +122,98 @@
         "bbbb........bbbb",
         "bb............bb"
       ]
+    },
+    "roundel": {
+      "palette": {
+        "W": "$pure"
+      },
+      "rows": [
+        ".....WWWWWW.....",
+        "...WWWWWWWWWW...",
+        "..WWWWWWWWWWWW..",
+        ".WWWWWWWWWWWWWW.",
+        ".WWWWWWWWWWWWWW.",
+        "WWWWWWWWWWWWWWWW",
+        "WWWWWWWWWWWWWWWW",
+        "WWWWWWWWWWWWWWWW",
+        "WWWWWWWWWWWWWWWW",
+        "WWWWWWWWWWWWWWWW",
+        "WWWWWWWWWWWWWWWW",
+        ".WWWWWWWWWWWWWW.",
+        ".WWWWWWWWWWWWWW.",
+        "..WWWWWWWWWWWW..",
+        "...WWWWWWWWWW...",
+        ".....WWWWWW....."
+      ]
+    },
+    "briefcase": {
+      "palette": {
+        "b": "$silver",
+        "d": "$leather",
+        "l": "$gold",
+        "h": "$silver"
+      },
+      "rows": [
+        "................",
+        "................",
+        "................",
+        "......hhhh......",
+        ".....h....h.....",
+        ".bbbbbbbbbbbbbb.",
+        "bbbbbbbbbbbbbbbb",
+        "bbbbllbbbbllbbbb",
+        "dddddddddddddddd",
+        "bbbbbbbbbbbbbbbb",
+        "bbbbbbbbbbbbbbbb",
+        "bbbbbbbbbbbbbbbb",
+        ".bbbbbbbbbbbbbb.",
+        "................"
+      ]
+    },
+    "ppk": {
+      "palette": {
+        "s": "$silver",
+        "d": "$leather",
+        "g": "$gold"
+      },
+      "rows": [
+        "................",
+        "................",
+        "................",
+        "................",
+        "..ssssssssssssss",
+        ".sssssssssssssss",
+        ".sssssssssssss..",
+        ".ddd.s.g........",
+        ".ddd..gg........",
+        "dddd............",
+        "ddd.............",
+        "ddd.............",
+        "................"
+      ]
+    },
+    "jet": {
+      "palette": {
+        "s": "$silver",
+        "w": "$glass",
+        "g": "$gold",
+        "p": "$pure"
+      },
+      "rows": [
+        "................",
+        "................",
+        "................",
+        "................",
+        ".gg.............",
+        ".sgg............",
+        ".ssss...........",
+        ".sssssssssssss..",
+        "sspsswswswsssss.",
+        ".ssssssssssssssp",
+        "....ssss........",
+        "......ss........",
+        "................"
+      ]
     }
   },
   "idle": {
@@ -118,11 +243,15 @@
     "accent": "$gold"
   },
   "icons": {
-    "focus": "bowtie"
+    "focus": "bowtie",
+    "next": "briefcase",
+    "soon": "ppk",
+    "flight": "jet"
   },
   "badges": {
     "background": "$badge",
-    "glyph": "$gold"
+    "glyph": "$gold",
+    "shape": "roundel"
   },
   "alert": {
     "line1": [

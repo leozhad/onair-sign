@@ -46,6 +46,12 @@ public struct BarHomeLook {
     public let elements: [[String: Any]]
     /// Colours for the meeting screens (BUSY's #RRGGBBAA).
     public let colors: [String: String]
+    /// The theme's meeting and flight screens for On Air Home: `next`, `soon`, `now`, `flight` and
+    /// `inFlight`, each `{icon, x, words}`, where `icon` is "app" (the app's badge, `app-<app>.png`)
+    /// or a file in the slot, `x` is where the words start, and `words` are one or two turns
+    /// ({time} fills in). `soon` adds `prefix`, the words before the bar's own countdown; `now`
+    /// and `inFlight` add `until` ("TIL {time}"). Upper-case printable ASCII only.
+    public let screens: [String: [String: Any]]
     /// Changes whenever anything the bar gets changes.
     public let key: String
 
@@ -65,7 +71,7 @@ public struct BarHomeLook {
     /// state.json's `look` for the files in `dir` (one of `slots`).
     public func state(dir: String) -> [String: Any] {
         var out: [String: Any] = ["v": 1, "key": key, "dir": dir, "kind": kind.rawValue, "colors": colors,
-                                  "h24": Self.h24]
+                                  "h24": Self.h24, "screens": screens]
         if let clock {
             out["clock"] = ["tpl": clock.template, "x": clock.x, "w": clock.width, "y": clock.y,
                             "g": Dictionary(uniqueKeysWithValues: clock.widths.map { (String($0.key), $0.value) })]
@@ -127,13 +133,54 @@ public struct BarHomeLook {
             }
         }
 
+        let (screens, screenFiles) = meetingScreens(input.theme, icons: icons)
+        files += screenFiles.filter { f in !files.contains { $0.name == f.name } }
+
         var hash = SHA256()
-        let layout = BarHomeLook(kind: kind, files: [], clock: clock, elements: elements, colors: colors, key: "")
-            .state(dir: "")
+        let layout = BarHomeLook(kind: kind, files: [], clock: clock, elements: elements, colors: colors, screens: screens,
+                                 key: "").state(dir: "")
         hash.update(data: (try? JSONSerialization.data(withJSONObject: layout, options: [.sortedKeys])) ?? Data())
         for f in files { hash.update(data: Data(f.name.utf8)); hash.update(data: f.data) }
         let key = hash.finalize().prefix(8).map { String(format: "%02x", $0) }.joined()
-        return BarHomeLook(kind: kind, files: files, clock: clock, elements: elements, colors: colors, key: key)
+        return BarHomeLook(kind: kind, files: files, clock: clock, elements: elements, colors: colors, screens: screens,
+                           key: key)
+    }
+
+    /// On Air's next, soon, flight and in-meeting screens for this theme (`screens`), and the icons
+    /// they need: every app's badge as `app-<app>.png`, and the theme's own next, soon and flight art.
+    static func meetingScreens(_ t: SignTheme, icons: [String: PixelIcon]) -> ([String: [String: Any]], [File]) {
+        var files: [File] = []
+        for p in Platform.allCases {
+            if let png = icons[p.rawValue]?.png() { files.append(File(name: "app-\(p.rawValue).png", data: png)) }
+        }
+        func icon(_ screen: String) -> String {
+            guard screen == "flight" || t.icons[screen] != nil, let png = icons[screen]?.png() else { return "app" }
+            files.append(File(name: "\(screen).png", data: png))
+            return "\(screen).png"
+        }
+        func x(_ screen: String) -> Int { SignPlanner.textX(t, screen) ?? 18 }
+        /// Upper case for the bar's font, with {time} kept for the app to fill.
+        func words(_ list: [String]) -> [String] {
+            list.map { $0.components(separatedBy: "{time}").map { asciiText($0).uppercased() }.joined(separator: "{time}") }
+        }
+        // The bar counts down itself, after the words before {minutes} ("IN"), or their first word
+        // when those leave no room for "10:00", or IN.
+        let timed = t.text.soon.first { $0.contains("{minutes}") }
+        let before = asciiText(timed?.components(separatedBy: "{minutes}")[0] ?? "IN").uppercased()
+            .trimmingCharacters(in: .whitespaces)
+        let room = SignGeometry.width - x("soon") - 4 - PixelFont.width(of: "10:00")
+        let prefix = [before, before.split(separator: " ").first.map(String.init) ?? "", "IN"]
+            .first { !$0.isEmpty && PixelFont.width(of: $0) <= room } ?? "IN"
+        let flightIcon = icon("flight")
+        let screens: [String: [String: Any]] = [
+            "next": ["icon": icon("next"), "x": x("next"), "words": words(t.text.next)],
+            "soon": ["icon": icon("soon"), "x": x("soon"), "words": words(t.text.soon.filter { !$0.contains("{minutes}") }),
+                     "prefix": prefix],
+            "now": ["icon": "app", "x": 18, "words": words(t.text.meeting), "until": words([t.text.until])[0]],
+            "flight": ["icon": flightIcon, "x": x("flight"), "words": words(t.text.flight)],
+            "inFlight": ["icon": flightIcon, "x": x("flight"), "words": words(t.text.inFlight), "until": words([t.text.until])[0]],
+        ]
+        return (screens, files)
     }
 
     /// Every 12-hour time On Air shows, "1:00" to "12:59".

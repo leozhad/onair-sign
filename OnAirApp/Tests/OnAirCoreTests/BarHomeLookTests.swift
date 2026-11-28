@@ -112,7 +112,8 @@ final class BarHomeLookTests: XCTestCase {
         XCTAssertEqual(clock.template, "{clock}")
         XCTAssertEqual(Set(clock.widths.keys), Set("0123456789:"))
         XCTAssertEqual(clock.widths["1"], 3); XCTAssertEqual(clock.widths[":"], 1); XCTAssertEqual(clock.widths["8"], 5)
-        XCTAssertEqual(tng.files.map(\.name), ["bg.anim"] + "0123456789:".sorted().map { BarHomeLook.glyphFile($0) })
+        XCTAssertEqual(tng.files.map(\.name).filter { !$0.hasSuffix(".png") },
+                       ["bg.anim"] + "0123456789:".sorted().map { BarHomeLook.glyphFile($0) })
         XCTAssertEqual(BarHomeLook.glyphFile(":"), "g58.anim")
         let one = try decode(try file(tng, "g49.anim"))
         XCTAssertEqual([one.width, one.height], [5, 9], "3 x 7 and a one-pixel margin")
@@ -164,6 +165,39 @@ final class BarHomeLookTests: XCTestCase {
         }
     }
 
+    /// The meeting and flight screens On Air Home draws, as On Air draws them.
+    func testMeetingScreensTravelWithTheLook() throws {
+        for slug in Themes.all {
+            let t = Themes.load(slug), icons = SignIcons.set(for: t)
+            let look = BarHomeLook.build(input(t), icons: icons)
+            let screens = look.screens
+            XCTAssertEqual(Set(screens.keys), ["next", "soon", "now", "flight", "inFlight"], slug)
+            for (name, s) in screens {
+                let words = try XCTUnwrap(s["words"] as? [String], "\(slug) \(name)")
+                let x = try XCTUnwrap(s["x"] as? Int)
+                for w in words + [s["until"] as? String, s["prefix"] as? String].compactMap({ $0 }) {
+                    let shown = w.replacingOccurrences(of: "{time}", with: "12:58")
+                    XCTAssertTrue(shown.allSatisfy { $0.isASCII && !$0.isLowercase }, "\(slug) \(name): \(w)")
+                    XCTAssertLessThanOrEqual(PixelFont.width(of: shown), 72 - x - 2, "\(slug) \(name): \(w)")
+                }
+                let icon = try XCTUnwrap(s["icon"] as? String)
+                if icon != "app" { XCTAssertTrue(look.files.contains { $0.name == icon }, "\(slug) \(name): \(icon) goes up") }
+            }
+            XCTAssertEqual(screens["next"]?["words"] as? [String], t.text.next.map { $0.uppercased().replacingOccurrences(of: "{TIME}", with: "{time}") })
+            XCTAssertEqual(screens["now"]?["words"] as? [String], t.text.meeting.map { $0.uppercased() })
+            for p in Platform.allCases { XCTAssertEqual(try file(look, "app-\(p.rawValue).png"), icons[p.rawValue]?.png()) }
+        }
+        func prefix(_ slug: String) -> String? { BarHomeLook.build(input(Themes.load(slug)), icons: [:]).screens["soon"]?["prefix"] as? String }
+        XCTAssertEqual(prefix("tng"), "IN")
+        XCTAssertEqual(prefix("klingon"), "BATTLE", "BATTLE IN leaves no room for the countdown: its first word")
+        XCTAssertEqual(prefix("matrix"), "CALL")
+        let plain = BarHomeLook.build(input(.fallback), icons: SignIcons.set(for: .fallback)).screens
+        XCTAssertEqual(plain["soon"]?["words"] as? [String], [], "no theme words: the countdown alone")
+        XCTAssertEqual(plain["next"]?["icon"] as? String, "app")
+        XCTAssertEqual(plain["flight"]?["icon"] as? String, "flight.png")
+        XCTAssertEqual(plain["now"]?["until"] as? String, "TIL {time}")
+    }
+
     func testKeyFollowsTheLook() {
         let tng = BarHomeLook.build(input(Themes.tng), icons: SignIcons.set(for: Themes.tng))
         XCTAssertEqual(tng.key, BarHomeLook.build(input(Themes.tng), icons: SignIcons.set(for: Themes.tng)).key)
@@ -207,7 +241,9 @@ final class BarHomeLookTests: XCTestCase {
         let look = BarHomeLook.build(input(t), icons: icons)
         XCTAssertEqual(look.kind, .elements)
         XCTAssertNil(look.clock)
-        XCTAssertEqual(look.files.map(\.name), ["idle.png"])
+        XCTAssertEqual(look.files.map(\.name).first, "idle.png")
+        XCTAssertEqual(look.files.map(\.name).dropFirst(), Platform.allCases.map { "app-\($0.rawValue).png" } + ["flight.png"],
+                       "and the meeting screens' badges")
         let state = look.state(dir: "look-a/")
         let elements = try XCTUnwrap(state["elements"] as? [[String: Any]])
         XCTAssertEqual(elements.map { $0["id"] as? String }, ["icon", "line1", "line2"])

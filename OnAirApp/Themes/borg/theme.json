@@ -16,7 +16,8 @@
     "hullLeft": "#4E5C4E",
     "hullRight": "#2C362C",
     "eyepiece": "#FF2A2A",
-    "badge": "#0A3A12"
+    "badge": "#0A3A12",
+    "white": "#FFFFFF"
   },
   "colors": {
     "onAir": "$eyepiece",
@@ -31,8 +32,12 @@
       "zoom": "$alcove",
       "teams": "$alcove",
       "meet": "$alcove",
-      "slack": "$alcove"
-    }
+      "slack": "$alcove",
+      "chime": "$alcove",
+      "facetime": "$alcove",
+      "other": "$alcove"
+    },
+    "focus2": "$bright"
   },
   "text": {
     "idle1": "Unimatrix",
@@ -40,7 +45,31 @@
       "{tag}",
       "{clock}"
     ],
-    "tag": "Zero One"
+    "tag": "Zero One",
+    "onAir": "Linked",
+    "soon": [
+      "Comply",
+      "In {minutes} min"
+    ],
+    "next": [
+      "Collective",
+      "Next {time}"
+    ],
+    "dnd1": [
+      "Regen",
+      "Do not"
+    ],
+    "dnd2": [
+      "Cycle",
+      "Disturb"
+    ],
+    "focus": "Directive",
+    "meeting": "Linked",
+    "flight": [
+      "Transwarp",
+      "Dep {time}"
+    ],
+    "inFlight": "In Conduit"
   },
   "images": {
     "cube": {
@@ -94,14 +123,66 @@
         "..hhhhhhhhhhhh..",
         "................"
       ]
+    },
+    "square": {
+      "palette": {
+        "W": "$white",
+        "m": "$mid"
+      },
+      "rows": [
+        "mmmmmmmmmmmmmmmm",
+        "mWWWWWWWWWWWWWWm",
+        "mWWWWWWWWWWWWWWm",
+        "mWWWWWWWWWWWWWWm",
+        "mWWWWWWWWWWWWWWm",
+        "mWWWWWWWWWWWWWWm",
+        "mWWWWWWWWWWWWWWm",
+        "mWWWWWWWWWWWWWWm",
+        "mWWWWWWWWWWWWWWm",
+        "mWWWWWWWWWWWWWWm",
+        "mWWWWWWWWWWWWWWm",
+        "mWWWWWWWWWWWWWWm",
+        "mWWWWWWWWWWWWWWm",
+        "mWWWWWWWWWWWWWWm",
+        "mWWWWWWWWWWWWWWm",
+        "mmmmmmmmmmmmmmmm"
+      ]
+    },
+    "cube-small": {
+      "palette": {
+        "t": "$hullTop",
+        "f": "$hullLeft",
+        "r": "$hullRight",
+        "g": "$mid",
+        "G": "$alcove"
+      },
+      "rows": [
+        "...........",
+        "...........",
+        "..ttttttttt",
+        ".tttttgttrr",
+        "ttttttttrrr",
+        "ffgffgffrgr",
+        "ffgffgffrrr",
+        "ggggggggrgr",
+        "ffgfGgffrrr",
+        "ffgffgffgrr",
+        "ggggggggrr.",
+        "ffgffgffr..",
+        "fGgffgff...",
+        "........"
+      ]
     }
   },
   "icons": {
-    "focus": "alcove"
+    "focus": "alcove",
+    "next": "cube-small",
+    "flight": "cube-small"
   },
   "badges": {
     "background": "$badge",
-    "glyph": "$alcove"
+    "glyph": "$alcove",
+    "shape": "square"
   },
   "idle": {
     "icon": "cube",

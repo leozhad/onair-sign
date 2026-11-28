@@ -19,12 +19,13 @@
     "warn": "#F5C542",
     "redPill": "#FF3B3B",
     "bluePill": "#3B6BFF",
-    "badge": "#06301A"
+    "badge": "#06301A",
+    "steel": "#9FE8C8"
   },
   "colors": {
     "onAir": "$danger",
     "onAirUntil": "$bright",
-    "soon": "$warn",
+    "soon": "$ice",
     "next": "$bright",
     "title": "$phosphor",
     "focus": "$ice",
@@ -34,8 +35,12 @@
       "zoom": "$ice",
       "teams": "$ice",
       "meet": "$ice",
-      "slack": "$ice"
-    }
+      "slack": "$ice",
+      "chime": "$ice",
+      "facetime": "$ice",
+      "other": "$ice"
+    },
+    "focus2": "$phosphor"
   },
   "text": {
     "idle1": "Jacked In",
@@ -43,7 +48,28 @@
       "{tag}",
       "{clock}"
     ],
-    "tag": "Zion"
+    "tag": "Zion",
+    "onAir": "Hardline",
+    "soon": [
+      "Incoming",
+      "Call in {minutes}"
+    ],
+    "next": [
+      "The Oracle",
+      "Next {time}"
+    ],
+    "dnd1": [
+      "Access",
+      "Do not"
+    ],
+    "dnd2": [
+      "Denied",
+      "Disturb"
+    ],
+    "focus": "Program",
+    "meeting": "Hardline",
+    "flight": "Exit {time}",
+    "inFlight": "In Transit"
   },
   "idle": {
     "icon": null,
@@ -86,10 +112,62 @@
         "..rrrrrrbbbbbb..",
         "...rrrrrbbbbb..."
       ]
+    },
+    "spoon": {
+      "palette": {
+        "s": "$phosphor",
+        "S": "$ice"
+      },
+      "rows": [
+        "........",
+        "..ssss..",
+        ".sSSSSs.",
+        ".sSSSSs.",
+        ".sSSSSs.",
+        "..ssss..",
+        "...ss...",
+        "...ss...",
+        "....ss..",
+        "....ss..",
+        ".....ss.",
+        ".....ss.",
+        ".....ss.",
+        ".....ss.",
+        "......s.",
+        "........"
+      ]
+    },
+    "payphone": {
+      "palette": {
+        "p": "$phosphor",
+        "k": "$bright",
+        "h": "$ice",
+        "c": "$muted"
+      },
+      "rows": [
+        "...........",
+        "..ppppppp..",
+        "hhp.....p..",
+        "h.p.k.k.p..",
+        "h.p.....p..",
+        "h.p.k.k.p..",
+        "h.p.....p..",
+        "hhp.k.k.p..",
+        "..p.....p..",
+        "..ppppppp..",
+        "...c.......",
+        "....c......",
+        "...c.......",
+        "..c........",
+        "..........."
+      ]
     }
   },
   "icons": {
-    "focus": "pills"
+    "focus": "pills",
+    "next": "spoon",
+    "soon": "payphone",
+    "flight": "payphone"
   },
   "badges": {
     "background": "$badge",

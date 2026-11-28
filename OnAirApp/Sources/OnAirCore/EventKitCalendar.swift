@@ -35,7 +35,8 @@ public enum EventKitRules {
         // Location first, so a link there wins over one buried in the notes.
         let platform = CalendarRules.platform(location: [e.location, e.url, e.notes].joined(separator: "\n"))
         return Meeting(id: "ek:\(e.id):\(Int(e.start.timeIntervalSince1970))", start: e.start, end: e.end,
-                       platform: platform, title: e.title.trimmingCharacters(in: .whitespacesAndNewlines))
+                       platform: platform, title: e.title.trimmingCharacters(in: .whitespacesAndNewlines),
+                       flight: FlightDetector.detect(title: e.title, location: e.location, notes: e.url + "\n" + e.notes))
     }
 
     /// Joins two sources. A meeting on both (same start and end, and the same title or app) is kept once,

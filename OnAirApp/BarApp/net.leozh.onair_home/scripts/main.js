@@ -46,11 +46,12 @@ var FLIP_RETRY_MS = 250;        // a read still in flight then: try again this s
 var FLIP_GIVE_UP_MS = 5000;     // and after this long, leave it to the next tick
 var FLIP_QUIET_MS = 1500;       // ticks start no reads this close before the minute's redraw
 var STAND_IN_RETRY = 30;        // s: after On Air's screen refuses the stand-in, wait this long
+var TURN_SECONDS = 10;          // a meeting screen's two turns of words take this long each
 
 // Star Trek TNG colours and pixel art, from On Air's Themes/tng/theme.json and SignIcons.
 var C = {
-  onAir: "#FF2E2EFF", onAirUntil: "#CFCFCFFF", soon: "#FFB020FF", next: "#F4F4F4FF",
-  title: "#8DBBFFFF", idle1: "#FF9933FF", idle2: "#9999FFFF"
+  onAir: "#FF2E2EFF", onAirUntil: "#FFCC99FF", soon: "#FFCC66FF", next: "#FF9933FF",
+  title: "#9999FFFF", idle1: "#FF9933FF", idle2: "#9999FFFF"
 };
 var COMBADGE = xpm([
   "......SS......",
@@ -85,7 +86,7 @@ var LCARS_RIGHT = xpm([
 var BADGES = {
   zoom: ["#2D7CFF", "camera"], teams: ["#6264D9", "letterT"], slack: ["#611F69", "headphones"],
   meet: ["#00897B", "camera"], chime: ["#1E88E5", "bell"], facetime: ["#34C759", "camera"],
-  other: ["#6E6E73", "calendar"]
+  other: ["#6E6E73", "calendar"], flight: ["#1C6FB8", "plane"]
 };
 // Each glyph: its first row, then its rows.
 var GLYPHS = {
@@ -101,7 +102,19 @@ var GLYPHS = {
     "................", "......####......"],
   calendar: [2, "....#......#....", "..############..", "..############..", "..#..........#..",
     "..#.##.##.##.#..", "..#..........#..", "..#.##.##.##.#..", "..#..........#..", "..#.##.##....#..",
-    "..############.."]
+    "..############.."],
+  plane: [2, ".......##.......", "......####......", "......####......", ".....######.....", "...##########...",
+    ".##############.", ".###..####..###.", "......####......", "......####......", ".....######.....",
+    "....###..###...."]
+};
+
+// The meeting and flight screens without a theme's (On Air's own defaults, SignTheme.Text).
+var SCREENS = {
+  next: { icon: "app", x: 18, words: ["NEXT {time}"] },
+  soon: { icon: "app", x: 18, words: [], prefix: "IN" },
+  now: { icon: "app", x: 18, words: ["IN MEETING"], until: "TIL {time}" },
+  flight: { icon: "app", x: 18, words: ["DEP {time}"] },
+  inFlight: { icon: "app", x: 18, words: ["IN FLIGHT"], until: "TIL {time}" }
 };
 var EDGE = ["..xxxxxxxxxxxx..", ".xxxxxxxxxxxxxx."];
 var FULL = "xxxxxxxxxxxxxxxx";
@@ -205,6 +218,11 @@ function image(id, data, x, y) {
   return plain ? null : { id: id, type: "xpmbitmap", data: data, x: x, y: y, align: "top_left", display: "front" };
 }
 
+// A PNG of the theme's in the look's folder.
+function picture(id, path, x, y) {
+  return plain ? null : { id: id, type: "image", path: path, x: x, y: y, display: "front" };
+}
+
 function countdown(id, until, color, x, y) {
   return { id: id, type: "countdown", timestamp: String(until), direction: "time_left",
     show_hours: "when_non_zero", color: color, x: x, y: y, align: "top_left", display: "front" };
@@ -221,9 +239,28 @@ function animation(id, path, x, y, z) {
     display: "front" };
 }
 
-// state.look, checked: null unless every part the app uses is there and the right type.
+// look.screens, checked: null unless every screen is there with the right types.
+function screensFrom(sc) {
+  var names = ["next", "soon", "now", "flight", "inFlight"], i, j;
+  if (!sc || typeof sc !== "object") return null;
+  function words(w) { return typeof w === "string" && w.length <= 24 && /^[\x20-\x7E]*$/.test(w); }
+  for (i = 0; i < names.length; i++) {
+    var e = sc[names[i]];
+    if (!e || typeof e.icon !== "string" || !/^(app|[a-z0-9-]{1,32}\.png)$/.test(e.icon)) return null;
+    if (typeof e.x !== "number" || e.x < 0 || e.x > 40 || !Array.isArray(e.words) || e.words.length > 2) return null;
+    for (j = 0; j < e.words.length; j++) if (!words(e.words[j])) return null;
+    if (e.until !== undefined && !words(e.until)) return null;
+    if (e.prefix !== undefined && !words(e.prefix)) return null;
+  }
+  if (!sc.next.words.length || !sc.now.words.length || !sc.flight.words.length || !sc.inFlight.words.length) return null;
+  return sc;
+}
+
+// state.look, checked: null unless every part the app uses is there and the right type. Its
+// screens go on their own when they don't check out.
 function lookFrom(s) {
   var l = s && s.look, i;
+  if (l && l.screens !== undefined && !screensFrom(l.screens)) delete l.screens;
   if (!l || l.v !== 1 || typeof l.key !== "string" || typeof l.dir !== "string" || !/^look-[ab]\/$/.test(l.dir)) {
     return null;
   }
@@ -295,18 +332,46 @@ function idleScreen(now) {
   ]);
 }
 
-function meetingScreen(kind, m) {
-  var icon = image("icon", badge(m.platform), 0, 0), label = ascii(m.label) || "MEETING", c = palette();
+// The theme's screens (look.screens, else the defaults above), and the icon one of them uses.
+function screens() { return (look && look.key !== brokenLook && look.screens) || SCREENS; }
+
+function iconFor(spec, m) {
+  var p = BADGES.hasOwnProperty(m.platform) ? m.platform : "other";
+  if (m.kind === "flight") p = "flight";
+  if (!look || look.key === brokenLook || !look.screens) return image("icon", badge(p), 0, 0);
+  if (spec.icon !== "app") return picture("icon", look.dir + spec.icon, 0, 0);
+  return picture("icon", look.dir + "app-" + (p === "flight" ? "other" : p) + ".png", 0, 0);
+}
+
+// A screen's words now: two turns take TURN_SECONDS each, the first first, like On Air's.
+function turn(list, now) { return list[Math.floor(now / TURN_SECONDS) % list.length]; }
+
+function fill(words, t) { return words.replace("{time}", clock(t)); }
+
+// kind: "now" (in it), "soon" (within the soon window) or "next". A flight keeps its own next
+// screen until it leaves, then has its in-flight screen.
+function meetingScreen(kind, m, now) {
+  var sc = screens(), c = palette(), label = ascii(m.label) || "MEETING", flight = m.kind === "flight", spec, x;
   if (kind === "now") {
-    return compact([icon, text("line1", "In meeting", c.onAir, 18, 0, 54),
-      text("line2", "Til " + clock(m.end), c.onAirUntil, 18, 9, 54)]);
+    spec = flight ? sc.inFlight : sc.now;
+    x = spec.x;
+    var second = flight && Math.floor(now / TURN_SECONDS) % 2 === 0 ? label : fill(spec.until || "TIL {time}", m.end);
+    return compact([iconFor(spec, m), text("line1", turn(spec.words, now), flight ? c.next : c.onAir, x, 0, 72 - x),
+      text("line2", second, flight ? c.title : c.onAirUntil, x, 9, 72 - x)]);
   }
-  if (kind === "soon") {
-    return compact([icon, text("line1", "In", c.soon, 18, 0), countdown("count", m.start, c.soon, 31, 0),
-      text("line2", label, c.title, 18, 9, 54)]);
+  if (kind === "soon" && !flight) {
+    spec = sc.soon;
+    x = spec.x;
+    var themed = spec.words.length && Math.floor(now / TURN_SECONDS) % 2 === 0, prefix = spec.prefix || "IN";
+    return compact([iconFor(spec, m),
+      themed ? text("line1", spec.words[0], c.soon, x, 0, 72 - x) : text("line1", prefix, c.soon, x, 0),
+      themed ? null : countdown("count", m.start, c.soon, x + textWidth(prefix) + 4, 0),
+      text("line2", label, c.title, x, 9, 72 - x)]);
   }
-  return compact([icon, text("line1", "Next " + clock(m.start), c.next, 18, 0, 54),
-    text("line2", label, c.title, 18, 9, 54)]);
+  spec = flight ? sc.flight : sc.next;
+  x = spec.x;
+  return compact([iconFor(spec, m), text("line1", fill(turn(spec.words, now), m.start), c.next, x, 0, 72 - x),
+    text("line2", label, c.title, x, 9, 72 - x)]);
 }
 
 function moving(elements) {
@@ -342,11 +407,11 @@ function plan(s, atHome, now) {
   for (var i = 0; i < list.length; i++) {
     var m = list[i];
     if (!m || typeof m.start !== "number" || typeof m.end !== "number") continue;
-    if (m.start <= now && now < m.end) return meetingScreen("now", m);
+    if (m.start <= now && now < m.end) return meetingScreen("now", m, now);
     if (m.start > now && (!next || m.start < next.start)) next = m;
   }
-  if (next && next.start - now <= num(s.soon, DEFAULT_SOON)) return meetingScreen("soon", next);
-  if (next && next.start - now <= num(s.next, DEFAULT_NEXT)) return meetingScreen("next", next);
+  if (next && next.start - now <= num(s.soon, DEFAULT_SOON)) return meetingScreen("soon", next, now);
+  if (next && next.start - now <= num(s.next, DEFAULT_NEXT)) return meetingScreen("next", next, now);
   return idleScreen(now);
 }
 

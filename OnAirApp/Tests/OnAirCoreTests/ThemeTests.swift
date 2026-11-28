@@ -62,7 +62,7 @@ final class ThemeTests: XCTestCase {
         let onAir = SignPlanner.plan(input(k, call: .zoom))
         XCTAssertEqual(onAir.color1, RGB(0xFF0800))
         let dnd = SignPlanner.plan(input(k, focus: FocusState(isOn: true, name: "Do Not Disturb")))
-        XCTAssertEqual(dnd.line1, "DO NOT")
+        XCTAssertEqual([dnd.line1, dnd.line2], ["WARRIOR", "ON GUARD"], "the theme's words first")
         XCTAssertEqual(dnd.color1, RGB(0xFF5805))
         XCTAssertEqual(SignIcons.set(for: k)["focus"], k.images["batleth"], "Do Not Disturb is a bat'leth")
         XCTAssertEqual(SignIcons.set(for: k)["zoom"]?.pixel(8, 1), RGB(0x730400), "app badges in Klingon colours")
