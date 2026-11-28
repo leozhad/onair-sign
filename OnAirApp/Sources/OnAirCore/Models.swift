@@ -55,14 +55,21 @@ public struct Meeting: Codable, Identifiable, Equatable, Sendable {
     public let platform: Platform
     /// The raw calendar title. Never logged.
     public let title: String
+    /// Set when the entry is a flight (FlightDetector): the sign shows the theme's flight screen,
+    /// and there's no spoken warning.
+    public let flight: Flight?
 
-    public init(id: String, start: Date, end: Date, platform: Platform, title: String) {
+    public init(id: String, start: Date, end: Date, platform: Platform, title: String, flight: Flight? = nil) {
         self.id = id
         self.start = start
         self.end = end
         self.platform = platform
         self.title = title
+        self.flight = flight
     }
+
+    /// Spoken warnings and Home Assistant's meeting-soon event are for meetings, not flights.
+    public var announces: Bool { flight == nil }
 }
 
 /// A meeting title rewritten for the sign and for speech.

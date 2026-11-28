@@ -59,8 +59,9 @@ public enum CalendarRules {
                   let endText = event["end"] as? String, let end = parseDate(endText) else { return nil }
             let id = (event["meetingId"] as? String ?? "") + startText
             let title = (event["subject"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-            return Meeting(id: id, start: start, end: end,
-                           platform: platform(location: event["location"] as? String ?? ""), title: title)
+            let location = event["location"] as? String ?? ""
+            return Meeting(id: id, start: start, end: end, platform: platform(location: location), title: title,
+                           flight: FlightDetector.detect(title: title, location: location))
         }
         .sorted { $0.start < $1.start }
     }
