@@ -576,6 +576,229 @@ test("themed meetings and flights for an hour: one request at a time, ASCII only
   assert.ok(draws(app.bar).length <= 3600 / 10 + 60, "about one draw per turn at most: " + draws(app.bar).length);
 });
 
+// ---- The live flight screen: flight.json from Home Assistant (a made-up flight) ----
+
+const DEP = T0 + 7200;   // leaves 2 hours after T0, lands 2 hours later
+const flightFile = (extra) => Object.assign({ v: 1, t: T0 - 60, stale: false, id: "ZZ123", from: "SEA", to: "SFO",
+  route: "SEA-SFO", st: "scheduled", so: DEP, eo: DEP, ao: null, sf: DEP + 600, ef: DEP + 600, af: null,
+  sn: DEP + 7200, en: DEP + 7200, an: null, si: DEP + 7800, ei: DEP + 7800, ai: null, dly: 0, adly: 0, pct: 0,
+  alt: null, mph: null, hdg: null, type: "B738", tname: "737-800", reg: "N00000", gate: "C12", term: "",
+  agate: "", aterm: "", bag: "", mi: 679, flown: 0, togo: 679 }, extra);
+const flying = (extra) => flightFile(Object.assign({ st: "en_route", so: T0 - 3600, eo: T0 - 3600, ao: T0 - 3600,
+  sf: T0 - 3000, af: T0 - 3000, sn: T0 + 3600, en: T0 + 3300, si: T0 + 3900, ei: T0 + 3600, pct: 50, alt: 35000,
+  mph: 512, hdg: 180, flown: 340, togo: 339 }, extra));
+const away = (flight, extra) => Object.assign({ "state.json": offline(), "ha.json": homeFile(false), "flight.json": flight }, extra);
+const line2s = async (app, from, count) => {
+  const out = [];
+  for (let i = 0; i < count; i++) { await at(app, from + i * 5); out.push(byId(lastDraw(app.bar), "line2").text); }
+  return out;
+};
+
+test("away, Mac off: the flight before it leaves, its time, on time, gate, route and number in turns", async () => {
+  const app = await boot(away(flightFile()));
+  const d = lastDraw(app.bar);
+  assert.equal(d.body.priority, 20);
+  assert.equal(byId(d, "line1").text, "DEP " + clockAt(DEP));
+  assert.ok(byId(d, "icon").data.includes("x c #1C6FB8"), "the plane badge without a look");
+  assert.equal(byId(d, "line1").width, 72 - 3 - 18, "room on the right for the stale mark");
+  assert.equal(byId(d, "stale"), undefined, "fresh data: no stale mark");
+  assert.deepEqual(await line2s(app, T0, 5), ["ON TIME", "GATE C12", "SEA-SFO", "ZZ123", "ON TIME"]);
+  assert.ok(app.bar.calls.some((c) => c.query.path === "/ext/data/flight.json"));
+});
+
+test("a delay shows in the soon colour, with the new time, and as h:mm from an hour", async () => {
+  let app = await boot(away(flightFile({ st: "delayed", eo: DEP + 1500, dly: 25 })));
+  let d = lastDraw(app.bar);
+  assert.equal(byId(d, "line1").text, "DEP " + clockAt(DEP + 1500));
+  assert.equal(byId(d, "line2").text, "DELAY 25", "DELAYED 25 is wider than the line beside the icon");
+  assert.equal(byId(d, "line2").color, "#FFCC66FF");
+  app = await boot(away(flightFile({ st: "delayed", eo: DEP + 5100, dly: 85 })));
+  assert.equal(byId(lastDraw(app.bar), "line2").text, "DELAY 1:25");
+  app = await boot(away(flightFile({ eo: DEP + 300, dly: 5 })));
+  assert.equal(byId(lastDraw(app.bar), "line2").text, "ON TIME", "5 minutes isn't a delay");
+  const wide = Object.assign({}, TNG_LOOK.screens, { flight: Object.assign({}, TNG_LOOK.screens.flight, { x: 0 }) });
+  app = await boot(away(flightFile({ st: "delayed", dly: 25 }), { "state.json": withLook(Object.assign({}, TNG_LOOK, { screens: wide })) }));
+  assert.equal(byId(lastDraw(app.bar), "line2").text, "DELAYED 25", "spelled out where it fits");
+});
+
+test("in the air: the craft along the route at its progress, the stats taking turns", async () => {
+  const app = await boot(away(flying()));
+  const d = lastDraw(app.bar);
+  assert.deepEqual([byId(d, "orig").text, byId(d, "orig").x, byId(d, "dest").text, byId(d, "dest").x], ["SEA", 0, "SFO", 52]);
+  const track = byId(d, "track"), craft = byId(d, "craft");
+  assert.deepEqual([track.type, track.x, track.y, track.z_index], ["xpmbitmap", 20, 3, 1]);
+  const row = track.data.split("\n").at(-1);
+  assert.equal(row.length, 29, "from 3 px after SEA to 3 px before SFO");
+  assert.deepEqual([craft.type, craft.x, craft.y, craft.z_index], ["xpmbitmap", 30, 1, 2], "half way: 20 + 10");
+  assert.match(row, /^f{14}(r\.|\.r)/, "flown up to the craft's middle, dotted after");
+  assert.equal(byId(d, "line1"), undefined);
+  assert.deepEqual(await line2s(app, T0, 7),
+    ["IN FLIGHT", "35,000 FT", "512 MPH", "737-800", "339 MI TO GO", "LANDS " + clockAt(T0 + 3300), "IN FLIGHT"]);
+  assert.equal(byId(lastDraw(app.bar), "line2").width, 72);
+  app.bar.files["flight.json"] = flying({ t: T0 + 40, pct: 100, togo: 0 });
+  await at(app, T0 + 60);
+  assert.equal(byId(lastDraw(app.bar), "craft").x, 40, "at the end of the line: 20 + 29 - 9");
+  assert.ok(!texts(lastDraw(app.bar)).some((t) => t.includes("TO GO")), "nothing left to go: no stat");
+});
+
+test("taxiing out, the route screen shows, without altitude or speed", async () => {
+  const app = await boot(away(flying({ st: "departed", af: null, pct: 0, alt: null, mph: null })));
+  assert.equal(byId(lastDraw(app.bar), "craft").x, 20);
+  const seen = await line2s(app, T0, 6);
+  assert.ok(!seen.some((t) => / FT$| MPH$/.test(t)), seen.join(", "));
+});
+
+test("landed: the time and baggage claim for an hour, then the idle screen", async () => {
+  const app = await boot(away(flightFile({ st: "landed", so: T0 - 9000, af: T0 - 8400, an: T0 - 600, sn: T0 - 900, bag: "4", agate: "B7" })));
+  let d = lastDraw(app.bar);
+  assert.equal(byId(d, "line1").text, "LANDED");
+  assert.deepEqual(await line2s(app, T0, 3), ["AT " + clockAt(T0 - 600), "BAGS 4", "GATE B7"]);
+  await at(app, T0 + 3000);
+  assert.equal(byId(lastDraw(app.bar), "line1").text, "LANDED", "59 minutes on");
+  await at(app, T0 + 3005);
+  assert.equal(byId(lastDraw(app.bar), "line1").text, "READY ROOM", "an hour and 5 s after landing");
+});
+
+test("cancelled and diverted: the theme's alert colours", async () => {
+  for (const [st, words] of [["cancelled", "CANCELED"], ["diverted", "DIVERTED"]]) {
+    const { bar } = await boot(away(flightFile({ st })));
+    const d = lastDraw(bar);
+    assert.deepEqual([byId(d, "line1").text, byId(d, "line1").color], [words, "#FF2E2EFF"], st);
+    assert.deepEqual([byId(d, "line2").text, byId(d, "line2").color], ["SEA-SFO", "#F4F4F4FF"], st);
+  }
+  const look = Object.assign({}, TNG_LOOK, { colors: Object.assign({}, TNG_LOOK.colors, { alert1: "#00FF00FF" }) });
+  const { bar } = await boot(away(flightFile({ st: "cancelled" }), { "state.json": withLook(look) }));
+  assert.deepEqual([byId(lastDraw(bar), "line1").text, byId(lastDraw(bar), "line1").color], ["SCRUBBED", "#00FF00FF"]);
+});
+
+test("stale data stays up with a small mark; data over 6 hours old isn't shown", async () => {
+  for (const f of [flightFile({ t: T0 - 901 }), flightFile({ stale: true }), flying({ t: T0 - 3600 })]) {
+    const { bar } = await boot(away(f));
+    const mark = byId(lastDraw(bar), "stale");
+    assert.ok(mark, JSON.stringify(f).slice(0, 40));
+    assert.deepEqual([mark.type, mark.x, mark.y], ["xpmbitmap", 70, 0]);
+    assert.ok(mark.data.includes("s c #FFCC66"));
+  }
+  let app = await boot(away(flightFile({ t: T0 - 900 })));
+  assert.equal(byId(lastDraw(app.bar), "stale"), undefined, "15 minutes is still fresh");
+  app = await boot(away(flying({ t: T0 - 6 * 3600 - 1 })));
+  assert.equal(byId(lastDraw(app.bar), "line1").text, "READY ROOM");
+});
+
+test("the window: from 3 hours before departure to an hour after landing", async () => {
+  const { ctx } = await boot({});
+  const f = flightFile({ t: DEP - 4 * 3600 });
+  assert.equal(ctx.liveFlight(f, DEP - 3 * 3600 - 1), null);
+  assert.ok(ctx.liveFlight(f, DEP - 3 * 3600));
+  assert.ok(ctx.liveFlight(Object.assign({}, f, { t: DEP }), DEP + 7200 + 3600), "an hour after it's due");
+  assert.equal(ctx.liveFlight(Object.assign({}, f, { t: DEP }), DEP + 7200 + 3601), null);
+  const late = Object.assign({}, f, { t: DEP + 9000, en: DEP + 9000, an: DEP + 9300 });
+  assert.ok(ctx.liveFlight(late, DEP + 9300 + 3600), "a late landing moves the end");
+  assert.equal(ctx.liveFlight(late, DEP + 9300 + 3601), null);
+  // On the bar: idle until the window opens, then the flight with no new read needed.
+  const app = await boot(away(flightFile({ so: T0 + 3 * 3600 + 5, eo: T0 + 3 * 3600 + 5 })));
+  assert.equal(byId(lastDraw(app.bar), "line1").text, "READY ROOM");
+  await at(app, T0 + 5);
+  assert.equal(byId(lastDraw(app.bar), "line1").text, "DEP " + clockAt(T0 + 3 * 3600 + 5));
+});
+
+test("home, or the Mac on: no live flight, and flight.json isn't read", async () => {
+  let app = await boot(away(flying(), { "ha.json": homeFile(true) }));
+  assert.equal(byId(lastDraw(app.bar), "line1").text, "READY ROOM", "home: the idle screen");
+  app = await boot(away(flying(), { "state.json": offline({ hb: T0 - 30 }) }));
+  assert.equal(byId(lastDraw(app.bar), "line1").text, "READY ROOM", "Mac on: the stand-in");
+  for (let s = 5; s <= 120; s += 5) await at(app, T0 + s);
+  assert.ok(!app.bar.calls.some((c) => c.query.path === "/ext/data/flight.json"));
+  app = await boot(away(flying(), { "ha.json": homeFile(true), "state.json": offline({ meetings: [meeting(T0 - 60, T0 + 600)] }) }));
+  assert.equal(byId(lastDraw(app.bar), "line1").text, "IN MEETING", "home with a meeting: as before");
+});
+
+test("leaving home: the flight shows within a read; coming home: the meetings again", async () => {
+  const files = away(flying(), { "ha.json": homeFile(true) });
+  const app = await boot(files);
+  files["ha.json"] = homeFile(false, T0 + 25);
+  await at(app, T0 + 30);
+  assert.equal(byId(lastDraw(app.bar), "orig").text, "SEA");
+  files["ha.json"] = homeFile(true, T0 + 55);
+  await at(app, T0 + 60);
+  assert.equal(byId(lastDraw(app.bar), "line1").text, "READY ROOM");
+  assert.ok(lastDraw(app.bar).body.elements.some((e) => e.id === "track" && e.display_until === "1"), "the route goes");
+});
+
+test("a flight.json that doesn't check out is ignored, and a later bad one keeps the last good", async () => {
+  for (const bad of [{ v: 2 }, flightFile({ v: 2 }), flightFile({ st: 3 }), flightFile({ t: "x" }),
+    flightFile({ so: null, sf: null, eo: null, ef: null }), "not json"]) {
+    const { bar } = await boot(away(bad));
+    assert.equal(byId(lastDraw(bar), "line1").text, "READY ROOM", JSON.stringify(bad).slice(0, 40));
+  }
+  const app = await boot(away(flying()));
+  app.bar.files["flight.json"] = "{";
+  await at(app, T0 + 30);
+  assert.equal(byId(lastDraw(app.bar), "orig").text, "SEA");
+  delete app.bar.files["flight.json"];
+  await at(app, T0 + 60);
+  assert.equal(byId(lastDraw(app.bar), "orig").text, "SEA", "a missing file too");
+  assert.deepEqual(app.bar.logs.filter((l) => !/flight\.json/.test(l)), []);
+});
+
+test("with a theme: its flight words and art, its craft along the route, its landed words", async () => {
+  let app = await boot(away(flightFile(), { "state.json": withLook(TNG_LOOK) }));
+  let d = lastDraw(app.bar);
+  assert.deepEqual([byId(d, "line1").text, byId(d, "icon").path], ["SHUTTLE", "look-a/flight.png"]);
+  assert.equal(byId(d, "line1").x, TNG_LOOK.screens.flight.x);
+  await at(app, T0 + 10);
+  assert.equal(byId(lastDraw(app.bar), "line1").text, "DEP " + clockAt(DEP));
+  app = await boot(away(flying(), { "state.json": withLook(TNG_LOOK) }));
+  d = lastDraw(app.bar);
+  const live = TNG_LOOK.screens.live;
+  assert.deepEqual([byId(d, "craft").type, byId(d, "craft").path], ["image", "look-a/craft.png"]);
+  assert.equal(byId(d, "craft").x, 20 + Math.round(0.5 * (29 - live.cw)));
+  assert.equal(byId(d, "craft").y, 3 - Math.floor(live.ch / 2));
+  assert.equal(byId(d, "line2").text, TNG_LOOK.screens.inFlight.words[0], "the theme's in-flight words first");
+  assert.equal(byId(d, "orig").color, TNG_LOOK.colors.next);
+  app = await boot(away(flightFile({ st: "arrived", an: T0 - 600, ai: T0 - 300 }), { "state.json": withLook(TNG_LOOK) }));
+  assert.equal(byId(lastDraw(app.bar), "line1").text, live.landed[0]);
+  const broken = Object.assign({}, TNG_LOOK, { screens: Object.assign({}, TNG_LOOK.screens, { live: { craft: "../x.png" } }) });
+  app = await boot(away(flying(), { "state.json": withLook(broken) }));
+  assert.equal(byId(lastDraw(app.bar), "craft").type, "xpmbitmap", "a live screen that doesn't check out: the plain craft");
+  assert.equal(byId(lastDraw(app.bar), "line2").text, TNG_LOOK.screens.inFlight.words[0], "the rest of the look stays");
+});
+
+test("if the bar refuses the pixel art, the flight's words still go up", async () => {
+  const app = await boot(away(flying({ stale: true })),
+    (call) => (visible(call).some((e) => e.type === "xpmbitmap") ? 400 : 200));
+  await at(app, T0 + 5);
+  assert.deepEqual(visible(lastDraw(app.bar)).map((e) => e.id), ["orig", "dest", "line2"]);
+});
+
+test("a flight from 3 hours out to an hour after landing: one request at a time, ASCII only, no warnings", async () => {
+  const files = away(flightFile({ so: T0 + 3 * 3600, eo: T0 + 3 * 3600, t: T0 }));
+  const app = await boot(files);
+  const leave = T0 + 3 * 3600, land = leave + 3600;
+  const kinds = new Set();
+  for (let s = 5; s <= 5 * 3600 + 60; s += 5) {
+    const t = T0 + s;
+    if (s % 300 === 0) {   // Home Assistant writes every 5 minutes (made-up progress)
+      const f = t < leave ? flightFile({ so: leave, eo: leave, t }) : t < land
+        ? flying({ so: leave, eo: leave, ao: leave, af: leave + 600, sn: land, en: land, t, pct: Math.round((t - leave) / 36) })
+        : flightFile({ st: "arrived", so: leave, af: leave + 600, an: land, ai: land + 300, sn: land, t, bag: "7" });
+      files["flight.json"] = f;
+    }
+    await at(app, t);
+    const d = lastDraw(app.bar);
+    kinds.add(byId(d, "orig") ? "air" : byId(d, "line1") && byId(d, "line1").text);
+  }
+  assert.equal(app.bar.maxInFlight, 1);
+  assert.equal(app.bar.unread, 0);
+  assert.deepEqual(app.bar.logs, []);
+  for (const d of draws(app.bar)) {
+    for (const t of texts(d)) assert.match(t, /^[\x20-\x7E]+$/);
+    assert.ok(d.body.elements.length <= 20, "far under the bar's 100");
+  }
+  assert.ok(kinds.has("air") && kinds.has("LANDED") && kinds.has("READY ROOM"), [...kinds].join(", "));
+  assert.ok(draws(app.bar).length <= (5 * 3600) / 5 + 60, "at most a draw a tick: " + draws(app.bar).length);
+});
+
 test("the manifest fits the firmware's rules", () => {
   const raw = fs.readFileSync(path.join(DIR, "appmeta/manifest.json"));
   assert.ok(raw.length <= 512, "manifest is at most 512 bytes");
