@@ -28,7 +28,9 @@ if [ "${1:-}" = "--public" ]; then make public && echo "$REPO is public"; exit; 
 
 if [ "$(visibility)" = PUBLIC ]; then
   make private
-  trap 'make public && echo "$REPO is public again"' EXIT
+  # Back to public afterwards, then wait until git can reach it again, so a release.sh run
+  # straight after this doesn't meet GitHub's short "repository is disabled" window.
+  trap 'make public && echo "$REPO is public again"; for _ in $(seq 1 24); do git ls-remote -q origin HEAD >/dev/null 2>&1 && break; sleep 5; done' EXIT
   # GitHub turns git access off for a short while as it applies the change.
   for _ in $(seq 1 24); do git ls-remote -q origin HEAD >/dev/null 2>&1 && break; sleep 5; done
 fi
