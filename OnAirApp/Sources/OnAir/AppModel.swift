@@ -1245,7 +1245,8 @@ final class AppModel: ObservableObject {
 
     // MARK: Focus and URLs
 
-    /// onair://focus/on?name=Do%20Not%20Disturb, onair://focus/off, onair://refresh, onair://test-announcement
+    /// onair://focus/on?name=Do%20Not%20Disturb, onair://focus/off, onair://refresh, onair://test-announcement,
+    /// onair://test-page-alert
     func handle(_ url: URL) {
         guard url.scheme == "onair" else { return }
         let parts = ([url.host ?? ""] + url.pathComponents.filter { $0 != "/" }).filter { !$0.isEmpty }
@@ -1268,6 +1269,8 @@ final class AppModel: ObservableObject {
             refreshCalendar()
         case "test-announcement":
             testAnnouncement()
+        case "test-page-alert":
+            testPageAlert()
         default:
             log.info("unknown URL \(url.absoluteString, privacy: .public)")
         }
