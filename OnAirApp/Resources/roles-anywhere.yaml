@@ -1,0 +1,103 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  On Air (a macOS menu bar app). IAM Roles Anywhere lets one certificate on a Mac get 1-hour
+  credentials for a role that can only list and invoke models on Amazon Bedrock, to shorten
+  meeting and page titles. No long-lived keys. Made by On Air's Set Up button, or by hand.
+
+Parameters:
+  CaCertificatePem:
+    Type: String
+    Description: PEM of the private CA that issued the Mac's certificate (the public certificate, not its key).
+  CertificateCommonName:
+    Type: String
+    AllowedPattern: "[A-Za-z0-9._-]{1,64}"
+    Description: Only certificates with this subject CN can assume the role.
+  ModelIdPattern:
+    Type: String
+    Default: "*"
+    AllowedPattern: "[A-Za-z0-9.:*-]{1,100}"
+    Description: >-
+      The models the role may call, as a foundation model ID pattern. The default allows any
+      model, so you can switch models in On Air, and move off a retired one, without changing
+      this stack. Use anthropic.claude-* to allow only Claude.
+  SessionSeconds:
+    Type: Number
+    Default: 3600
+    MinValue: 900
+    MaxValue: 3600
+
+Resources:
+  TrustAnchor:
+    Type: AWS::RolesAnywhere::TrustAnchor
+    Properties:
+      Name: !Sub "${AWS::StackName}-ca"
+      Enabled: true
+      Source:
+        SourceType: CERTIFICATE_BUNDLE
+        SourceData:
+          X509CertificateData: !Ref CaCertificatePem
+      Tags:
+        - { Key: Project, Value: on-air }
+
+  BedrockRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub "${AWS::StackName}-bedrock"
+      Description: Assumed through IAM Roles Anywhere by the On Air app on one Mac. Lists and invokes Bedrock models only.
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: RolesAnywhereFromOneCert
+            Effect: Allow
+            Principal:
+              Service: rolesanywhere.amazonaws.com
+            Action:
+              - sts:AssumeRole
+              - sts:TagSession
+              - sts:SetSourceIdentity
+            Condition:
+              StringEquals:
+                aws:PrincipalTag/x509Subject/CN: !Ref CertificateCommonName
+              ArnEquals:
+                aws:SourceArn: !GetAtt TrustAnchor.TrustAnchorArn
+      Policies:
+        - PolicyName: InvokeBedrockModels
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: InferenceProfiles
+                Effect: Allow
+                Action: bedrock:InvokeModel
+                Resource: !Sub arn:${AWS::Partition}:bedrock:${AWS::Region}:${AWS::AccountId}:inference-profile/*.${ModelIdPattern}
+              - Sid: FoundationModels
+                Effect: Allow
+                Action: bedrock:InvokeModel
+                Resource: !Sub arn:${AWS::Partition}:bedrock:*::foundation-model/${ModelIdPattern}
+              - Sid: ListModelsToPickOne
+                Effect: Allow
+                Action:
+                  - bedrock:ListInferenceProfiles
+                  - bedrock:ListFoundationModels
+                Resource: "*"
+      Tags:
+        - { Key: Project, Value: on-air }
+
+  Profile:
+    Type: AWS::RolesAnywhere::Profile
+    Properties:
+      Name: !Ref AWS::StackName
+      Enabled: true
+      DurationSeconds: !Ref SessionSeconds
+      RoleArns:
+        - !GetAtt BedrockRole.Arn
+      Tags:
+        - { Key: Project, Value: on-air }
+
+Outputs:
+  TrustAnchorArn:
+    Value: !GetAtt TrustAnchor.TrustAnchorArn
+  ProfileArn:
+    Value: !GetAtt Profile.ProfileArn
+  RoleArn:
+    Value: !GetAtt BedrockRole.Arn

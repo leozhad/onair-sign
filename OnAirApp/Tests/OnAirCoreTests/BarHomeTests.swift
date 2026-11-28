@@ -1,0 +1,106 @@
+import XCTest
+@testable import OnAirCore
+
+/// Mac-off mode: the heartbeat file for the bar's On Air Home app, and the screen timeout it relies on.
+final class BarHomeTests: XCTestCase {
+    private let now = Date(timeIntervalSince1970: 1_800_000_000)
+
+    private func meeting(_ from: TimeInterval, _ to: TimeInterval, _ title: String = "Q4 Budget Review",
+                         _ platform: Platform = .zoom) -> Meeting {
+        Meeting(id: title + "\(from)", start: now.addingTimeInterval(from), end: now.addingTimeInterval(to),
+                platform: platform, title: title)
+    }
+
+    private func state(_ meetings: [Meeting], titles: Bool = true, online: Bool = true) throws -> [String: Any] {
+        let data = BarHome.state(now: now, online: online, meetings: meetings, title: { titles ? $0.title : nil },
+                                 theme: "tng", soonWindow: 180, nextWindow: 43_200)
+        XCTAssertTrue(data.allSatisfy { (0x20...0x7E).contains($0) }, "the file is plain ASCII")
+        return try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+    }
+
+    func testStateCarriesTheHeartbeatSettingsAndTheme() throws {
+        let s = try state([])
+        XCTAssertEqual(s["v"] as? Int, 1)
+        XCTAssertEqual(s["hb"] as? Int, 1_800_000_000)
+        XCTAssertEqual(s["online"] as? Bool, true)
+        XCTAssertEqual(s["theme"] as? String, "tng")
+        XCTAssertEqual(s["soon"] as? Int, 180)
+        XCTAssertEqual(s["next"] as? Int, 43_200)
+        XCTAssertEqual((s["meetings"] as? [Any])?.count, 0)
+        XCTAssertEqual(try state([], online: false)["online"] as? Bool, false)
+    }
+
+    func testStateSendsTheNextTwelveHoursInOrder() throws {
+        let list = [meeting(7200, 9000, "Later"), meeting(-600, 1200, "Now"), meeting(-7200, -3600, "Over"),
+                    meeting(13 * 3600, 14 * 3600, "Tomorrow")]
+        let sent = try XCTUnwrap(try state(list)["meetings"] as? [[String: Any]])
+        XCTAssertEqual(sent.map { $0["label"] as? String }, ["NOW", "LATER"])
+        XCTAssertEqual(sent[0]["start"] as? Int, 1_800_000_000 - 600)
+        XCTAssertEqual(sent[0]["end"] as? Int, 1_800_000_000 + 1200)
+        XCTAssertEqual(sent[0]["platform"] as? String, "zoom")
+    }
+
+    func testStateCapsTheList() throws {
+        let many = (0..<30).map { meeting(Double($0) * 600 + 60, Double($0) * 600 + 400, "M\($0)") }
+        XCTAssertEqual((try state(many)["meetings"] as? [Any])?.count, BarHome.maxMeetings)
+    }
+
+    func testLabelsAreASCIIOrThePlatform() throws {
+        let list = [meeting(60, 600, "Café — “Plan” 🚀 Zoë’s", .teams), meeting(700, 900, "日本", .slack)]
+        let sent = try XCTUnwrap(try state(list)["meetings"] as? [[String: Any]])
+        XCTAssertEqual(sent[0]["label"] as? String, "CAFE - \"PLAN\" ZOE'S")
+        XCTAssertEqual(sent[1]["label"] as? String, "RI BEN")
+        let untitled = try XCTUnwrap(try state(list, titles: false)["meetings"] as? [[String: Any]])
+        XCTAssertEqual(untitled.map { $0["label"] as? String }, ["TEAMS", "HUDDLE"], "titles off: the app's name")
+    }
+
+    func testASCIIFolding() {
+        XCTAssertEqual(SignText.ascii("  Straße   über\tall  "), "STRASSE UBERALL")
+        XCTAssertEqual(SignText.ascii("🚀"), "")
+        XCTAssertEqual(SignText.ascii(String(repeating: "a", count: 40)).count, 24)
+    }
+
+    func testLiveScreensExpireAndRefreshInTime() throws {
+        let payload = try XCTUnwrap(SignPlanner.drawPayload(
+            SignScreen(kind: .next, icon: "zoom", line1: "NEXT 2:00", color1: .white, line2: "Q4", color2: .titleBlue),
+            application: "onair"))
+        let timed = SignPlanner.withTimeout(payload, seconds: SignPlanner.liveTimeout)
+        let elements = try XCTUnwrap(timed["elements"] as? [[String: Any]])
+        XCTAssertEqual(elements.map { $0["timeout"] as? Int }, [180, 180, 180])
+        XCTAssertEqual(timed["priority"] as? Int, 50)
+        let untimed = try XCTUnwrap(SignPlanner.withTimeout(timed, seconds: nil)["elements"] as? [[String: Any]])
+        XCTAssertTrue(untimed.allSatisfy { $0["timeout"] == nil })
+        // Two missed refreshes still leave the screen up; the third lets it lapse.
+        XCTAssertGreaterThanOrEqual(Double(SignPlanner.liveTimeout), 3 * SignPlanner.refreshSeconds)
+    }
+
+    func testRedrawDue() {
+        XCTAssertTrue(SignPlanner.redrawDue(last: nil, key: "a", now: now))
+        XCTAssertTrue(SignPlanner.redrawDue(last: ("b", now), key: "a", now: now), "a changed screen goes now")
+        XCTAssertFalse(SignPlanner.redrawDue(last: ("a", now), key: "a", now: now.addingTimeInterval(59)))
+        XCTAssertTrue(SignPlanner.redrawDue(last: ("a", now), key: "a", now: now.addingTimeInterval(60)))
+    }
+
+    func testClearToleratesAnotherAppOnScreen() {
+        XCTAssertTrue(BusyBarClient.isNothingToClear(#"{"error":"this application_name is currently not displaying anything"}"#))
+        XCTAssertFalse(BusyBarClient.isNothingToClear(#"{"error":"body contains malformed JSON"}"#))
+    }
+
+    /// The bar app (BarApp/) and On Air must agree on its id, the heartbeat limit and the TNG colours.
+    func testBarAppAgrees() throws {
+        let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().appendingPathComponent("BarApp/\(BarHome.appID)")
+        let js = try String(contentsOf: folder.appendingPathComponent("scripts/main.js"), encoding: .utf8)
+        XCTAssertTrue(js.contains("var APP = \"\(BarHome.appID)\";"))
+        XCTAssertTrue(js.contains("var OFFLINE_AFTER = \(Int(BarHome.offlineAfter));"))
+        let c = Themes.tng.colors
+        for (name, color) in [("onAir", c.onAir), ("onAirUntil", c.onAirUntil), ("soon", c.soon), ("next", c.next),
+                              ("title", c.title), ("idle1", c.idle1), ("idle2", c.idle2)] {
+            XCTAssertTrue(js.contains("\(name): \"\(color.busyHex)\""), name)
+        }
+        let manifest = try Data(contentsOf: folder.appendingPathComponent("appmeta/manifest.json"))
+        let object = try XCTUnwrap(JSONSerialization.jsonObject(with: manifest) as? [String: Any])
+        XCTAssertEqual(object["id"] as? String, BarHome.appID)
+        XCTAssertLessThanOrEqual(manifest.count, 512)
+    }
+}

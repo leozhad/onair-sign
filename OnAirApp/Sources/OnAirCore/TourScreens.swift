@@ -1,0 +1,133 @@
+import CryptoKit
+import Foundation
+
+// The tour's screens, drawn by On Air's own planner and renderer for a made-up meeting, and the
+// cache that keeps the tour's narration on the Mac.
+
+/// One looping picture for the bar and the panel: frames, and how fast they play.
+public struct TourClip: Sendable {
+    public var frames: [[RGB?]]
+    public var fps: Int
+    public var loops = true
+
+    public init(frames: [[RGB?]], fps: Int, loops: Bool = true) {
+        self.frames = frames
+        self.fps = fps
+        self.loops = loops
+    }
+
+    public func frame(at seconds: Double) -> [RGB?] {
+        guard !frames.isEmpty else { return [] }
+        let n = Int(max(0, seconds) * Double(fps))
+        return frames[loops ? n % frames.count : min(n, frames.count - 1)]
+    }
+}
+
+public enum TourScreens {
+    /// What the bar shows for a scene, in a theme: a Zoom meeting about an hour and a half away
+    /// (or two and a half minutes away, or already on), a Focus, a page, or the away screen.
+    public static func screen(_ scene: TourScene, _ theme: SignTheme, now: Date) -> SignScreen {
+        let later = Date(timeIntervalSince1970: ((now.timeIntervalSince1970 + 5400) / 900).rounded(.down) * 900)
+        let start = scene == .soon ? now.addingTimeInterval(150) : scene == .call ? now.addingTimeInterval(-300) : later
+        let meeting = Meeting(id: "tour", start: start, end: start.addingTimeInterval(1800), platform: .zoom,
+                              title: TourScript.meetingTitle.display)
+        let next: Meeting? = scene == .next || scene == .soon ? meeting : nil
+        let input = SignInput(
+            now: now, call: scene == .call ? .zoom : nil, callUntil: scene == .call ? meeting.end : nil, next: next,
+            nextTitle: next.map { _ in TourScript.meetingTitle },
+            focus: scene == .dnd ? FocusState(isOn: true, name: "Do Not Disturb", source: "Tour") : .off,
+            showFocus: true, showNext: true, showTitles: true, soonWindow: 180, nextWindow: 12 * 3600,
+            isHome: true, paused: false, alternate: false, theme: theme, alert: scene == .alert ? "SEV 2" : nil)
+        return scene == .away ? SignPlanner.away(input) : SignPlanner.plan(input)
+    }
+
+    /// A line's screen as a loop: 12 frames a second for alerts, 8 for the rest.
+    public static func clip(_ line: TourLine, theme: SignTheme, now: Date) -> TourClip {
+        clip(line.scene, theme: theme, now: now)
+    }
+
+    public static func clip(_ scene: TourScene, theme: SignTheme, now: Date) -> TourClip {
+        let s = screen(scene, theme, now: now)
+        let fps = s.kind == .alert ? 12 : 8
+        return TourClip(frames: SignRenderer.frames(s, icons: SignIcons.set(for: theme), fps: fps), fps: fps)
+    }
+
+    /// The screen beams out: sparkles gather over the lit pixels, the picture fades under them,
+    /// then the sparkles fade too. Runs `seconds`, the length of the beam-out sound.
+    public static func beamFrames(from base: [RGB?], fps: Int, seconds: Double = TourAudio.beamSeconds) -> [[RGB?]] {
+        let count = max(1, Int(seconds * Double(fps)))
+        var seed: UInt64 = 0xB3A0_7E57
+        func random() -> Double { seed = seed &* 6364136223846793005 &+ 1442695040888963407; return Double(seed >> 11) / Double(1 << 53) }
+        let sparkle = [RGB(r: 255, g: 255, b: 255), RGB(r: 190, g: 225, b: 255), RGB(r: 255, g: 235, b: 170)]
+        return (0..<count).map { f in
+            let q = Double(f) / Double(max(1, count - 1))
+            let picture = max(0, 1 - q / 0.55)                       // the picture fades by 55 %
+            let density = q < 0.45 ? q / 0.45 : max(0, 1 - (q - 0.45) / 0.55)
+            return base.map { px -> RGB? in
+                guard let px else { return random() < density * 0.04 ? sparkle[Int(random() * 3)].scaled(density) : nil }
+                if random() < density * 0.55 { return sparkle[Int(random() * 3)].scaled(0.6 + 0.4 * random()) }
+                let dimmed = px.scaled(picture)
+                return Int(dimmed.r) + Int(dimmed.g) + Int(dimmed.b) > 0 ? dimmed : nil
+            }
+        }
+    }
+}
+
+/// The tour's narration, kept on the Mac (~/Library/Application Support/On Air/Tour) so each
+/// line is made once per voice. A line's file is named by a hash of its voice and its words.
+public struct TourAudioCache: Sendable {
+    public let folder: URL
+
+    public init(folder: URL) { self.folder = folder }
+
+    static func key(_ parts: [String]) -> String {
+        SHA256.hash(data: Data(parts.joined(separator: "|").utf8)).prefix(8).map { String(format: "%02x", $0) }.joined()
+    }
+
+    func narrationFile(_ text: String, voice: String) -> URL {
+        folder.appendingPathComponent("\(Self.key([voice, text])).raw")
+    }
+
+    func secondsFile(_ text: String, voice: String) -> URL {
+        folder.appendingPathComponent("\(Self.key(["house", voice, text])).seconds")
+    }
+
+    /// A line's narration if it's already made (no network), for timing the tour.
+    public func cachedNarration(_ text: String, voice: String) -> Data? {
+        guard let data = try? Data(contentsOf: narrationFile(text, voice: voice)), !data.isEmpty else { return nil }
+        return data
+    }
+
+    /// How long a line's cached narration plays, from its file's size alone.
+    public func cachedNarrationSeconds(_ text: String, voice: String) -> Double? {
+        let path = narrationFile(text, voice: voice).path
+        guard let size = (try? FileManager.default.attributesOfItem(atPath: path))?[.size] as? Int, size > 0 else { return nil }
+        return Double(size / 2) / BarSound.sampleRate
+    }
+
+    /// A line's narration, polished (`TourAudio.polish`): from the cache, or made with `make`
+    /// (which returns the voice as bar PCM) and then kept.
+    public func narration(_ text: String, voice: String, make: () async throws -> Data) async throws -> Data {
+        if let data = cachedNarration(text, voice: voice) { return data }
+        let raw = try await make()
+        guard !raw.isEmpty else { throw OnAirError.badReply("no speech audio") }
+        let polished = TourAudio.polish(raw)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try polished.write(to: narrationFile(text, voice: voice), options: .atomic)
+        return polished
+    }
+
+    /// How long a house speaker line plays, if it's been measured.
+    public func cachedSeconds(_ text: String, voice: String) -> Double? {
+        (try? String(contentsOf: secondsFile(text, voice: voice), encoding: .utf8)).flatMap(Double.init)
+    }
+
+    /// How long a house speaker line plays: measured once with `measure`, then kept.
+    public func seconds(_ text: String, voice: String, measure: () async throws -> Double) async throws -> Double {
+        if let value = cachedSeconds(text, voice: voice) { return value }
+        let value = try await measure()
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try String(value).write(to: secondsFile(text, voice: voice), atomically: true, encoding: .utf8)
+        return value
+    }
+}

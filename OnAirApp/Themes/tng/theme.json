@@ -1,0 +1,185 @@
+{
+  "$schema": "../theme.schema.json",
+  "formatVersion": 1,
+  "slug": "tng",
+  "name": "Star Trek · TNG",
+  "emoji": "🖖",
+  "description": "The Enterprise-D's LCARS: a combadge, READY ROOM in neon carrot, and LCARS blocks with the ship's registry taking turns with the clock. Warnings call you to your ready room; a page is a red alert.",
+  "credits": "Unofficial fan theme. Star Trek, LCARS, the Starfleet insignia and related marks belong to CBS Studios / Paramount; not affiliated with or endorsed by them. Colours from the published LCARS palette. The pixel art is original and simplified; no show images.",
+  "palette": {
+    "neonCarrot": "#FF9933",
+    "lilac": "#CC99CC",
+    "hopbush": "#CC6699",
+    "melrose": "#9999FF",
+    "tanoi": "#FFCC99",
+    "silver": "#E8EBF0",
+    "silverShade": "#A3AAB5",
+    "gold": "#E9AE2E",
+    "redAlert": "#FF2E2E",
+    "alertDim": "#2A0606"
+  },
+  "colors": {
+    "onAir": "$redAlert",
+    "onAirUntil": "#CFCFCF",
+    "soon": "#FFB020",
+    "next": "#F4F4F4",
+    "title": "#8DBBFF",
+    "focus": "#8E8CFF",
+    "idle1": "$neonCarrot",
+    "idle2": "$melrose"
+  },
+  "text": {
+    "idle1": "Ready Room",
+    "idle2": [
+      "{tag}",
+      "{clock}"
+    ],
+    "tag": "1701-D"
+  },
+  "images": {
+    "combadge": {
+      "palette": {
+        "S": "$silver",
+        "s": "$silverShade",
+        "G": "$gold"
+      },
+      "rows": [
+        "......SS......",
+        "......Ss......",
+        ".....SSss.....",
+        ".....SSss.....",
+        "....SSSsss....",
+        "..GGSSSsssGG..",
+        ".GGSSSSssssGG.",
+        "GGGSSSSssssGGG",
+        "GGGSSSSssssGGG",
+        "GGSSSSSsssssGG",
+        ".GSSSSSsssssG.",
+        "..SSSSGGssss..",
+        "..SSSGGGGsss..",
+        ".SSS......sss.",
+        ".SS........ss.",
+        ".S..........s."
+      ]
+    },
+    "lcars-left": {
+      "palette": {
+        "L": "$lilac"
+      },
+      "rows": [
+        ".LLLLL",
+        "LLLLLL",
+        "LLLLLL",
+        "LLLLLL",
+        "LLLLLL",
+        "LLLLLL",
+        ".LLLLL"
+      ]
+    },
+    "lcars-left-2": {
+      "palette": {
+        "L": "$hopbush"
+      },
+      "rows": [
+        ".LLLLL",
+        "LLLLLL",
+        "LLLLLL",
+        "LLLLLL",
+        "LLLLLL",
+        "LLLLLL",
+        ".LLLLL"
+      ]
+    },
+    "lcars-right": {
+      "palette": {
+        "T": "$tanoi"
+      },
+      "rows": [
+        "TTTTTTTTTTTTTTTT.",
+        "TTTTTTTT...TT.TTT",
+        "TTTTTTTT.T.T..TTT",
+        "TTTTTTTT.T.TT.TTT",
+        "TTTTTTTT.T.TT.TTT",
+        "TTTTTTTT...T...TT",
+        "TTTTTTTTTTTTTTTT."
+      ]
+    },
+    "padd": {
+      "palette": {
+        "f": "$tanoi",
+        "s": "$melrose",
+        "o": "$neonCarrot"
+      },
+      "rows": [
+        "................",
+        "..ffffffffffff..",
+        "..f..........f..",
+        "..f.ssssssss.f..",
+        "..f..........f..",
+        "..f.ssss.sss.f..",
+        "..f..........f..",
+        "..f.sss.ssss.f..",
+        "..f..........f..",
+        "..f.oo....oo.f..",
+        "..f..........f..",
+        "..ffffffffffff..",
+        "................"
+      ]
+    }
+  },
+  "idle": {
+    "icon": "combadge",
+    "textX": 16,
+    "line2": {
+      "x": 24,
+      "width": 29
+    },
+    "cycleSeconds": 3,
+    "sprites": [
+      {
+        "frames": [
+          "lcars-left",
+          "lcars-left-2"
+        ],
+        "x": 16,
+        "y": 9
+      },
+      {
+        "image": "lcars-right",
+        "x": 55,
+        "y": 9
+      }
+    ]
+  },
+  "speech": {
+    "warning": "Bridge to Captain. Incoming transmission. Please report to your ready room. {app} in {minutes} {minuteWord}.{title}",
+    "alert": "Red alert. All hands to battle stations. Captain, please report to your ready room. {level} page."
+  },
+  "app": {
+    "accent": "$neonCarrot"
+  },
+  "icons": {
+    "focus": "padd"
+  },
+  "alert": {
+    "line1": [
+      "Red Alert",
+      "{level}",
+      "{label}"
+    ],
+    "line2": [],
+    "color1": "$redAlert",
+    "cycleSeconds": 1.2,
+    "effect": {
+      "type": "streaks",
+      "colors": [
+        "#B00000",
+        "#FF2A1A",
+        "#FF7A1A",
+        "$alertDim",
+        "#2A0000"
+      ],
+      "loopSeconds": 1.2
+    }
+  }
+}

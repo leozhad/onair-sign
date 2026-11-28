@@ -1,0 +1,221 @@
+# onair-sign
+
+A hallway "on air" sign for a home office. A BUSY Bar outside the door shows when you're on
+a Zoom, Teams, Google Meet or Slack Huddle call, and what your next meeting is. Home
+Assistant speaks a warning a few minutes before a meeting, but only when you're home.
+
+![On Air architecture](docs/diagrams/onair-sign-architecture.png)
+
+The diagram source is [`docs/diagrams/onair-sign-architecture.drawio`](docs/diagrams/onair-sign-architecture.drawio)
+(open it in draw.io to edit).
+
+```
+On Air.app (menu bar)
+  - calls: which apps hold the mic (Core Audio process objects), Zoom's CptHost process,
+    a Google Meet tab in Chrome (AppleScript)
+  - calendar: the Calendar app's accounts (EventKit) and/or a local Outlook MCP server,
+    every 5 min (30 min at night)
+  - titles: shortened by Claude on Amazon Bedrock (AWS CLI profile or IAM Roles Anywhere),
+    cached on the Mac
+  - Focus: onair://focus/on|off from a Shortcuts automation, or the iPhone's Focus via HA
+        |                                   |
+        v                                   v
+BUSY Bar (local HTTP)                 Home Assistant (REST, token in Keychain)
+  ON AIR / IN 3 MIN / DO NOT DISTURB    sensor.onair_call, _next_meeting, _focus, _sign
+  / NEXT 12:00 / idle                   spoken warning: Piper on the Sonos speakers
+                                      (or a macOS voice on the Mac's own outputs)
+```
+
+## Screenshots
+
+Made with `OnAirApp/scripts/snapshot.sh`, which fills the app with made-up data.
+
+| Next meeting | On a call | 3 minutes before | Do Not Disturb | Idle | Page alert |
+|---|---|---|---|---|---|
+| ![Next meeting](docs/screenshots/menu-next-meeting.png) | ![On a Zoom call](docs/screenshots/menu-on-call.png) | ![Meeting in 3 minutes](docs/screenshots/menu-meeting-soon.png) | ![Do Not Disturb](docs/screenshots/menu-do-not-disturb.png) | ![Idle Ready Room screen](docs/screenshots/menu-idle.png) | ![TNG red alert](docs/screenshots/menu-alert.png) |
+
+Themes change the sign's colours, words, icons, idle screen, page alert and spoken lines.
+Built in: Star Trek · TNG, The Matrix, Klingon, James Bond and Borg. A theme is one JSON file, and
+can be installed from a GitHub repo or any https link; see [`docs/themes.md`](docs/themes.md).
+Page alerts (a Sev 2) come from your paging service's alert emails, a Home Assistant switch or an `onair://alert` link, and each
+theme draws its own: red alert, system failure, battle stations, for your eyes only then code red, or resistance is futile. The menu has a Page Alerts switch.
+
+![The four built-in themes](docs/screenshots/themes.png)
+
+The menu bar icon copies the sign and moves the same way. "Sign icon" shows only the
+left square, with a red rim on a call and a blinking amber rim just before one.
+
+| Screen | Mini BUSY Bar | Sign icon |
+|---|---|---|
+| Next meeting | ![](docs/screenshots/menubar-bar-next-meeting.png) | ![](docs/screenshots/menubar-icon-next-meeting.png) |
+| On a call | ![](docs/screenshots/menubar-bar-on-call.png) | ![](docs/screenshots/menubar-icon-on-call.png) |
+| 3 minutes before | ![](docs/screenshots/menubar-bar-meeting-soon.png) | ![](docs/screenshots/menubar-icon-meeting-soon.png) |
+| Do Not Disturb | ![](docs/screenshots/menubar-bar-do-not-disturb.png) | ![](docs/screenshots/menubar-icon-do-not-disturb.png) |
+| Idle | ![](docs/screenshots/menubar-bar-idle.png) | ![](docs/screenshots/menubar-icon-idle.png) |
+| Page alert | ![](docs/screenshots/menubar-bar-alert.png) | ![](docs/screenshots/menubar-icon-alert.png) |
+
+Settings:
+
+| General | Calendar | Announcements |
+|---|---|---|
+| ![General settings](docs/screenshots/settings-general.png) | ![Calendar settings](docs/screenshots/settings-calendar.png) | ![Announcement settings](docs/screenshots/settings-announcements.png) |
+
+| BUSY Bar | Theme | Focus | Home Assistant |
+|---|---|---|---|
+| ![BUSY Bar settings](docs/screenshots/settings-busybar.png) | ![Theme settings](docs/screenshots/settings-theme.png) | ![Focus settings](docs/screenshots/settings-focus.png) | ![Home Assistant settings](docs/screenshots/settings-homeassistant.png) |
+
+| Folder | What's in it |
+|---|---|
+| `OnAirApp/` | The menu bar app (SwiftUI), its core library and tests, `scripts/build-app.sh` |
+| `homeassistant/` | The Piper `docker-compose.yml`, and the older announcement automation (now off) |
+| `busybar-push/` | Send any image, GIF or video to the bar, cropped by Claude on Bedrock |
+| `mockups/` | Pixel-accurate mockups of the bar's screens (`busybar-mockup.html`) |
+| `docs/` | Hardware survey, call detection, presence and announcement research |
+
+## On Air.app
+
+```
+cd OnAirApp
+swift test                       # core logic tests
+scripts/build-app.sh --install   # builds, signs, copies to ~/Applications and opens it
+scripts/snapshot.sh              # renders the UI with made-up data to build/snapshots
+scripts/release.sh               # cuts GitHub release vX.Y.Z from ./VERSION (see Releases below)
+```
+
+Click the menu bar icon for a live view of the BUSY Bar's screen (read from the device
+while the window is open, or a preview when it isn't connected), status, Pause, a test
+announcement and Settings. Settings has tabs for General, Calendar, Announcements,
+BUSY Bar, Focus and Home Assistant.
+
+| Setting | Choices |
+|---|---|
+| Calendar | The Calendar app's accounts (Google, iCloud, Exchange), an Outlook MCP server, or both. A meeting on both is shown once. Microsoft 365 in the Calendar app needs macOS 27.3, because Exchange Online blocks the old EWS sign-in since October 1, 2026. |
+| Outlook MCP server | Any local stdio MCP server that serves your Outlook calendar and mail; On Air calls its `calendar_view` tool (or the tool named in Settings) and, for page emails, `email_search`. If the server needs environment variables, put them in front of the command: `/usr/bin/env NAME=value /path/to/server`. |
+| Tool folders | On Air runs the AWS CLI and the MCP server with Homebrew's, `/usr/local/bin` and the system's folders on `PATH`. If they (or a credential helper your AWS profile calls) live somewhere else, add the folders, colon-separated: `defaults write net.leozh.OnAir extraToolPaths -string "$HOME/tools/bin"`. |
+| Bedrock credentials | The AWS CLI profile's own sign-in (for example SSO or a `credential_process`), via `aws configure export-credentials`, or IAM Roles Anywhere with a role that can only call Bedrock. **Set Up…** makes the certificate and the role for you with one admin profile, and **Set Up by Hand…** shows the commands. See [docs/roles-anywhere.md](docs/roles-anywhere.md). |
+| Bedrock model | Picked by name from Bedrock's own list of text models from every provider (Anthropic, Amazon, Meta, Mistral, OpenAI and more), or Automatic (the newest Claude Haiku that isn't being retired). No model IDs or ARNs to type. |
+| Themes | Built in (TNG, Matrix, Klingon, James Bond, Borg) or yours, from a GitHub repo, a link or a folder. All of them live in `~/Library/Application Support/On Air/Themes`; On Air keeps the built-in copies up to date. See [docs/themes.md](docs/themes.md). |
+| Mac-off mode | Off by default. On Air sends the bar's own On Air Home app (`OnAirApp/BarApp/`) a heartbeat and the next 12 hours of meetings every minute. While the Mac sleeps or is off, the app shows the clock and those meetings when Home Assistant says you're home, and the idle screen when you're away. The bar stays in APPS mode with On Air Home picked. |
+| Locked at home | On the power adapter, On Air keeps the Mac from idle sleep while you're home, so a locked Mac shows the same screens. On battery or with the lid closed it sleeps, and the bar shows the theme's idle screen. |
+| Updates | Checks GitHub Releases once a day (or Check for Updates…), and installs a new version only if it's signed by the same developer. |
+| BUSY Bar | `10.0.4.20` over USB, or its Wi-Fi name or address, with the bar's HTTP access key in Keychain (`busybar-access-key`). macOS only lets apps use plain http with an IP address, so On Air looks up a Wi-Fi name and uses its address, only when it's on your own network. Tested on firmware 1.5.1 (API 27.16.0); firmware 1.0.2 can't play On Air's moving screens. |
+| Home Assistant speakers | Media players, the TTS engine and the Piper voice, picked from lists. Preview plays on the Mac. A new Piper voice downloads on first use. |
+| This Mac | Built-in or plugged-in outputs and a macOS voice. macOS lists an AirPlay speaker only while the Mac is already playing to it. |
+| BUSY Bar speaker | The bar's own speaker, in Home Assistant's Piper voice or the Mac's, at its own volume. On Air sends the speech as 16-bit mono PCM at 44.1 kHz and plays it with `/api/audio/play`. Every chosen speaker (Home Assistant, Mac, bar) plays at once. |
+| Menu bar icon | Mini BUSY Bar, sign icon, or a plain symbol. Still when Reduce Motion is on. |
+
+Links the app handles: `onair://focus/on?name=Do%20Not%20Disturb`, `onair://focus/off`,
+`onair://refresh`, `onair://test-announcement`.
+
+### The tour
+
+**Take the Tour…** (in the menu, or Settings > BUSY Bar > Tour) opens a full-screen-capable
+panel that plays a narrated tour on the BUSY Bar: each screen, every built-in theme and its
+page alert, the house speakers' warning, and a beam-out at the end. It narrates **for you** by
+default ("This is your On Air display…"), or **for someone else** on your behalf, welcoming them
+by name and speaking of you by your first name (from macOS, or the name you set). Switch before
+Begin Tour, in the panel or in Settings.
+
+While the tour plays, On Air doesn't draw on the bar or announce; Mac-off mode's heartbeat keeps
+going. The tour draws at priority 90 as its own app on the bar, and puts On Air's screen and the
+bar's volume back when it ends, is halted, the window closes, or On Air quits. The narration uses
+the voice On Air speaks with on the bar (Home Assistant's Piper voice, or this Mac's), made once
+per voice and line and kept in `~/Library/Application Support/On Air/Tour`.
+
+To add your own sound files, put them in `~/Library/Application Support/On Air/Sounds/<theme>/`
+(`tng`, `matrix`, `klingon`, `bond`, `borg`; **Open Sounds Folder** in Settings makes them).
+WAV, MP3, M4A or AIFF; anything missing uses the tour's built-in, synthesized sound.
+
+| File | Plays | Longest |
+|---|---|---|
+| `<theme>/alert.wav` | instead of that theme's page-alert sound | 6 s |
+| `<theme>/intro.wav` | at the line that presents the theme (TNG: the Themes line), then the narration | 14 s |
+| `<theme>/intro.json` | optional `{"leadIn": 0.45, "voiceAt": 5.8, "duck": 0.35}`: seconds of silence before the intro (up to 5 s), to line it up with the screen's animation; where in the intro the narration starts, over it (without it, the narration follows the intro); and the intro's level under the voice (0 to 1) | |
+| `tng/transporter.wav` | for the beam-out; the screen's sparkle runs as long | 6 s |
+
+Longer files are cut with a short fade, and each is brought to about the narration's loudness.
+`scripts/tour-snapshot.sh` renders the panel to PNG with made-up data (no bar, no Home Assistant).
+
+On first run macOS asks to let On Air find devices on the local network (Home Assistant
+and the bar) and to control Google Chrome (Meet tabs). Signing with a Developer ID keeps
+those answers across rebuilds.
+
+### Focus
+
+A Shortcuts automation reports Focus, with its name: Automation > Do Not Disturb >
+Is Turned On > Run Immediately > Open URLs `onair://focus/on?name=Do%20Not%20Disturb`,
+and a second one for Is Turned Off. The iPhone's Focus sensor in Home Assistant is a
+slower fallback. The Focus tab shows when Shortcuts last reported, so a missing
+automation is easy to spot.
+
+The app can also read Focus from macOS (`INFocusStatusCenter`). That needs the
+Communication Notifications capability, so `build-app.sh` embeds a Developer ID
+provisioning profile from `~/.config/onair/OnAir_DeveloperID.provisionprofile` (or
+`$ONAIR_PROVISION_PROFILE`) and adds the entitlement. Without the file the app still
+builds and uses Shortcuts only. macOS only says on or off, so the bar shows DO NOT
+DISTURB; a Shortcuts link with a name wins. `OnAir --focus-status` prints the setup.
+
+To make the profile on a new Mac: an Xcode project with bundle ID `net.leozh.OnAir` and
+the entitlement, archived, then exported with method `developer-id` and automatic
+signing (`xcodebuild -exportArchive ... -allowProvisioningUpdates`). Copy
+`Contents/embedded.provisionprofile` from the exported app.
+
+How a call is detected:
+
+| Platform | Signal |
+|---|---|
+| Zoom | mic held by `us.zoom.*`, or the `CptHost` meeting process (covers joined-muted) |
+| Teams | mic held by `com.microsoft.teams2*` |
+| Slack Huddle | mic held by `com.tinyspeck.slackmacgap*` |
+| Google Meet | Chrome holds the mic and a `meet.google.com/xxx-xxxx-xxx` tab is open; stays on while muted if Chrome is still playing audio |
+| Chime, FaceTime | mic held by their bundles |
+
+On after 2 s, off after 15 s. Siri, dictation and recorder apps are ignored.
+
+Calendar filter: Busy or Tentative, accepted (or organizer or tentative reply), not
+all-day, not cancelled. The platform comes from the join link in the location.
+Titles can be shown on the bar, sent to Home Assistant and spoken; each is a separate
+switch in Settings.
+
+### Releases and updates
+
+`OnAirApp/VERSION` holds the version. `scripts/release.sh` builds and signs that version,
+zips it as `On-Air-X.Y.Z.zip` with a `.sha256`, and creates GitHub release `vX.Y.Z` at the
+pushed HEAD, with notes from `docs/releases/X.Y.Z.md`. It also notarizes and staples the
+app with notarytool profile `onair-notary`, so a copy downloaded in a browser opens without
+a Gatekeeper warning, and it stops if it can't. To set that up once: make an App Store
+Connect API key (Users and Access > Integrations > App Store Connect API > Team Keys > +,
+Access: Developer), download it, then run `scripts/notary-setup.sh ISSUER_ID`. The script
+saves the profile in the keychain, checks it with Apple, keeps a backup of the key that only
+you can read in `~/.config/onair/notary`, and deletes the downloaded file. If the keychain
+loses the profile, `release.sh` saves it again from the backup.
+
+The app's updater reads `releases/latest` from the GitHub API. While the repo is private it
+uses the GitHub CLI's token (`gh auth token`), kept in memory only. It downloads the zip,
+checks that the new app meets this app's designated code requirement (same Developer ID
+team and bundle ID) and has the release's version, then quits, swaps the app, and opens it.
+A copy that isn't signed with a Developer ID can't update itself.
+
+## Home Assistant pieces
+
+- Piper: `homeassistant/piper-docker-compose.yml`, bound to `127.0.0.1:10200` on the NAS
+  (Home Assistant uses host networking), added with the Wyoming integration.
+- Spoken warnings: the app calls `media_player.play_media` with `announce: true` and a
+  `media-source://tts/tts.piper` link, only when you're home, not on a call, and inside
+  the hours set in Settings. It also fires `onair_meeting_soon` for other automations.
+- `homeassistant/automation-meeting-warning.json` is the earlier HA-side version, now off.
+- The app uses its own long-lived token (`onair-mac-helper`). Revoke it in your Home
+  Assistant profile under Security if the Mac is lost.
+
+## Status
+
+| Part | State |
+|---|---|
+| On Air.app | Running; calls, calendar, AI titles (AWS CLI profile) and Focus links working |
+| Calendar app source | Built and unit-tested; needs the Calendar permission once |
+| Piper + Sonos announcement | Working |
+| BUSY Bar output | Built and unit-tested; waiting for the hardware |
+| `busybar-push` | Tested with a mock device |
+
+When you're away, or the Mac sleeps or quits, the bar shows the theme's idle screen; see
+[`docs/themes.md`](docs/themes.md#when-youre-away).

@@ -1,0 +1,13 @@
+# Local text-to-speech for Home Assistant (Wyoming protocol).
+# Home Assistant runs with host networking, so it reaches Piper on 127.0.0.1:10200.
+# The port is bound to loopback only: nothing else on the LAN can use it.
+services:
+  wyoming-piper:
+    image: rhasspy/wyoming-piper:2.5.4
+    container_name: wyoming-piper
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:10200:10200"
+    volumes:
+      - /volume1/docker/piper/data:/data
+    command: --voice en_US-lessac-medium

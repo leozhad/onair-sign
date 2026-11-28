@@ -1,0 +1,123 @@
+{
+  "$schema": "../theme.schema.json",
+  "formatVersion": 1,
+  "slug": "matrix",
+  "name": "The Matrix",
+  "emoji": "💊",
+  "description": "Green phosphor on black. While you're free, dim digital rain falls behind JACKED IN, with ZION taking turns with the clock. A page turns the rain red: SYSTEM FAILURE.",
+  "credits": "Unofficial fan theme. The Matrix and related marks belong to Warner Bros.; not affiliated with or endorsed by them. Colours from the kirocrew-theme-matrix pack (github.com/leozhad/kirocrew-theme-matrix). The rain is drawn in code; no film images.",
+  "palette": {
+    "phosphor": "#33E59A",
+    "bright": "#7CFFC6",
+    "ice": "#B2FFFE",
+    "muted": "#25AE75",
+    "rain1": "#2EE68F",
+    "rain2": "#18A35F",
+    "rain3": "#0F6B3E",
+    "rain4": "#0A4A2A",
+    "danger": "#FF4D4D",
+    "warn": "#F5C542",
+    "redPill": "#FF3B3B",
+    "bluePill": "#3B6BFF",
+    "badge": "#06301A"
+  },
+  "colors": {
+    "onAir": "$danger",
+    "onAirUntil": "$bright",
+    "soon": "$warn",
+    "next": "$bright",
+    "title": "$phosphor",
+    "focus": "$ice",
+    "idle1": "$ice",
+    "idle2": "$bright",
+    "platforms": {
+      "zoom": "$ice",
+      "teams": "$ice",
+      "meet": "$ice",
+      "slack": "$ice"
+    }
+  },
+  "text": {
+    "idle1": "Jacked In",
+    "idle2": [
+      "{tag}",
+      "{clock}"
+    ],
+    "tag": "Zion"
+  },
+  "idle": {
+    "icon": null,
+    "cycleSeconds": 3,
+    "effect": {
+      "type": "rain",
+      "colors": [
+        "$rain1",
+        "$rain2",
+        "$rain3",
+        "$rain4"
+      ],
+      "density": 0.55,
+      "loopSeconds": 6,
+      "seed": 1999
+    }
+  },
+  "speech": {
+    "warning": "This is your operator. {app} in {minutes} {minuteWord}.{title}",
+    "alert": "This is your operator. Agents are coming. You have a {level} page."
+  },
+  "app": {
+    "accent": "$phosphor"
+  },
+  "images": {
+    "pills": {
+      "palette": {
+        "r": "$redPill",
+        "b": "$bluePill"
+      },
+      "rows": [
+        "................",
+        "................",
+        "................",
+        "................",
+        "...rrrrrbbbbb...",
+        "..rrrrrrbbbbbb..",
+        ".rrrrrrrbbbbbbb.",
+        ".rrrrrrrbbbbbbb.",
+        "..rrrrrrbbbbbb..",
+        "...rrrrrbbbbb..."
+      ]
+    }
+  },
+  "icons": {
+    "focus": "pills"
+  },
+  "badges": {
+    "background": "$badge",
+    "glyph": "$phosphor"
+  },
+  "alert": {
+    "line1": [
+      "System"
+    ],
+    "line2": [
+      "Failure",
+      "{level}",
+      "{label}"
+    ],
+    "color1": "$redPill",
+    "color2": "#FFB0B0",
+    "cycleSeconds": 2,
+    "effect": {
+      "type": "rain",
+      "colors": [
+        "#FF4040",
+        "#B01818",
+        "#701010",
+        "#400808"
+      ],
+      "density": 0.7,
+      "loopSeconds": 4,
+      "seed": 303
+    }
+  }
+}

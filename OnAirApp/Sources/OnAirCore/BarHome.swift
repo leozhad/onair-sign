@@ -1,0 +1,51 @@
+import Foundation
+
+/// Mac-off mode: what On Air leaves on the BUSY Bar for its own app, On Air Home
+/// (`OnAirApp/BarApp/net.leozh.onair_home`). The app reads the file as /ext/data/state.json and
+/// takes over the screen once the heartbeat is older than `offlineAfter`.
+public enum BarHome {
+    public static let appID = "net.leozh.onair_home"
+    /// The app's sandbox, as seen from outside the bar.
+    public static let statePath = "/ext/apps_data/js_apps/\(appID)/state.json"
+    /// How often On Air writes the file. The app treats the Mac as off after three missed writes.
+    public static let heartbeat: TimeInterval = 60
+    public static let offlineAfter: TimeInterval = 180
+    /// Meetings sent ahead, at most `maxMeetings` of them.
+    public static let horizon: TimeInterval = 12 * 3600
+    public static let maxMeetings = 12
+
+    /// The JSON body: `{v, hb, online, theme, soon, next, meetings: [{label, start, end, platform}]}`.
+    /// Times are Unix seconds. `label` is what line 2 shows: the display title (or the platform's
+    /// label when titles are off), in printable ASCII only. `online: false` says the Mac is going
+    /// to sleep or quitting, so the app takes over without waiting for the heartbeat to go stale.
+    public static func state(now: Date, online: Bool, meetings: [Meeting], title: (Meeting) -> String?,
+                             theme: String, soonWindow: TimeInterval, nextWindow: TimeInterval) -> Data {
+        let ahead = meetings
+            .filter { $0.end > now && $0.start.timeIntervalSince(now) <= horizon }
+            .sorted { $0.start < $1.start }
+            .prefix(maxMeetings)
+        let list: [[String: Any]] = ahead.map { m in
+            let label = SignText.ascii(title(m) ?? "")
+            return ["label": label.isEmpty ? m.platform.signLabel : label,
+                    "start": Int(m.start.timeIntervalSince1970), "end": Int(m.end.timeIntervalSince1970),
+                    "platform": m.platform.rawValue]
+        }
+        let object: [String: Any] = ["v": 1, "hb": Int(now.timeIntervalSince1970), "online": online,
+                                     "theme": SignText.ascii(theme, max: 32).lowercased(),
+                                     "soon": Int(soonWindow), "next": Int(nextWindow), "meetings": list]
+        // The keys are fixed and the values are numbers or ASCII, so this cannot fail.
+        return (try? JSONSerialization.data(withJSONObject: object, options: [.sortedKeys])) ?? Data("{}".utf8)
+    }
+}
+
+public enum SignText {
+    /// Upper-case printable ASCII (0x20 to 0x7E), at most `max` characters. The bar's fonts are
+    /// ASCII only, and firmware 1.5.1 can reboot when it redraws a glyph it lacks
+    /// (busybar-firmware #1130). Accents and other scripts are spelled in Latin letters first.
+    public static func ascii(_ text: String, max: Int = 24) -> String {
+        let latin = text.applyingTransform(StringTransform("Any-Latin; Latin-ASCII"), reverse: false) ?? text
+        let kept = String(String.UnicodeScalarView(latin.unicodeScalars.filter { (0x20...0x7E).contains($0.value) }))
+        let words = kept.split(separator: " ").joined(separator: " ").uppercased()
+        return String(words.prefix(max)).trimmingCharacters(in: .whitespaces)
+    }
+}

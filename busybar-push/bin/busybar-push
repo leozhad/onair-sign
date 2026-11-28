@@ -1,0 +1,4 @@
+#!/bin/sh
+# Runs busybar_push.py with this folder's virtual environment.
+HERE="$(cd "$(dirname "$0")/.." && pwd)"
+exec "$HERE/.venv/bin/python" "$HERE/busybar_push.py" "$@"

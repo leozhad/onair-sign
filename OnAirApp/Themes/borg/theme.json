@@ -1,0 +1,150 @@
+{
+  "$schema": "../theme.schema.json",
+  "formatVersion": 1,
+  "slug": "borg",
+  "name": "Borg",
+  "emoji": "🟩",
+  "description": "The Collective: alcove green on black, a Borg cube, and a tactical grid drifting behind UNIMATRIX, with ZERO ONE taking turns with the clock. Do Not Disturb is a regeneration alcove; a page is RESISTANCE IS FUTILE.",
+  "credits": "Unofficial fan theme. Star Trek, the Borg and related marks belong to CBS Studios / Paramount; not affiliated with or endorsed by them. Colours and the pixel cube and alcove are original drawings; no show images.",
+  "palette": {
+    "alcove": "#3AFF3A",
+    "bright": "#9CFF9C",
+    "mid": "#1FA83A",
+    "dim": "#0C3A16",
+    "faint": "#06200C",
+    "hullTop": "#7A8A7A",
+    "hullLeft": "#4E5C4E",
+    "hullRight": "#2C362C",
+    "eyepiece": "#FF2A2A",
+    "badge": "#0A3A12"
+  },
+  "colors": {
+    "onAir": "$eyepiece",
+    "onAirUntil": "$bright",
+    "soon": "$bright",
+    "next": "$bright",
+    "title": "$alcove",
+    "focus": "$alcove",
+    "idle1": "$alcove",
+    "idle2": "$bright",
+    "platforms": {
+      "zoom": "$alcove",
+      "teams": "$alcove",
+      "meet": "$alcove",
+      "slack": "$alcove"
+    }
+  },
+  "text": {
+    "idle1": "Unimatrix",
+    "idle2": [
+      "{tag}",
+      "{clock}"
+    ],
+    "tag": "Zero One"
+  },
+  "images": {
+    "cube": {
+      "palette": {
+        "t": "$hullTop",
+        "f": "$hullLeft",
+        "r": "$hullRight",
+        "g": "$mid",
+        "G": "$alcove"
+      },
+      "rows": [
+        "...ttttttttttttt",
+        "..ttttttttttttgr",
+        ".tttttgtttttttrr",
+        "fffffffffffffrrr",
+        "ffffgfffgffffrgr",
+        "ffffgfffgffffrrr",
+        "ffGfgfffgffffrrg",
+        "gggggggggggggrgr",
+        "ffffgfffgfGffrrr",
+        "ffffgfffgffffgrr",
+        "fGffgfffgffffrrr",
+        "gggggggggggggrgr",
+        "ffffgfffgffffrrr",
+        "ffffgfGfgffffrr.",
+        "ffffgfffgffffr..",
+        "fffffffffffff..."
+      ]
+    },
+    "alcove": {
+      "palette": {
+        "h": "$hullLeft",
+        "g": "$alcove",
+        "w": "$hullTop"
+      },
+      "rows": [
+        "....hhhhhhhh....",
+        "...hh......hh...",
+        "...h.gggggg.h...",
+        "...h.g....g.h...",
+        "...h.g.ww.g.h...",
+        "...h.g.ww.g.h...",
+        "...h.gwwwwg.h...",
+        "...h.gwwwwg.h...",
+        "...h.g.ww.g.h...",
+        "...h.g.ww.g.h...",
+        "...h.g.ww.g.h...",
+        "...h.g.ww.g.h...",
+        "...h.g....g.h...",
+        "...h.gggggg.h...",
+        "..hhhhhhhhhhhh..",
+        "................"
+      ]
+    }
+  },
+  "icons": {
+    "focus": "alcove"
+  },
+  "badges": {
+    "background": "$badge",
+    "glyph": "$alcove"
+  },
+  "idle": {
+    "icon": "cube",
+    "cycleSeconds": 3,
+    "effect": {
+      "type": "grid",
+      "colors": [
+        "$mid",
+        "$dim",
+        "$faint"
+      ],
+      "size": 6,
+      "loopSeconds": 6
+    }
+  },
+  "alert": {
+    "line1": [
+      "Resistance"
+    ],
+    "line2": [
+      "Is Futile",
+      "{level}",
+      "{label}"
+    ],
+    "color1": "$alcove",
+    "color2": "$bright",
+    "cycleSeconds": 1.5,
+    "effect": {
+      "type": "grid",
+      "colors": [
+        "$alcove",
+        "$dim",
+        "$mid"
+      ],
+      "size": 4,
+      "loopSeconds": 1.5
+    }
+  },
+  "speech": {
+    "warning": "We are the Borg. {app} in {minutes} {minuteWord}.{title} Resistance is futile.",
+    "alert": "We are the Borg. You have a {level} page. Resistance is futile."
+  },
+  "app": {
+    "accent": "$alcove"
+  }
+}

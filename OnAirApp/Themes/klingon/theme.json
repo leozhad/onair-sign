@@ -1,0 +1,141 @@
+{
+  "$schema": "../theme.schema.json",
+  "formatVersion": 1,
+  "slug": "klingon",
+  "name": "Klingon",
+  "emoji": "🦅",
+  "description": "A Bird-of-Prey targeting display: the emblem of the Klingon Empire, amber and red, with a red scan behind QAPLA' and KLINGON taking turns with the clock. Do Not Disturb is a bat'leth; a page is battle stations.",
+  "credits": "Unofficial fan theme. Star Trek, the Klingon Empire emblem and related marks belong to CBS Studios / Paramount; not affiliated with or endorsed by them. Colours from the kirocrew-theme-klingon-bird-of-prey pack (github.com/leozhad/kirocrew-theme-klingon-bird-of-prey), measured on Star Trek III to VI. The emblem and bat'leth are simplified pixel drawings; no film images.",
+  "palette": {
+    "amber": "#FAB84D",
+    "pale": "#FFE0AD",
+    "orange": "#FF5805",
+    "red": "#D90700",
+    "blood": "#FF0800",
+    "deep": "#730400",
+    "green": "#13F253",
+    "warn": "#FF8847",
+    "steel": "#D8C8B0",
+    "grip": "#8A3A10"
+  },
+  "colors": {
+    "onAir": "$blood",
+    "onAirUntil": "$pale",
+    "soon": "$warn",
+    "next": "$amber",
+    "title": "$green",
+    "focus": "$orange",
+    "idle1": "$amber",
+    "idle2": "$green"
+  },
+  "text": {
+    "dnd1": "Do Not",
+    "dnd2": "Disturb",
+    "idle1": "Qapla'",
+    "idle2": [
+      "{tag}",
+      "{clock}"
+    ],
+    "tag": "Klingon"
+  },
+  "images": {
+    "emblem": {
+      "palette": {
+        "R": "$blood",
+        "a": "$amber",
+        "d": "$deep"
+      },
+      "rows": [
+        "......aRRa......",
+        "....aa.RR.aa....",
+        "...a...RR...a...",
+        "..a....RR....a..",
+        ".a.....RR.....a.",
+        ".a....RRRR....a.",
+        "a.....RRRR.....a",
+        "a....RRRRRR....a",
+        "a....RRddRR....a",
+        "a...RR....RR...a",
+        ".a.RR......RR.a.",
+        ".aRR........RRa.",
+        ".RR..........RR.",
+        "RR.a........a.RR",
+        "R...aa....aa...R",
+        "......aaaa......"
+      ]
+    },
+    "batleth": {
+      "palette": {
+        "s": "$steel",
+        "g": "$grip"
+      },
+      "rows": [
+        "................",
+        "................",
+        "s..............s",
+        "ss..s......s..ss",
+        ".ss.ss....ss.ss.",
+        ".sssss....sssss.",
+        "..ssss....ssss..",
+        "..sssss..sssss..",
+        "...ssssssssss...",
+        "...ggssssssgg...",
+        "..gg..ssss..gg..",
+        ".gg..........gg.",
+        "................"
+      ]
+    }
+  },
+  "idle": {
+    "icon": "emblem",
+    "cycleSeconds": 3,
+    "effect": {
+      "type": "scan",
+      "colors": [
+        "$red",
+        "$deep",
+        "#3A0200"
+      ],
+      "size": 5,
+      "loopSeconds": 6
+    }
+  },
+  "speech": {
+    "warning": "Warrior. {app} in {minutes} {minuteWord}.{title} Kahplah!",
+    "alert": "Battle stations, warrior. You have a {level} page. Today is a good day to die."
+  },
+  "app": {
+    "accent": "$orange"
+  },
+  "icons": {
+    "focus": "batleth"
+  },
+  "badges": {
+    "background": "$deep",
+    "glyph": "$amber"
+  },
+  "alert": {
+    "line1": [
+      "Battle"
+    ],
+    "line2": [
+      "Stations",
+      "{level}",
+      "{label}"
+    ],
+    "icon": "emblem",
+    "color1": "$blood",
+    "color2": "$amber",
+    "cycleSeconds": 1.5,
+    "effect": {
+      "type": "scan",
+      "colors": [
+        "$blood",
+        "$red",
+        "$deep"
+      ],
+      "size": 8,
+      "loopSeconds": 1.5
+    }
+  }
+}

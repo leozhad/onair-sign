@@ -1,0 +1,1 @@
+seq2anim.py and flipper/{app,rle}.py from busy-app/busybar-firmware commit ae2c981bf3bd67d53f1ba739f2fb69c3c4b09fe8 (GPL-2.0-or-later)

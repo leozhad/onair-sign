@@ -1,0 +1,157 @@
+{
+  "$schema": "../theme.schema.json",
+  "formatVersion": 1,
+  "slug": "bond",
+  "name": "James Bond",
+  "emoji": "🍸",
+  "description": "Black tie: gold and white on black, a martini and 007. Behind them, one gun barrel walks in from the right with a figure in black tie inside; the figure turns to face you, fires a small pistol, and red runs down. Do Not Disturb is a bow tie; a page flashes FOR YOUR EYES ONLY, then CODE RED.",
+  "credits": "Unofficial fan theme. James Bond, 007, the gun barrel opening and related marks belong to Danjaq, LLC and Eon Productions / MGM; not affiliated with or endorsed by them. The gun barrel is a pixel homage drawn in code; the figure is a generic original drawing, not a likeness of any actor, and the colours and art are original. No film frames or title designs.",
+  "palette": {
+    "gold": "#D4AF37",
+    "white": "#F2F2F2",
+    "silver": "#C0C0C8",
+    "glass": "#6A8FA8",
+    "olive": "#7BA05B",
+    "red": "#E0162B",
+    "spot": "#BFBFBF",
+    "spotEdge": "#4A4A4A",
+    "opening": "#9A9A9A",
+    "barrelLight": "#6A6A6A",
+    "barrelDark": "#262626",
+    "blood": "#8A0010",
+    "silhouette": "#000000",
+    "flash": "#FFF2B0",
+    "pistol": "#4C4C54",
+    "badge": "#3A2E0A"
+  },
+  "colors": {
+    "onAir": "$red",
+    "onAirUntil": "$silver",
+    "soon": "$gold",
+    "next": "$white",
+    "title": "$gold",
+    "focus": "$silver",
+    "idle1": "$gold",
+    "idle2": "$white"
+  },
+  "text": {
+    "idle1": "007",
+    "idle2": [
+      "{tag}",
+      "{clock}"
+    ],
+    "tag": "MI6"
+  },
+  "images": {
+    "martini": {
+      "palette": {
+        "s": "$silver",
+        "l": "$glass",
+        "o": "$olive",
+        "p": "$red"
+      },
+      "rows": [
+        "..........p.....",
+        ".ssssssssssssss.",
+        "..sllllllpllls..",
+        "...sllooollls...",
+        "....slooolls....",
+        ".....slllls.....",
+        "......slls......",
+        ".......ss.......",
+        ".......ss.......",
+        ".......ss.......",
+        ".......ss.......",
+        ".......ss.......",
+        ".......ss.......",
+        ".....ssssss.....",
+        "....ssssssss....",
+        "................"
+      ]
+    },
+    "bowtie": {
+      "palette": {
+        "b": "$silver",
+        "k": "$gold"
+      },
+      "rows": [
+        "................",
+        "................",
+        "................",
+        "bb............bb",
+        "bbbb........bbbb",
+        "bbbbbb....bbbbbb",
+        "bbbbbbbkkbbbbbbb",
+        "bbbbbbkkkkbbbbbb",
+        "bbbbbbkkkkbbbbbb",
+        "bbbbbbbkkbbbbbbb",
+        "bbbbbb....bbbbbb",
+        "bbbb........bbbb",
+        "bb............bb"
+      ]
+    }
+  },
+  "idle": {
+    "icon": "martini",
+    "cycleSeconds": 3,
+    "effect": {
+      "type": "barrel",
+      "colors": [
+        "$opening",
+        "$barrelLight",
+        "$barrelDark",
+        "$blood",
+        "$silhouette",
+        "$flash",
+        "$pistol"
+      ],
+      "size": 6,
+      "loopSeconds": 15,
+      "seed": 7
+    }
+  },
+  "speech": {
+    "warning": "{app} in {minutes} {minuteWord}.{title} Your briefing awaits.",
+    "alert": "For your eyes only. Double-oh-seven, code red. You have a {level} page."
+  },
+  "app": {
+    "accent": "$gold"
+  },
+  "icons": {
+    "focus": "bowtie"
+  },
+  "badges": {
+    "background": "$badge",
+    "glyph": "$gold"
+  },
+  "alert": {
+    "line1": [
+      "For Your",
+      "Code Red",
+      "Code Red"
+    ],
+    "line2": [
+      "Eyes Only",
+      "{level}",
+      "{label}"
+    ],
+    "color1": [
+      "$gold",
+      "$red",
+      "$red"
+    ],
+    "color2": [
+      "$gold",
+      "$white",
+      "$white"
+    ],
+    "cycleSeconds": 1.5,
+    "effect": {
+      "type": "pulse",
+      "colors": [
+        "#4A0008"
+      ],
+      "loopSeconds": 3
+    }
+  }
+}

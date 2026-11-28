@@ -1,0 +1,495 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/leozhad/onair-sign/OnAirApp/Themes/theme.schema.json",
+  "title": "On Air sign theme",
+  "description": "A theme for the On Air BUSY Bar sign (72 x 16 LEDs): colours, words, pixel art and the idle screen. See docs/themes.md.",
+  "type": "object",
+  "required": [
+    "formatVersion",
+    "slug",
+    "name"
+  ],
+  "$defs": {
+    "color": {
+      "description": "#RRGGBB, or $name for a colour in palette.",
+      "type": "string",
+      "pattern": "^(#[0-9A-Fa-f]{6}|\\$[A-Za-z0-9_-]+)$"
+    },
+    "template": {
+      "description": "Text with {placeholders}. Shown in upper case on the bar.",
+      "type": "string"
+    },
+    "image": {
+      "description": "Pixel art as rows of characters (. is see-through) with a palette, or a PNG file in the theme's folder.",
+      "type": "object",
+      "oneOf": [
+        {
+          "required": [
+            "rows",
+            "palette"
+          ],
+          "properties": {
+            "rows": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1,
+              "maxItems": 16
+            },
+            "palette": {
+              "type": "object",
+              "propertyNames": {
+                "minLength": 1,
+                "maxLength": 1,
+                "not": {
+                  "const": "."
+                }
+              },
+              "additionalProperties": {
+                "$ref": "#/$defs/color"
+              }
+            }
+          }
+        },
+        {
+          "required": [
+            "file"
+          ],
+          "properties": {
+            "file": {
+              "type": "string",
+              "pattern": "^[^/][^.]*\\.(png|PNG)$"
+            }
+          }
+        }
+      ]
+    },
+    "effect": {
+      "type": "object",
+      "required": [
+        "type",
+        "colors"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "rain",
+            "scan",
+            "spotlight",
+            "streaks",
+            "pulse",
+            "barrel",
+            "grid"
+          ]
+        },
+        "colors": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/color"
+          },
+          "minItems": 1,
+          "description": "Brightest first."
+        },
+        "loopSeconds": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 20,
+          "default": 6
+        },
+        "density": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "rain: share of columns with a drop."
+        },
+        "size": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 12,
+          "description": "scan: trail length. spotlight: radius."
+        },
+        "seed": {
+          "type": "integer",
+          "description": "rain: a different seed gives a different pattern."
+        }
+      },
+      "description": "rain: falling drops. scan: a sweep with a trail. spotlight: a walking disc. streaks: rails that race in and flare (colors: outer, middle, inner, rail, flare glow). pulse: the screen glows and fades. barrel: one rifled barrel walks in from the right with a figure inside, the figure turns to face you and fires, red runs down (colors: opening, rifling light, rifling dark, red, figure, flash, pistol; size: the opening radius). grid: a drifting tactical grid with a sweeping line (colors: sweep, grid, trail)."
+    }
+  },
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "formatVersion": {
+      "const": 1
+    },
+    "slug": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]*$",
+      "description": "Unique id. A user theme with a built-in theme's slug replaces it."
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "emoji": {
+      "type": "string"
+    },
+    "description": {
+      "type": "string"
+    },
+    "credits": {
+      "type": "string",
+      "description": "Who owns the marks the theme nods to, and where the colours came from."
+    },
+    "palette": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "^#[0-9A-Fa-f]{6}$"
+      }
+    },
+    "colors": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "onAir": {
+          "$ref": "#/$defs/color",
+          "description": "ON AIR, line 1 while on a call."
+        },
+        "onAirUntil": {
+          "$ref": "#/$defs/color",
+          "description": "TIL 9:30, taking turns with the app's name."
+        },
+        "soon": {
+          "$ref": "#/$defs/color",
+          "description": "IN 3 MIN (blinks)."
+        },
+        "next": {
+          "$ref": "#/$defs/color",
+          "description": "NEXT 2:00."
+        },
+        "title": {
+          "$ref": "#/$defs/color",
+          "description": "Meeting titles, under IN 3 MIN and NEXT."
+        },
+        "focus": {
+          "$ref": "#/$defs/color",
+          "description": "DO NOT DISTURB and FOCUS."
+        },
+        "idle1": {
+          "$ref": "#/$defs/color",
+          "description": "The idle screen's line 1."
+        },
+        "idle2": {
+          "$ref": "#/$defs/color",
+          "description": "The idle screen's line 2."
+        },
+        "platforms": {
+          "type": "object",
+          "description": "The app's name under ON AIR.",
+          "propertyNames": {
+            "enum": [
+              "zoom",
+              "teams",
+              "meet",
+              "slack",
+              "chime",
+              "facetime",
+              "other"
+            ]
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/color"
+          }
+        }
+      }
+    },
+    "text": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "onAir": {
+          "$ref": "#/$defs/template",
+          "default": "ON AIR"
+        },
+        "until": {
+          "$ref": "#/$defs/template",
+          "default": "TIL {time}",
+          "description": "{time}: when the call ends."
+        },
+        "soon": {
+          "$ref": "#/$defs/template",
+          "default": "IN {minutes} MIN"
+        },
+        "next": {
+          "$ref": "#/$defs/template",
+          "default": "NEXT {time}"
+        },
+        "dnd1": {
+          "$ref": "#/$defs/template",
+          "default": "DO NOT"
+        },
+        "dnd2": {
+          "$ref": "#/$defs/template",
+          "default": "DISTURB"
+        },
+        "focus": {
+          "$ref": "#/$defs/template",
+          "default": "FOCUS",
+          "description": "Line 1 for a named Focus; line 2 is its name."
+        },
+        "idle1": {
+          "$ref": "#/$defs/template",
+          "description": "The idle screen's words. The user can override them in Settings."
+        },
+        "idle2": {
+          "description": "Line 2 of the idle screen. A list takes turns, cycleSeconds each. {clock} and {tag} work here.",
+          "oneOf": [
+            {
+              "$ref": "#/$defs/template"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/template"
+              },
+              "minItems": 1
+            }
+          ]
+        },
+        "tag": {
+          "type": "string",
+          "description": "What {tag} shows. The user can override it in Settings."
+        }
+      }
+    },
+    "images": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/image"
+      }
+    },
+    "tints": {
+      "type": "object",
+      "description": "Recolours the built-in Focus moon (when icons.focus doesn't replace it).",
+      "propertyNames": {
+        "enum": [
+          "focus"
+        ]
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/color"
+      }
+    },
+    "idle": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "icon": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "An image name for the left of the idle screen, or null for none."
+        },
+        "textX": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 71,
+          "description": "Where the words start. Default 18 with an icon, 0 without."
+        },
+        "line2": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "type": "integer"
+            },
+            "width": {
+              "type": "integer"
+            }
+          },
+          "description": "A narrower box for line 2, to leave room for sprites."
+        },
+        "cycleSeconds": {
+          "type": "number",
+          "minimum": 0.5,
+          "default": 3
+        },
+        "sprites": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "x",
+              "y"
+            ],
+            "properties": {
+              "image": {
+                "type": "string"
+              },
+              "frames": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 1,
+                "description": "Images that take turns, cycleSeconds each."
+              },
+              "x": {
+                "type": "integer"
+              },
+              "y": {
+                "type": "integer"
+              }
+            }
+          }
+        },
+        "effect": {
+          "$ref": "#/$defs/effect"
+        }
+      }
+    },
+    "speech": {
+      "type": "object",
+      "properties": {
+        "warning": {
+          "type": "string",
+          "description": "The spoken warning. {app}: \"Zoom call\". {minutes}, {minuteWord}: \"minute\" or \"minutes\". {title}: \" The meeting title.\" when titles are spoken, else empty."
+        },
+        "alert": {
+          "type": "string",
+          "description": "Said once when an alert starts. {level} fills in."
+        }
+      }
+    },
+    "app": {
+      "type": "object",
+      "properties": {
+        "accent": {
+          "$ref": "#/$defs/color",
+          "description": "Tints the menu and Settings."
+        }
+      }
+    },
+    "icons": {
+      "type": "object",
+      "description": "Swaps a screen's icon for one of this theme's images: focus (Do Not Disturb and Focus), alert, or an app.",
+      "propertyNames": {
+        "enum": [
+          "focus",
+          "alert",
+          "zoom",
+          "teams",
+          "meet",
+          "slack",
+          "chime",
+          "facetime",
+          "other"
+        ]
+      },
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "badges": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Recolours the built-in app badges, keeping each app's glyph.",
+      "properties": {
+        "background": {
+          "$ref": "#/$defs/color"
+        },
+        "glyph": {
+          "$ref": "#/$defs/color"
+        }
+      }
+    },
+    "alert": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "The page alert screen (Settings > General > Page alerts). {level} is the severity, such as SEV 2; {label} is the page's shortened title when Settings shows titles, else the severity again.",
+      "properties": {
+        "line1": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/template"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/template"
+              }
+            }
+          ],
+          "description": "Line 1; a list takes turns."
+        },
+        "line2": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/template"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/template"
+              }
+            }
+          ],
+          "description": "Line 2; a list takes turns. An empty list gives one line in the middle."
+        },
+        "color1": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/color"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/color"
+              },
+              "minItems": 1
+            }
+          ],
+          "description": "A colour, or a list that takes turns with the lines."
+        },
+        "color2": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/color"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/color"
+              },
+              "minItems": 1
+            }
+          ],
+          "description": "A colour, or a list that takes turns with the lines."
+        },
+        "icon": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "cycleSeconds": {
+          "type": "number",
+          "minimum": 0.3
+        },
+        "effect": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/effect"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    }
+  }
+}

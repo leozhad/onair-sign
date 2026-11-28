@@ -1,0 +1,28 @@
+# Python and build output
+.venv/
+__pycache__/
+*.pyc
+mac-helper/build/
+
+# Downloaded binary: fetch with busybar-push/bin/get-signing-helper.sh
+busybar-push/bin/aws_signing_helper
+
+# Certificates and keys never go in the repo (they live in ~/.config and Keychain)
+busybar-push/pki/
+*.key
+*.pem
+!*.example.pem
+
+# Local settings and anything with real addresses, tokens or meeting data
+config.json
+*.local.json
+*.log
+.DS_Store
+
+# Swift build output
+OnAirApp/.build/
+OnAirApp/build/
+
+# Provisioning profiles (if the app ever embeds one)
+*.provisionprofile
+*.mobileprovision

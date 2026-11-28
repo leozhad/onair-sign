@@ -1,0 +1,45 @@
+# Home Assistant side of On Air's Mac-off mode: tells the BUSY Bar's On Air Home app whether
+# you're home. Home Assistant writes the app's ha.json through the bar's storage API, so the bar
+# holds no Home Assistant token.
+#
+# Use it as a package: save this file as /config/packages/onair_home.yaml, and have
+#   homeassistant:
+#     packages: !include_dir_named packages
+# in configuration.yaml. Change person.you (three places) to your person entity.
+#
+# secrets.yaml needs two entries. !secret replaces a whole value, so busybar_url is the full
+# write URL, not just the bar's address:
+#   busybar_url: "http://BAR_ADDRESS/api/storage/write?path=/ext/apps_data/js_apps/net.leozh.onair_home/ha.json"
+#   busybar_key: "BAR_ACCESS_KEY"
+# The bar takes its access key in the X-API-Token header (the same header On Air sends), and
+# needs HTTP API over Wi-Fi turned on. The app's folder exists once the app has run, or once On
+# Air's Mac-off mode has sent its first heartbeat.
+
+rest_command:
+  onair_home_presence:
+    url: !secret busybar_url
+    method: post
+    headers:
+      X-API-Token: !secret busybar_key
+    content_type: "application/octet-stream"
+    payload: '{"home": {{ is_state("person.you", "home") | lower }}, "t": {{ now().timestamp() | int }}}'
+    timeout: 10
+
+automation:
+  - id: onair_home_presence
+    alias: "On Air Home: tell the BUSY Bar whether I'm home"
+    description: "Writes ha.json for the bar's On Air Home app (On Air's Mac-off mode)."
+    mode: queued
+    triggers:
+      - trigger: state
+        entity_id: person.you
+      - trigger: time_pattern
+        minutes: "/10"
+      - trigger: homeassistant
+        event: start
+    conditions:
+      # While the person is unknown, send nothing: the app keeps the last answer.
+      - condition: template
+        value_template: "{{ states('person.you') not in ['unknown', 'unavailable'] }}"
+    actions:
+      - action: rest_command.onair_home_presence

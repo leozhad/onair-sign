@@ -1,0 +1,30 @@
+{
+  "id": "onair_meeting_warning",
+  "alias": "On-air: meeting warning",
+  "description": "Speaks on the office and living room Sonos when the Mac helper fires onair_meeting_soon. Only when you're home, 6 AM to 9 PM. Voice is local Piper.",
+  "mode": "queued",
+  "triggers": [
+    {"trigger": "event", "event_type": "onair_meeting_soon"}
+  ],
+  "conditions": [
+    {"condition": "state", "entity_id": "person.you", "state": "home"},
+    {"condition": "time", "after": "06:00:00", "before": "21:00:00"}
+  ],
+  "actions": [
+    {
+      "variables": {
+        "msg": "{% set d = trigger.event.data %}{{ d.platform_name }} in {{ d.minutes }} minute{{ '' if d.minutes | int == 1 else 's' }}{{ '. ' ~ d.title if d.title is defined else '' }}."
+      }
+    },
+    {
+      "action": "media_player.play_media",
+      "target": {"entity_id": ["media_player.office", "media_player.living_room"]},
+      "data": {
+        "announce": true,
+        "media_content_type": "music",
+        "media_content_id": "media-source://tts/tts.piper?message={{ msg | urlencode }}",
+        "extra": {"volume": 35}
+      }
+    }
+  ]
+}

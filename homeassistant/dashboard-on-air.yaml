@@ -1,0 +1,206 @@
+# On Air dashboard. In Home Assistant: Settings > Dashboards > Add dashboard > New dashboard
+# from scratch, open it, then the pencil > three dots > Raw configuration editor, and paste.
+# Change person.you, the iPhone Focus sensor and the speakers to yours.
+title: On Air
+views:
+- title: On Air
+  path: on-air
+  icon: mdi:broadcast
+  type: sections
+  max_columns: 3
+  sections:
+  - type: grid
+    cards:
+    - type: heading
+      heading: Now
+      icon: mdi:broadcast
+    - type: markdown
+      content: '{% set names = {''zoom'':''Zoom'',''teams'':''Microsoft Teams'',''meet'':''Google Meet'',''slack'':''Slack
+        Huddle'',''chime'':''Amazon Chime'',''facetime'':''FaceTime'',''other'':''Meeting''} %}
+
+        {% set call = states(''sensor.onair_call'') %}
+
+        {% set nxt = ''sensor.onair_next_meeting'' %}
+
+        {% if is_state(''sensor.onair_sign'', ''alert'') %}
+
+        <ha-alert alert-type="error" title="Page alert">The sign is showing a page alert.</ha-alert>
+
+        {% elif call not in [''off'', ''unknown'', ''unavailable''] %}
+
+        <ha-alert alert-type="error" title="On air">On a {{ names.get(call, ''meeting'') }} call.</ha-alert>
+
+        {% elif is_state(''sensor.onair_sign'', ''soon'') %}
+
+        <ha-alert alert-type="warning" title="Meeting soon">{{ state_attr(nxt, ''title'') or names.get(state_attr(nxt, ''platform''),
+        ''Meeting'') }} starts in {{ state_attr(nxt, ''minutes_until'') }} min.</ha-alert>
+
+        {% elif is_state(''sensor.onair_focus'', ''on'') %}
+
+        <ha-alert alert-type="info" title="Do not disturb">{{ state_attr(''sensor.onair_focus'', ''focus_name'') or ''Focus''
+        }} is on.</ha-alert>
+
+        {% elif is_state(''sensor.onair_sign'', ''off'') %}
+
+        <ha-alert title="Sign is blank">Away or paused.</ha-alert>
+
+        {% else %}
+
+        <ha-alert alert-type="success" title="Free">Not on a call.</ha-alert>
+
+        {% endif %}'
+      text_only: true
+    - type: tile
+      entity: sensor.onair_call
+      name: Call
+      icon: mdi:phone
+    - type: tile
+      entity: sensor.onair_sign
+      name: Sign shows
+      icon: mdi:led-strip
+    - type: tile
+      entity: sensor.onair_focus
+      name: Focus
+      icon: mdi:moon-waning-crescent
+    - type: tile
+      entity: person.you
+      name: Home
+    - type: tile
+      entity: input_boolean.on_air_alert
+      name: Page alert
+      icon: mdi:alarm-light
+      features:
+      - type: toggle
+      grid_options:
+        columns: 12
+    - type: markdown
+      content: '
+
+        {% set s = states.sensor.onair_sign %}
+
+        {% if s is none %}
+
+        <ha-alert alert-type="warning">On Air hasn''t reported since Home Assistant started. Is the Mac awake?</ha-alert>
+
+        {% else %}
+
+        {% set seen = s.last_reported or s.last_updated %}
+
+        {% set mins = ((now() - seen).total_seconds() / 60) | round(0, ''floor'') | int %}
+
+        {% if mins > 5 %}
+
+        <ha-alert alert-type="warning">On Air last checked in {{ mins }} min ago. Is the Mac awake?</ha-alert>
+
+        {% else %}
+
+        On Air on the Mac checked in {{ ''just now'' if mins < 1 else mins ~ '' min ago'' }}.
+
+        {% endif %}
+
+        {% endif %}'
+      text_only: true
+  - type: grid
+    cards:
+    - type: heading
+      heading: Next meeting
+      icon: mdi:calendar-clock
+    - type: markdown
+      content: '{% set names = {''zoom'':''Zoom'',''teams'':''Microsoft Teams'',''meet'':''Google Meet'',''slack'':''Slack
+        Huddle'',''chime'':''Amazon Chime'',''facetime'':''FaceTime'',''other'':''Meeting''} %}
+
+        {% set e = ''sensor.onair_next_meeting'' %}
+
+        {% set n = states(e) %}
+
+        {% if n in [''none'', ''unknown'', ''unavailable''] %}
+
+        No more meetings in the next 12 hours.
+
+        {% else %}
+
+        {% set start = as_datetime(n) | as_local %}
+
+        {% set end = as_datetime(state_attr(e, ''end'')) | as_local %}
+
+        ## {{ state_attr(e, ''title'') or names.get(state_attr(e, ''platform''), ''Meeting'') }}
+
+        **{{ start.strftime(''%-I:%M %p'') }} to {{ end.strftime(''%-I:%M %p'') }}** · {{ names.get(state_attr(e, ''platform''),
+        ''Meeting'') }}{% if start.date() != now().date() %} · {{ start.strftime(''%A'') }}{% endif %}
+
+
+        Starts in {{ time_until(start) }}.
+
+        {% endif %}'
+    - type: tile
+      entity: sensor.onair_next_meeting
+      name: Starts
+      icon: mdi:clock-outline
+    - type: tile
+      entity: binary_sensor.iphone_focus
+      name: iPhone Focus
+      icon: mdi:cellphone
+  - type: grid
+    cards:
+    - type: heading
+      heading: Speakers
+      icon: mdi:speaker
+    - type: tile
+      entity: media_player.office
+      features:
+      - type: media-player-volume-slider
+    - type: tile
+      entity: media_player.kitchen
+      features:
+      - type: media-player-volume-slider
+    - type: button
+      name: Test warning
+      icon: mdi:bullhorn
+      grid_options:
+        columns: 12
+        rows: 2
+      tap_action:
+        action: perform-action
+        perform_action: media_player.play_media
+        target:
+          entity_id:
+          - media_player.office
+          - media_player.kitchen
+        data:
+          media_content_id: media-source://tts/tts.piper?message=Test.%20Zoom%20call%20in%203%20minutes.&voice=en_US-kathleen-medium
+          media_content_type: music
+          announce: true
+          extra:
+            volume: 35
+        confirmation:
+          text: Play a test warning on the speakers now?
+  - type: grid
+    column_span: 3
+    cards:
+    - type: heading
+      heading: Today
+      icon: mdi:chart-timeline
+    - type: history-graph
+      hours_to_show: 24
+      grid_options:
+        columns: full
+      entities:
+      - entity: sensor.onair_call
+        name: Call
+      - entity: sensor.onair_sign
+        name: Sign
+      - entity: sensor.onair_focus
+        name: Focus
+      - entity: input_boolean.on_air_alert
+        name: Alert
+      - entity: person.you
+        name: Home
+    - type: logbook
+      hours_to_show: 24
+      grid_options:
+        columns: full
+      target:
+        entity_id:
+        - sensor.onair_call
+        - sensor.onair_focus
+        - input_boolean.on_air_alert
