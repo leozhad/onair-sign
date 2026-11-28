@@ -159,7 +159,7 @@ final class SignTests: XCTestCase {
                        paused: Bool = false) -> SignInput {
         SignInput(now: now, call: call, callUntil: nil, next: next, nextTitle: next.map { CleanTitle(display: $0.title, spoken: $0.title) },
                   focus: focus, showFocus: true, showNext: true, showTitles: true, soonWindow: 180, nextWindow: 12 * 3600,
-                  isHome: home, paused: paused, alternate: false, theme: Themes.tng)
+                  isHome: home, paused: paused, alternate: false, theme: .fallback)
     }
 
     private func meeting(in seconds: TimeInterval, _ platform: Platform = .zoom) -> Meeting {

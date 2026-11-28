@@ -28,14 +28,22 @@ public struct SignTheme: Equatable, Sendable {
     public struct Colors: Equatable, Sendable {
         public var onAir = RGB.red, onAirUntil = RGB.grey, soon = RGB.amber, next = RGB.white
         public var title = RGB.titleBlue, focus = RGB.indigo, idle1 = RGB.lcarsOrange, idle2 = RGB.lcarsLilac
+        /// Line 2 of Do Not Disturb and Focus; nil: the same as `focus`.
+        public var focus2: RGB?
         public var platforms: [Platform: RGB] = [:]
         public init() {}
         public func platform(_ p: Platform) -> RGB { platforms[p] ?? Theme.color(for: p) }
     }
 
+    /// The words. A screen's words are one or two turns: two take turns every few seconds (the
+    /// same beat as ON AIR's TIL 9:30), the first turn first.
     public struct Text: Equatable, Sendable {
-        public var onAir = "ON AIR", until = "TIL {time}", soon = "IN {minutes} MIN", next = "NEXT {time}"
-        public var dnd1 = "DO NOT", dnd2 = "DISTURB", focus = "FOCUS"
+        public var onAir = ["ON AIR"], until = "TIL {time}", soon = ["IN {minutes} MIN"], next = ["NEXT {time}"]
+        public var dnd1 = ["DO NOT"], dnd2 = ["DISTURB"], focus = ["FOCUS"]
+        /// On Air Home's line 1 while a meeting is on and the Mac is off.
+        public var meeting = ["IN MEETING"]
+        /// The next screen for a flight ({time} is when it leaves), and On Air Home's screen during one.
+        public var flight = ["DEP {time}"], inFlight = ["IN FLIGHT"]
         public var idle1 = "READY", idle2 = ["{clock}"], tag = ""
         public init() {}
     }
@@ -85,11 +93,17 @@ public struct SignTheme: Equatable, Sendable {
         public init() {}
     }
 
-    /// Recolours the built-in app badges (Zoom, Teams and the rest).
+    /// Recolours and reshapes the built-in app badges (Zoom, Teams and the rest, and the flight's).
     public struct Badges: Equatable, Sendable {
         public var background: RGB?
         public var glyph: RGB?
+        /// One badge colour per app ("zoom", "flight"), over `background`.
+        public var platforms: [String: RGB] = [:]
+        /// An image for the badge's outline: its white pixels take the badge's colour, other
+        /// colours stay, see-through stays see-through, and the glyph is cut to it.
+        public var shape: String?
         public init() {}
+        public var isSet: Bool { background != nil || glyph != nil || !platforms.isEmpty || shape != nil }
     }
 
     public var slug: String
@@ -105,9 +119,11 @@ public struct SignTheme: Equatable, Sendable {
     public var idle = Idle()
     public var alert = Alert()
     public var speech = Speech()
-    /// Swaps a screen's icon for one of the theme's images: "focus", "alert", or an app
-    /// ("zoom", "teams", "meet", "slack", "chime", "facetime", "other").
+    /// Swaps a screen's icon for one of the theme's images: "focus", "dnd", "alert", "next",
+    /// "soon", "flight", or an app ("zoom", "teams", "meet", "slack", "chime", "facetime", "other").
     public var icons: [String: String] = [:]
+    /// Screens whose words start beside a narrow icon (see SignPlanner.textX).
+    public static let narrowIconScreens: Set<String> = ["dnd", "next", "soon", "flight"]
     public var badges = Badges()
     /// Where it was installed from, for Update.
     public var sourceURL: URL?
@@ -256,6 +272,7 @@ public enum ThemeLoader {
             try set("onAir", \.onAir); try set("onAirUntil", \.onAirUntil); try set("soon", \.soon)
             try set("next", \.next); try set("title", \.title); try set("focus", \.focus)
             try set("idle1", \.idle1); try set("idle2", \.idle2)
+            t.colors.focus2 = try color(c["focus2"], "colors.focus2")
             for (key, value) in (c["platforms"] as? [String: Any]) ?? [:] {
                 guard let p = Platform(rawValue: key) else { throw ThemeError.invalid("colors.platforms: unknown app \(key)") }
                 t.colors.platforms[p] = try color(value, "colors.platforms.\(key)")
@@ -266,8 +283,19 @@ public enum ThemeLoader {
             func set(_ key: String, _ keyPath: WritableKeyPath<SignTheme.Text, String>) {
                 if let v = x[key] as? String { t.text[keyPath: keyPath] = v }
             }
-            set("onAir", \.onAir); set("until", \.until); set("soon", \.soon); set("next", \.next)
-            set("dnd1", \.dnd1); set("dnd2", \.dnd2); set("focus", \.focus); set("idle1", \.idle1); set("tag", \.tag)
+            // A screen's words: a string, or a list of one or two turns.
+            func turns(_ key: String, _ keyPath: WritableKeyPath<SignTheme.Text, [String]>) throws {
+                guard let v = x[key] else { return }
+                if let one = v as? String { t.text[keyPath: keyPath] = [one]; return }
+                guard let list = v as? [String], (1...2).contains(list.count) else {
+                    throw ThemeError.invalid("text.\(key) must be a string, or a list of one or two")
+                }
+                t.text[keyPath: keyPath] = list
+            }
+            try turns("onAir", \.onAir); try turns("soon", \.soon); try turns("next", \.next)
+            try turns("dnd1", \.dnd1); try turns("dnd2", \.dnd2); try turns("focus", \.focus)
+            try turns("meeting", \.meeting); try turns("flight", \.flight); try turns("inFlight", \.inFlight)
+            set("until", \.until); set("idle1", \.idle1); set("tag", \.tag)
             if let v = x["idle2"] as? String { t.text.idle2 = [v] }
             if let v = x["idle2"] as? [String], !v.isEmpty { t.text.idle2 = v }
         }
@@ -310,7 +338,7 @@ public enum ThemeLoader {
         }
         if let app = root["app"] as? [String: Any] { t.accent = try color(app["accent"], "app.accent") }
 
-        let screens = ["focus", "alert"] + Platform.allCases.map(\.rawValue)
+        let screens = ["focus", "dnd", "alert", "next", "soon", "flight"] + Platform.allCases.map(\.rawValue)
         for (key, value) in (root["icons"] as? [String: Any]) ?? [:] {
             guard screens.contains(key) else { throw ThemeError.invalid("icons: \(key) isn't one of \(screens)") }
             guard let name = value as? String, t.images[name] != nil else { throw ThemeError.invalid("icons.\(key): no such image") }
@@ -319,6 +347,15 @@ public enum ThemeLoader {
         if let b = root["badges"] as? [String: Any] {
             t.badges.background = try color(b["background"], "badges.background")
             t.badges.glyph = try color(b["glyph"], "badges.glyph")
+            let apps = Platform.allCases.map(\.rawValue) + ["flight"]
+            for (key, value) in (b["platforms"] as? [String: Any]) ?? [:] {
+                guard apps.contains(key) else { throw ThemeError.invalid("badges.platforms: \(key) isn't one of \(apps)") }
+                t.badges.platforms[key] = try color(value, "badges.platforms.\(key)")
+            }
+            if let name = b["shape"] as? String {
+                guard t.images[name] != nil else { throw ThemeError.invalid("badges.shape: no image \(name)") }
+                t.badges.shape = name
+            }
         }
 
         if let a = root["alert"] as? [String: Any] {

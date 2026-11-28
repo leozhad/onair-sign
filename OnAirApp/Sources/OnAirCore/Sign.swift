@@ -168,33 +168,64 @@ public enum SignPlanner {
             let second: String
             if let until = i.callUntil, i.alternate { second = fillTemplate(t.text.until, ["time": clock(until)]) }
             else { second = call.signLabel }
-            return SignScreen(kind: .onAir, icon: call.rawValue, line1: t.text.onAir.uppercased(), color1: c.onAir,
+            return SignScreen(kind: .onAir, icon: call.rawValue, line1: turn(t.text.onAir, i).uppercased(), color1: c.onAir,
                               line2: second.uppercased(), color2: i.alternate && i.callUntil != nil ? c.onAirUntil : c.platform(call))
         }
         let title = (i.showTitles ? i.nextTitle?.display : nil)
-        if let next = i.next {
+        // A flight never gets the meeting-soon screen: it keeps its own next screen to the end.
+        if let next = i.next, next.flight == nil {
             let left = next.start.timeIntervalSince(i.now)
             if left > 0 && left <= i.soonWindow {
                 let minutes = max(1, Int((left / 60).rounded(.up)))
-                return SignScreen(kind: .soon, icon: next.platform.rawValue,
-                                  line1: fillTemplate(t.text.soon, ["minutes": "\(minutes)"]).uppercased(), color1: c.soon,
-                                  line2: (title ?? next.platform.signLabel).uppercased(), color2: c.title, blink1: true)
+                let icon = t.icons["soon"] != nil ? "soon" : next.platform.rawValue
+                return SignScreen(kind: .soon, icon: icon,
+                                  line1: fillTemplate(turn(t.text.soon, i), ["minutes": "\(minutes)"]).uppercased(), color1: c.soon,
+                                  line2: (title ?? next.platform.signLabel).uppercased(), color2: c.title, blink1: true,
+                                  textXOverride: textX(t, "soon"))
             }
         }
         if i.focus.isOn && i.showFocus {
             if i.focus.isDoNotDisturb {
-                return SignScreen(kind: .focus, icon: "focus", line1: t.text.dnd1.uppercased(), color1: c.focus,
-                                  line2: t.text.dnd2.uppercased(), color2: c.focus)
+                return SignScreen(kind: .focus, icon: t.icons["dnd"] != nil ? "dnd" : "focus", line1: turn(t.text.dnd1, i).uppercased(),
+                                  color1: c.focus, line2: turn(t.text.dnd2, i).uppercased(), color2: c.focus2 ?? c.focus,
+                                  textXOverride: textX(t, "dnd"))
             }
-            return SignScreen(kind: .focus, icon: "focus", line1: t.text.focus.uppercased(), color1: c.focus,
-                              line2: i.focus.name.uppercased(), color2: c.focus)
+            return SignScreen(kind: .focus, icon: "focus", line1: turn(t.text.focus, i).uppercased(), color1: c.focus,
+                              line2: i.focus.name.uppercased(), color2: c.focus2 ?? c.focus)
         }
         if let next = i.next, i.showNext, next.start.timeIntervalSince(i.now) <= i.nextWindow {
-            return SignScreen(kind: .next, icon: next.platform.rawValue,
-                              line1: fillTemplate(t.text.next, ["time": clock(next.start)]).uppercased(), color1: c.next,
-                              line2: (title ?? next.platform.signLabel).uppercased(), color2: c.title)
+            if let flight = next.flight { return self.flight(i, next, flight) }
+            return SignScreen(kind: .next, icon: t.icons["next"] != nil ? "next" : next.platform.rawValue,
+                              line1: fillTemplate(turn(t.text.next, i), ["time": clock(next.start)]).uppercased(), color1: c.next,
+                              line2: (title ?? next.platform.signLabel).uppercased(), color2: c.title,
+                              textXOverride: textX(t, "next"))
         }
         return idle(i)
+    }
+
+    /// The next screen for a flight: the theme's words with the time it leaves, then the route
+    /// and flight number taking turns (with titles on; "FLIGHT" with them off).
+    static func flight(_ i: SignInput, _ m: Meeting, _ f: Flight) -> SignScreen {
+        let t = i.theme, c = t.colors
+        let labels = i.showTitles ? [f.route, f.number].compactMap { $0 } : []
+        let line2 = labels.isEmpty ? (i.showTitles ? i.nextTitle?.display ?? "" : "") : turn(labels, i)
+        return SignScreen(kind: .next, icon: "flight",
+                          line1: fillTemplate(turn(t.text.flight, i), ["time": clock(m.start)]).uppercased(), color1: c.next,
+                          line2: (line2.isEmpty ? "FLIGHT" : line2).uppercased(), color2: c.title, textXOverride: textX(t, "flight"))
+    }
+
+    /// The turn of a screen's words showing now: the second of two every other beat.
+    static func turn(_ words: [String], _ i: SignInput) -> String {
+        words.isEmpty ? "" : words[(i.alternate ? 1 : 0) % words.count]
+    }
+
+    /// Where the words start beside a theme's own icon for `screen` (next, soon, dnd, flight):
+    /// 2 pixels right of an icon narrower than 16 pixels, so it leaves the words more room.
+    /// Nil keeps the usual place (18).
+    public static func textX(_ t: SignTheme, _ screen: String) -> Int? {
+        guard SignTheme.narrowIconScreens.contains(screen), let name = t.icons[screen],
+              let width = t.images[name]?.width, width < 16 else { return nil }
+        return width + 2
     }
 
     static func alert(_ t: SignTheme, level: String, label: String) -> SignScreen {
@@ -432,15 +463,31 @@ public struct PixelIcon: Equatable, Sendable {
 
 /// Original 16 x 16 icons drawn for this project (generic glyphs in each app's colour).
 public enum SignIcons {
-    private static func badge(_ background: RGB, glyph: [String], glyphColor: RGB = .white) -> PixelIcon {
-        let frame = ["..xxxxxxxxxxxx..", ".xxxxxxxxxxxxxx."] + Array(repeating: "xxxxxxxxxxxxxxxx", count: 12)
-            + [".xxxxxxxxxxxxxx.", "..xxxxxxxxxxxx.."]
-        var rows: [String] = []
-        for (y, row) in frame.enumerated() {
-            let g = Array(glyph[y].padding(toLength: 16, withPad: ".", startingAt: 0))
-            rows.append(String(row.enumerated().map { x, c in g[x] == "#" ? "#" : c }))
+    /// A rounded square in the app's colour with the glyph on it. With a `shape` (a theme's), the
+    /// shape's white pixels take the colour, its other colours stay, and the glyph is cut to it.
+    /// A black glyph is cut out of the badge.
+    static func badge(_ background: RGB, glyph: [String], glyphColor: RGB = .white, shape: PixelIcon? = nil) -> PixelIcon {
+        let black = RGB(0), white = RGB(0xFFFFFF)
+        let ink: RGB? = glyphColor == black ? nil : glyphColor
+        guard let shape else {
+            let frame = ["..xxxxxxxxxxxx..", ".xxxxxxxxxxxxxx."] + Array(repeating: "xxxxxxxxxxxxxxxx", count: 12)
+                + [".xxxxxxxxxxxxxx.", "..xxxxxxxxxxxx.."]
+            var pixels: [RGB?] = []
+            for (y, row) in frame.enumerated() {
+                let g = Array(glyph[y].padding(toLength: 16, withPad: ".", startingAt: 0))
+                for (x, c) in row.enumerated() { pixels.append(g[x] == "#" ? ink : c == "x" ? background : nil) }
+            }
+            return PixelIcon(pixels: pixels)
         }
-        return PixelIcon(rows: rows, palette: ["x": background, "#": glyphColor])
+        var pixels: [RGB?] = []
+        for y in 0..<16 {
+            let g = Array(glyph[y].padding(toLength: 16, withPad: ".", startingAt: 0))
+            for x in 0..<16 {
+                guard let p = shape.pixel(x, y) else { pixels.append(nil); continue }
+                pixels.append(g[x] == "#" ? ink : p == white ? background : p)
+            }
+        }
+        return PixelIcon(pixels: pixels)
     }
 
     static let camera = [
@@ -511,11 +558,28 @@ public enum SignIcons {
         "", "", "", "",
     ]
 
-    /// Each app's badge colour and glyph.
+    /// An airliner seen from above, nose up.
+    static let plane = [
+        "", "",
+        ".......##.......",
+        "......####......",
+        "......####......",
+        ".....######.....",
+        "...##########...",
+        ".##############.",
+        ".###..####..###.",
+        "......####......",
+        "......####......",
+        ".....######.....",
+        "....###..###....",
+        "", "", "",
+    ]
+
+    /// Each badge's colour and glyph: the apps, and "flight" for the next screen of a flight.
     static let apps: [(String, RGB, [String])] = [
         ("zoom", RGB(0x2D7CFF), camera), ("teams", RGB(0x6264D9), letterT), ("slack", RGB(0x611F69), headphones),
         ("meet", RGB(0x00897B), camera), ("chime", RGB(0x1E88E5), bell), ("facetime", RGB(0x34C759), camera),
-        ("other", RGB(0x6E6E73), calendar),
+        ("other", RGB(0x6E6E73), calendar), ("flight", RGB(0x1C6FB8), plane),
     ]
 
     public static let all: [String: PixelIcon] = {
@@ -543,9 +607,11 @@ public enum SignIcons {
     /// and the theme's tints. `customIdle` (the user's own image) wins over the theme's.
     public static func set(for theme: SignTheme, customIdle: PixelIcon? = nil) -> [String: PixelIcon] {
         var out = all
-        if theme.badges.background != nil || theme.badges.glyph != nil {
+        let b = theme.badges
+        if b.isSet {
+            let shape = b.shape.flatMap { theme.images[$0] }
             for (name, color, glyph) in apps {
-                out[name] = badge(theme.badges.background ?? color, glyph: glyph, glyphColor: theme.badges.glyph ?? .white)
+                out[name] = badge(b.platforms[name] ?? b.background ?? color, glyph: glyph, glyphColor: b.glyph ?? .white, shape: shape)
             }
         }
         for (name, color) in theme.tints { if let icon = out[name] { out[name] = icon.tinted(color) } }
