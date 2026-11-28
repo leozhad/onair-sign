@@ -171,8 +171,8 @@ final class BarHomeLookTests: XCTestCase {
             let t = Themes.load(slug), icons = SignIcons.set(for: t)
             let look = BarHomeLook.build(input(t), icons: icons)
             let screens = look.screens
-            XCTAssertEqual(Set(screens.keys), ["next", "soon", "now", "flight", "inFlight"], slug)
-            for (name, s) in screens {
+            XCTAssertEqual(Set(screens.keys), ["next", "soon", "now", "flight", "inFlight", "live"], slug)
+            for (name, s) in screens where name != "live" {
                 let words = try XCTUnwrap(s["words"] as? [String], "\(slug) \(name)")
                 let x = try XCTUnwrap(s["x"] as? Int)
                 for w in words + [s["until"] as? String, s["prefix"] as? String].compactMap({ $0 }) {
@@ -196,6 +196,34 @@ final class BarHomeLookTests: XCTestCase {
         XCTAssertEqual(plain["next"]?["icon"] as? String, "app")
         XCTAssertEqual(plain["flight"]?["icon"] as? String, "flight.png")
         XCTAssertEqual(plain["now"]?["until"] as? String, "TIL {time}")
+    }
+
+    /// The live flight screen's words, craft and alert colours travel with the look.
+    func testLiveFlightTravelsWithTheLook() throws {
+        for slug in Themes.all {
+            let t = Themes.load(slug), icons = SignIcons.set(for: t)
+            let look = BarHomeLook.build(input(t), icons: icons)
+            let live = try XCTUnwrap(look.screens["live"], slug)
+            let craft = try XCTUnwrap(icons["craft"])
+            XCTAssertEqual(live["craft"] as? String, "craft.png")
+            XCTAssertEqual(try file(look, "craft.png"), craft.png(), slug)
+            XCTAssertEqual([live["cw"] as? Int, live["ch"] as? Int], [craft.width, craft.height], slug)
+            let x = try XCTUnwrap(look.screens["flight"]?["x"] as? Int)
+            for (key, list) in [("landed", t.text.landed), ("cancelled", t.text.cancelled), ("diverted", t.text.diverted)] {
+                let words = try XCTUnwrap(live[key] as? [String], "\(slug) \(key)")
+                XCTAssertEqual(words, list.map { $0.uppercased() }, "\(slug) \(key)")
+                // Beside the flight icon, with 3 pixels kept for the stale mark.
+                for w in words { XCTAssertLessThanOrEqual(PixelFont.width(of: w), 72 - x - 3 - 2, "\(slug) \(key): \(w)") }
+            }
+            let colors = try XCTUnwrap(look.state(dir: "look-a/")["colors"] as? [String: String])
+            XCTAssertEqual(colors["alert1"], t.alert.color1.busyHex, slug)
+            XCTAssertEqual(colors["alert2"], t.alert.color2.busyHex, slug)
+        }
+        let plain = try XCTUnwrap(BarHomeLook.build(input(.fallback), icons: SignIcons.set(for: .fallback)).screens["live"])
+        XCTAssertEqual(plain["landed"] as? [String], ["LANDED"])
+        XCTAssertEqual([plain["cw"] as? Int, plain["ch"] as? Int], [9, 5], "the plain airliner")
+        let none = try XCTUnwrap(BarHomeLook.build(input(.fallback), icons: [:]).screens["live"])
+        XCTAssertEqual(none["craft"] as? String, "", "no craft: the app draws its own")
     }
 
     func testKeyFollowsTheLook() {
@@ -242,8 +270,8 @@ final class BarHomeLookTests: XCTestCase {
         XCTAssertEqual(look.kind, .elements)
         XCTAssertNil(look.clock)
         XCTAssertEqual(look.files.map(\.name).first, "idle.png")
-        XCTAssertEqual(look.files.map(\.name).dropFirst(), Platform.allCases.map { "app-\($0.rawValue).png" } + ["flight.png"],
-                       "and the meeting screens' badges")
+        XCTAssertEqual(look.files.map(\.name).dropFirst(), Platform.allCases.map { "app-\($0.rawValue).png" } + ["flight.png", "craft.png"],
+                       "and the meeting and flight screens' badges and craft")
         let state = look.state(dir: "look-a/")
         let elements = try XCTUnwrap(state["elements"] as? [[String: Any]])
         XCTAssertEqual(elements.map { $0["id"] as? String }, ["icon", "line1", "line2"])
