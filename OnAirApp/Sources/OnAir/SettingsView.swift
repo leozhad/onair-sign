@@ -512,8 +512,12 @@ struct SoundSettings: View {
         Binding(get: { Prefs.speakerList }, set: { speakers = $0.joined(separator: ", ") })
     }
 
+    /// "System default" first: it follows the output chosen in System Settings > Sound.
     private var macChoices: [MultiPicker.Choice] {
-        model.outputs.map { .init(id: $0.id, label: $0.name, group: $0.kind == .airPlay ? "AirPlay" : "Outputs") }
+        let now = AudioOutputs.defaultOutputs(in: model.outputs).map(\.name).joined(separator: ", ")
+        let system = MultiPicker.Choice(id: AudioOutputs.systemDefaultID,
+                                        label: now.isEmpty ? "System default" : "System default (\(now))", group: "Outputs")
+        return [system] + model.outputs.map { .init(id: $0.id, label: $0.name, group: $0.kind == .airPlay ? "AirPlay" : "Outputs") }
     }
 
     private var macOutputBinding: Binding<[String]> {

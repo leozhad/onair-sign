@@ -113,6 +113,31 @@ public enum AudioOutputs {
         return out.sorted { ($0.kind == .airPlay ? 1 : 0, $0.name) < ($1.kind == .airPlay ? 1 : 0, $1.name) }
     }
 
+    /// The choice that follows whatever output the Mac is set to (System Settings > Sound > Output).
+    public static let systemDefaultID = "system-default"
+
+    /// The Mac's current default output, as it appears in `list()`. For AirPlay, the receivers it
+    /// is playing to now.
+    public static func defaultOutputs(in all: [AudioOutput] = list()) -> [AudioOutput] {
+        guard let device = uint32(AudioObjectID(kAudioObjectSystemObject), kAudioHardwarePropertyDefaultOutputDevice),
+              device != 0, let uid = string(device, kAudioDevicePropertyDeviceUID) else { return [] }
+        let matches = all.filter { $0.deviceUID == uid }
+        guard matches.count > 1 else { return matches }
+        let current = Set(uint32Array(device, kAudioDevicePropertyDataSource, kAudioObjectPropertyScopeOutput))
+        return matches.filter { $0.dataSource.map(current.contains) ?? false }
+    }
+
+    /// The outputs for saved choices: each chosen output that's here now, and the Mac's default
+    /// output if "System default" is chosen, without doubles.
+    public static func resolve(_ ids: [String], all: [AudioOutput] = list(),
+                               defaults: (([AudioOutput]) -> [AudioOutput])? = nil) -> [AudioOutput] {
+        var out = all.filter { ids.contains($0.id) }
+        if ids.contains(systemDefaultID) {
+            for output in (defaults ?? { defaultOutputs(in: $0) })(all) where !out.contains(output) { out.append(output) }
+        }
+        return out
+    }
+
     /// Points the AirPlay device at these receivers. Returns the earlier choice, to put back afterwards.
     static func selectDataSources(_ device: AudioObjectID, _ sources: [UInt32]) -> [UInt32]? {
         let before = uint32Array(device, kAudioDevicePropertyDataSource, kAudioObjectPropertyScopeOutput)

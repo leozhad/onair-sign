@@ -379,7 +379,7 @@ final class AppModel: ObservableObject {
 
     func previewMacVoice(_ voice: String) async {
         let builtIn = AudioOutputs.list().first { $0.kind == .builtIn }.map { [$0] } ?? []
-        let chosen = outputs.filter { Prefs.lines(Prefs.Key.macOutputs).contains($0.id) }
+        let chosen = AudioOutputs.resolve(Prefs.lines(Prefs.Key.macOutputs))
         do {
             try await macSpeaker.speak("Zoom call in 3 minutes. Q4 budget review.", voiceID: voice,
                                        outputs: chosen.isEmpty ? builtIn : chosen,
@@ -894,7 +894,7 @@ final class AppModel: ObservableObject {
         if !speakers.isEmpty, ha == nil { problems.append("Home Assistant isn't set up") }
         async let viaHA = speakOnHomeAssistant(ha, speakers: speakers, text: text, alert: alert)
         if !macIDs.isEmpty {
-            let targets = AudioOutputs.list().filter { macIDs.contains($0.id) }
+            let targets = AudioOutputs.resolve(macIDs)
             if targets.isEmpty {
                 problems.append("The Mac speakers you chose aren't available")
             } else {
