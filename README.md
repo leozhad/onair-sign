@@ -127,8 +127,8 @@ and the theme's look, and Home Assistant tells it whether you're home. When the 
 shows your meetings while you're home, your flight while you're away and flying, and otherwise the
 theme's idle screen with a live clock.
 
-1. Install On Air Home on the bar and pick it once in its APPS menu
-   ([OnAirApp/BarApp/README.md](OnAirApp/BarApp/README.md#install)).
+1. Install On Air Home on the bar (`net.leozh.onair_home.tgz`, attached to each release) and pick it
+   once in its APPS menu ([OnAirApp/BarApp/README.md](OnAirApp/BarApp/README.md#install)).
 2. Add the presence package [home-assistant.yaml](OnAirApp/BarApp/home-assistant.yaml) to Home
    Assistant, as its first lines say.
 3. Settings > BUSY Bar > When the Mac sleeps or quits > **Hand over to On Air Home**.

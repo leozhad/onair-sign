@@ -141,15 +141,15 @@ phase of `flight.json`, a failed poll, a connection, and the aircraft table matc
 
 ## Install
 
-Pack it, then stage, install and launch it with the bar's HTTP API (HTTP API over Wi-Fi on, and
-the bar's access key):
+Download `net.leozh.onair_home.tgz` from the [latest release](https://github.com/leozhad/onair-sign/releases/latest)
+(or pack it from a clone with `OnAirApp/BarApp/pack.sh`, into `OnAirApp/build/`), then stage,
+install and launch it with the bar's HTTP API (HTTP API over Wi-Fi on, and the bar's access key):
 
 ```sh
-OnAirApp/BarApp/pack.sh
 BAR='http://BAR_ADDRESS'; BAR_KEY='BAR_ACCESS_KEY'
 curl -sS -X POST -H "X-API-Token: $BAR_KEY" "$BAR/api/apps/quit"     # when updating; 409 if nothing runs
 curl -sS -X POST -H "X-API-Token: $BAR_KEY" -H 'Content-Type: application/octet-stream' \
-  --data-binary @OnAirApp/build/net.leozh.onair_home.tgz "$BAR/api/apps/stage"   # gives install_key
+  --data-binary @net.leozh.onair_home.tgz "$BAR/api/apps/stage"   # gives install_key
 curl -sS -X POST -H "X-API-Token: $BAR_KEY" "$BAR/api/apps/install?install_key=INSTALL_KEY"
 curl -sS -X POST -H "X-API-Token: $BAR_KEY" "$BAR/api/apps/launch?app_id=net.leozh.onair_home"
 ```

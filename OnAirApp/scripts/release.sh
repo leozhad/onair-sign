@@ -74,6 +74,9 @@ fi
 ditto -c -k --keepParent "$APP" "$ZIP"
 shasum -a 256 "$ZIP" | sed 's#build/##' > "$ZIP.sha256"
 
-gh release create "$TAG" "$ZIP" "$ZIP.sha256" --target "$HEAD_SHA" --title "On Air $VERSION" --notes-file "$NOTES"
+# On Air Home, the BUSY Bar app, goes with every release, so it can be installed without a clone.
+BARAPP="build/net.leozh.onair_home.tgz"
+BarApp/pack.sh >/dev/null
+gh release create "$TAG" "$ZIP" "$ZIP.sha256" "$BARAPP" --target "$HEAD_SHA" --title "On Air $VERSION" --notes-file "$NOTES"
 git -C "$REPO_ROOT" fetch -q --tags origin
 echo "Released $TAG"

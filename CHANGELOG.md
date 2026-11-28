@@ -8,6 +8,10 @@ section here (see Releases in the README).
 - **Live flight status**: while you're away and your Mac is off the home network, the BUSY Bar shows your next flight live, in the theme's style. Before departure it shows the time, any delay and the gate; in the air the craft crosses the route while altitude, speed, the plane, miles to go and the landing time take turns; after landing it shows the time for an hour, and cancellations and diversions in the alert colours. Home Assistant finds the flight in your TripIt calendar and follows it with FlightAware's AeroAPI (the Personal tier covers it). Set up with `OnAirApp/BarApp/home-assistant-flight.yaml`; needs On Air Home 0.4.1.
 - **The tour shows flights**: after the call screen, the tour shows a made-up flight's next screen in the theme's style and says that flights are never announced. Then it shows the live flight screen On Air Home draws while you travel: the craft crossing the route, with altitude, speed, plane, miles to go and landing time taking turns, from FlightAware through Home Assistant. Bond's jet flies the route again after Bond's alert. The tour's screens now take both turns of their words, as the sign does (BRIEFING, then NEXT 9:45). The tour runs about three minutes.
 - **On Air Home 0.4.1**: runs on the bar's JavaScript engine again (it used a method the engine lacks), with more memory for its larger script.
+- **Theme previews show every screen**: Settings > Theme now previews the next meeting, the next flight and the live flight screen too, moving and taking turns as the bar does.
+- **On Air Home comes with each release**: download `net.leozh.onair_home.tgz` from the release instead of packing it from a clone.
+- **README rewritten**, with new screenshots, BUSY Bar pictures for every theme and an updated architecture diagram. Sound routing and building from source have their own pages in `docs/`.
+- **BSD 3-Clause licence**: On Air is now licensed under BSD 3-Clause (`LICENSE`); the vendored BUSY Bar firmware files keep GPL-2.0-or-later.
 
 ## [1.5.1] - 2026-11-28
 

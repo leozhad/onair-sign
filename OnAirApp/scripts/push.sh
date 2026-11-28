@@ -1,6 +1,6 @@
 #!/bin/sh
-# Pushes to GitHub from a machine whose push checks refuse public repos (such as a work laptop
-# running Code Defender): it makes the repo private for the push, then public again, even if the
+# Pushes to GitHub from a machine whose push checks refuse public repos (some managed work
+# laptops have them): it makes the repo private for the push, then public again, even if the
 # push fails. On a machine without such checks, plain `git push` is enough.
 #   scripts/push.sh                 pushes the current branch and its tags to origin
 #   scripts/push.sh origin main     anything else goes to git push as is
