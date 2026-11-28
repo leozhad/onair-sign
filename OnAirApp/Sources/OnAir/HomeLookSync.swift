@@ -6,9 +6,11 @@ import os
 /// on the bar, so the app shows that theme while the Mac is off.
 ///
 /// It uploads only when the look changes (theme, idle words, tag or icon), when Mac-off mode is
-/// turned on, at start when the bar doesn't already hold this look, and when a check every half
-/// hour finds the files gone (reinstalling the app wipes its folder). Everything here is best
-/// effort: a failure is logged and tried again a minute later, and never holds up On Air's screen.
+/// turned on, at start when the bar doesn't already hold this look, and when a check every ten
+/// minutes (one small read) finds the files gone (reinstalling the app wipes its folder).
+/// Uploads go to the slot state.json doesn't name, so they never overwrite what the app may be
+/// playing, stand-in included. Everything here is best effort: a failure is logged and tried
+/// again a minute later, and never holds up On Air's screen.
 @MainActor
 final class HomeLookSync {
     private(set) var look: BarHomeLook?
@@ -20,10 +22,11 @@ final class HomeLookSync {
     private var firstTry: Date?
     private let log = Logger(subsystem: "net.leozh.OnAir", category: "home-look")
 
-    static let checkEvery: TimeInterval = 1800
+    static let checkEvery: TimeInterval = 600
     static let retryAfter: TimeInterval = 60
-    /// Before its first upload after On Air starts, the app has had time to see the heartbeat
-    /// (it reads it every 15 s) and stop playing whatever slot it was showing.
+    /// Before its first upload after On Air starts (when it can't know which slot the app plays),
+    /// the app has read the new state.json, which names no look yet (it reads it every 15 s), and
+    /// moved to its TNG stand-in, or On Air's own screen has replaced it.
     static let settle: TimeInterval = 30
 
     /// Builds the look again, and looks at the bar again.

@@ -55,8 +55,8 @@ layout and badges. Everything on screen is printable ASCII.
   from an older On Air), the app clears the whole screen, at most once every 10 minutes. It
   never does this while the Mac is on.
 
-Reinstalling the app wipes its folder, look files included. On Air checks for them every half
-hour and puts them back; quitting and reopening On Air does it at once (30 s after it starts).
+Reinstalling the app wipes its folder, look files included. On Air checks for them every 10
+minutes and puts them back; quitting and reopening On Air does it at once (30 s after it starts).
 
 ## Build and test
 
