@@ -3,6 +3,10 @@
 What changed in each release of On Air, newest first. Each release's notes on GitHub come from its
 section here (see Releases in the README).
 
+## [Unreleased]
+
+- **The tour shows flights**: after the call screen, the tour shows a made-up flight's next screen in the theme's style and says that flights are never announced. Then it shows the live flight screen On Air Home draws while you travel: the craft crossing the route, with altitude, speed, plane, miles to go and landing time taking turns, from FlightAware through Home Assistant. Bond's jet flies the route again after Bond's alert. The tour's screens now take both turns of their words, as the sign does (BRIEFING, then NEXT 9:45). The tour runs about three minutes.
+
 ## [1.5.1] - 2026-11-28
 
 - **Amazon Chime support removed**: the Chime service has ended, so On Air no longer detects Chime calls or shows a Chime badge. A chime.aws link in a meeting counts as an ordinary meeting, and themes that still give Chime a colour load as before.

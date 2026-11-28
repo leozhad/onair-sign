@@ -114,7 +114,9 @@ Links the app handles: `onair://focus/on?name=Do%20Not%20Disturb`, `onair://focu
 
 **Take the Tour…** (in the menu, or Settings > BUSY Bar > Tour) opens a full-screen-capable
 panel that plays a narrated tour on the BUSY Bar: each screen, every built-in theme and its
-page alert, the house speakers' warning, and a beam-out at the end. It narrates **for you** by
+page alert, the house speakers' warning, a made-up flight's next screen and the
+[live flight status](#live-flight-status) screen (in TNG, and again with Bond's jet), and a
+beam-out at the end. It runs about three minutes. It narrates **for you** by
 default ("This is your On Air display…"), or **for someone else** on your behalf, welcoming them
 by name and speaking of you by your first name (from macOS, or the name you set). Switch before
 Begin Tour, in the panel or in Settings.
