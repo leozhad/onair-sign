@@ -107,15 +107,23 @@ struct TourSettingsSection: View {
                 TextField("Guest's name", text: $guest, prompt: Text("Their name"))
                 TextField("Your name", text: $owner, prompt: Text(TourPrefs.defaultOwner.isEmpty ? "Your first name" : TourPrefs.defaultOwner))
             }
+            DisclosureGroup("Your own sounds") {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Add sound files to Sounds/<theme>, such as Sounds/tng: alert.wav plays instead of that theme's alert, in the tour and before spoken page alerts, intro.wav plays when the tour presents the theme (an intro.json such as {\"leadIn\": 0.5, \"voiceAt\": 5.8, \"duck\": 0.35} waits first, starts the voice over the sound, and lowers the sound under it), and tng/transporter.wav plays for the beam-out. MP3, M4A and AIFF work too. The Sounds folder is in ~/Library/Application Support/On Air.")
+                        .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    Button("Open Sounds Folder") { Self.openSoundsFolder() }
+                        .help("Add your own alert and beam-out sounds")
+                }
+                .padding(.top, 4)
+            }
             HStack {
+                Spacer()
                 Button("Take the Tour…") { TourController.shared.show() }
-                Button("Open Sounds Folder") { Self.openSoundsFolder() }
-                    .help("Add your own alert and beam-out sounds")
             }
         } header: {
             Text("Tour")
         } footer: {
-            Footer("The tour shows each screen on the BUSY Bar and explains it, in the voice On Air uses for the bar's speaker. For someone else, it welcomes them by name and speaks of you by yours. Add your own sound files to Sounds/<theme>, such as Sounds/tng: alert.wav plays instead of that theme's alert, intro.wav plays when the tour presents the theme (an intro.json such as {\"leadIn\": 0.5, \"voiceAt\": 5.8, \"duck\": 0.35} waits first, starts the voice over the sound, and lowers the sound under it), and tng/transporter.wav plays for the beam-out. MP3, M4A and AIFF work too. The Sounds folder is in ~/Library/Application Support/On Air.")
+            Footer("The tour shows each screen on the BUSY Bar and explains it, in the voice On Air uses for the bar's speaker. For someone else, it welcomes them by name and speaks of you by yours. Its volume, and where its house-speaker demo plays, are in Settings > Sounds.")
         }
     }
 

@@ -6,16 +6,18 @@ struct SettingsView: View {
     @ObservedObject var model: AppModel
 
     var body: some View {
+        // Set-up order: the two devices, then what drives the sign, then what it sounds and looks like.
         TabView {
             GeneralSettings(model: model).tabItem { Label("General", systemImage: "gearshape") }
-            CalendarSettings(model: model).tabItem { Label("Calendar", systemImage: "calendar") }
-            AnnouncementSettings(model: model).tabItem { Label("Announcements", systemImage: "speaker.wave.2") }
             BusyBarSettings(model: model).tabItem { Label("BUSY Bar", systemImage: "rectangle.and.text.magnifyingglass") }
-            ThemeSettings(model: model).tabItem { Label("Theme", systemImage: "paintpalette") }
-            FocusSettings(model: model).tabItem { Label("Focus", systemImage: "moon") }
             HomeAssistantSettings(model: model).tabItem { Label("Home Assistant", systemImage: "house") }
+            CalendarSettings(model: model).tabItem { Label("Calendar", systemImage: "calendar") }
+            FocusSettings(model: model).tabItem { Label("Focus", systemImage: "moon") }
+            PageAlertSettings(model: model).tabItem { Label("Page Alerts", systemImage: "exclamationmark.triangle") }
+            SoundSettings(model: model).tabItem { Label("Sounds", systemImage: "speaker.wave.2") }
+            ThemeSettings(model: model).tabItem { Label("Theme", systemImage: "paintpalette") }
         }
-        .frame(width: 620, height: 560)
+        .frame(width: 680, height: 620)
         .tint(model.theme.accentColor)
         .task { await model.loadHomeAssistantLists() }
     }
@@ -26,7 +28,6 @@ struct SettingsView: View {
 struct GeneralSettings: View {
     @ObservedObject var model: AppModel
     @AppStorage(Prefs.Key.menuBarStyle) private var menuStyle = Prefs.MenuBarStyle.bar.rawValue
-    @AppStorage(Prefs.Key.stayAwakeHome) private var stayAwake = true
 
     var body: some View {
         Form {
@@ -36,26 +37,13 @@ struct GeneralSettings: View {
                     ForEach(Prefs.MenuBarStyle.allCases, id: \.rawValue) { Text($0.label).tag($0.rawValue) }
                 }
             } footer: {
-                Footer("Mini BUSY Bar copies the sign and moves the same way. It holds still when Reduce Motion is on.")
+                Footer("Mini BUSY Bar copies the sign and moves the same way. It holds still when Reduce Motion is on. Pause and Resume are in the menu.")
             }
-            Section {
-                LabeledContent("Status", value: model.pausedUntil.map { "Paused until \($0.formatted(date: .omitted, time: .shortened))" } ?? "Running")
-                HStack {
-                    Button("Pause for 1 Hour") { model.pause(for: 3600) }
-                    Button("Resume") { model.pause(for: nil) }.disabled(model.pausedUntil == nil)
-                }
-                Toggle("Keep the sign current when the Mac is locked at home", isOn: $stayAwake)
-            } header: {
-                Text("Sign")
-            } footer: {
-                Footer("When you're home and the Mac is on its power adapter, On Air keeps it from sleeping on its own, so a locked Mac shows the same screens as an unlocked one. The display still turns off. On battery, or with the lid closed, the Mac sleeps and the bar shows the theme's idle screen.")
-            }
-            AlertSettingsSection(model: model)
+            UpdateSettingsSection(updater: model.updater)
             Section("How calls are detected") {
                 Text("On Air checks which app holds your microphone, whether Zoom's meeting process is running, and whether Chrome has a Google Meet tab open. A call shows after 2 seconds and clears 15 seconds after it ends.")
                     .font(.callout).foregroundStyle(.secondary)
             }
-            UpdateSettingsSection(updater: model.updater)
         }
         .formStyle(.grouped)
     }
@@ -107,6 +95,7 @@ struct CalendarSettings: View {
     @AppStorage(Prefs.Key.bedrockRegion) private var region = "us-west-2"
     @AppStorage(Prefs.Key.showTitles) private var showTitles = true
     @AppStorage(Prefs.Key.shareTitlesWithHA) private var shareTitles = true
+    @AppStorage(Prefs.Key.speakTitles) private var speakTitles = true
     @State private var profiles: [String] = []
     @State private var awsAccounts: [String: String] = [:]
 
@@ -161,8 +150,15 @@ struct CalendarSettings: View {
                 Footer("Keeps accepted meetings that show as Busy or Tentative. All-day, cancelled and declined items are skipped. The app comes from the join link.")
             }
             Section {
-                Toggle("Show meeting titles on the BUSY Bar", isOn: $showTitles)
-                Toggle("Send titles to Home Assistant", isOn: $shareTitles)
+                Toggle("Show on the BUSY Bar", isOn: $showTitles)
+                Toggle("Send to Home Assistant", isOn: $shareTitles)
+                Toggle("Say in meeting warnings", isOn: $speakTitles)
+            } header: {
+                Text("Meeting titles")
+            } footer: {
+                Footer("Each place a title can go. With a switch off, that place gets only the app and the time.")
+            }
+            Section {
                 Toggle("Shorten titles with Amazon Bedrock", isOn: $aiTitles)
                 if aiTitles {
                     Picker("AWS credentials", selection: $awsSource) {
@@ -189,7 +185,7 @@ struct CalendarSettings: View {
                     }
                 }
             } header: {
-                Text("Titles")
+                Text("Amazon Bedrock")
             } footer: {
                 Footer(awsSource == Prefs.AWSSource.cliProfile.rawValue
                     ? "Each title goes to Bedrock once, and the short version stays on this Mac. The CLI profile uses the AWS CLI's own sign-in, such as SSO or a credential_process. A broad profile can do more than call Bedrock; IAM Roles Anywhere gives On Air a role that can only call Bedrock."
@@ -322,34 +318,101 @@ struct ModelPicker: View {
     }
 }
 
-// MARK: Announcements
+// MARK: Sounds
 
-struct AnnouncementSettings: View {
+/// Where each kind of sound plays, in one table, with each output's volume and Test button.
+/// Below it: when warnings speak, then each output's speakers and voice.
+struct SoundSettings: View {
     @ObservedObject var model: AppModel
     @AppStorage(Prefs.Key.announce) private var announce = true
+    @AppStorage(Prefs.Key.alertSpeak) private var alertSpeak = true
+    @AppStorage(Prefs.Key.alertsEnabled) private var alertsEnabled = true
     @AppStorage(Prefs.Key.announceMinutes) private var minutes = 3
+    @AppStorage(Prefs.Key.quietStart) private var start = 6
+    @AppStorage(Prefs.Key.quietEnd) private var end = 21
     @AppStorage(Prefs.Key.speakers) private var speakers = ""
     @AppStorage(Prefs.Key.ttsEngine) private var engine = "tts.piper"
     @AppStorage(Prefs.Key.haVoice) private var haVoice = ""
     @AppStorage(Prefs.Key.macOutputs) private var macOutputs = ""
     @AppStorage(Prefs.Key.macVoice) private var macVoice = ""
-    @AppStorage(Prefs.Key.volume) private var volume = 35
-    @AppStorage(Prefs.Key.quietStart) private var start = 6
-    @AppStorage(Prefs.Key.quietEnd) private var end = 21
-    @AppStorage(Prefs.Key.speakTitles) private var speakTitles = true
-    @AppStorage(Prefs.Key.barSpeaker) private var barSpeaker = false
-    @AppStorage(Prefs.Key.barVoice) private var barVoice = "ha"
+    @AppStorage(Prefs.Key.volume) private var haVolume = 35
+    @AppStorage(Prefs.Key.macVolume) private var macVolume = 100
     @AppStorage(Prefs.Key.barVolume) private var barVolume = 40
+    @AppStorage(TourPrefs.volume) private var tourVolume = TourPrefs.defaultVolume
+    @AppStorage(Prefs.Key.barVoice) private var barVoice = "ha"
     @AppStorage(Prefs.Key.barEnabled) private var barDriven = false
+    @AppStorage(Prefs.Key.barHost) private var barHost = ""
 
     var body: some View {
         Form {
             Section {
-                Toggle("Speak a warning before meetings", isOn: $announce)
-                Stepper("\(minutes) minute\(minutes == 1 ? "" : "s") before", value: $minutes, in: 1...15)
-                Toggle("Include the meeting title", isOn: $speakTitles)
+                Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 10) {
+                    GridRow {
+                        Text("Plays on").font(.callout).foregroundStyle(.secondary)
+                        ForEach(SoundOutput.allCases, id: \.self) { output in
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(output.label).font(.callout.weight(.semibold))
+                                Text(caption(output)).font(.caption).lineLimit(2)
+                                    .foregroundStyle(isSetUp(output) ? Color.secondary : Color.orange)
+                            }
+                            .frame(minWidth: 96, alignment: .leading)
+                        }
+                        Text("")
+                    }
+                    Divider().gridCellUnsizedAxes(.horizontal)
+                    GridRow {
+                        Toggle("Meeting warnings", isOn: $announce).toggleStyle(.checkbox)
+                        routeBoxes(.warning, rowOn: announce)
+                        PlayButton(help: "Play a test meeting warning where this row says") { model.testAnnouncement() }
+                    }
+                    GridRow {
+                        Toggle("Page alerts", isOn: $alertSpeak).toggleStyle(.checkbox)
+                            .disabled(!alertsEnabled)
+                            .help(alertsEnabled ? "Say page alerts out loud" : "Page alerts are off in Settings > Page Alerts")
+                        routeBoxes(.alert, rowOn: alertSpeak && alertsEnabled)
+                        PlayButton(help: "Test page alert: the theme's alert sound, then its line, where this row says") {
+                            model.testPageAlert()
+                        }
+                    }
+                    GridRow {
+                        Text("The tour").padding(.leading, 20)
+                            .help("The tour's narration plays on the BUSY Bar. This row is for its house-speaker demo.")
+                        routeBoxes(.tour, rowOn: true)
+                        Text("")
+                    }
+                    Divider().gridCellUnsizedAxes(.horizontal)
+                    GridRow {
+                        Text("Volume")
+                        VolumeSlider(value: $haVolume, label: "House speakers volume").disabled(!isSetUp(.homeAssistant))
+                        VolumeSlider(value: $macVolume, label: "This Mac's volume").disabled(!isSetUp(.mac))
+                        VolumeSlider(value: $barVolume, label: "BUSY Bar volume").disabled(!isSetUp(.bar))
+                        Text("")
+                    }
+                    GridRow {
+                        Text("")
+                        ForEach(SoundOutput.allCases, id: \.self) { output in
+                            Button("Test") { model.testOutput(output) }
+                                .controlSize(.small)
+                                .disabled(!isSetUp(output))
+                                .help("Play a short test on \(output.label.lowercased()) only")
+                                .accessibilityLabel("Test \(output.label)")
+                        }
+                        Text("")
+                    }
+                }
+            } header: {
+                Text("Where sounds play")
             } footer: {
-                Footer("Only when you're home and not already on a call.")
+                Footer("Tick where each kind of sound plays. Warnings and page alerts play only when you're home, not on a call, and between the hours below. The tour's narration always plays on the BUSY Bar, at the tour volume below; its row picks where the house-speaker demo plays.")
+            }
+            Section {
+                Stepper("Warn \(minutes) minute\(minutes == 1 ? "" : "s") before a meeting", value: $minutes, in: 1...15)
+                Stepper("Speak from \(start):00", value: $start, in: 0...23)
+                Stepper("Until \(end):00", value: $end, in: 1...24)
+            } header: {
+                Text("When")
+            } footer: {
+                Footer("The BUSY Bar's countdown starts at the same time as the warning, and Home Assistant gets the onair_meeting_soon event with it. Outside these hours the sign still changes, but nothing is spoken. Whether warnings say the meeting's title is in Settings > Calendar.")
             }
             Section {
                 MultiPicker(title: "Speakers", none: "None", choices: haSpeakerChoices, selected: haSpeakerBinding)
@@ -365,23 +428,20 @@ struct AnnouncementSettings: View {
                     Button("Preview on Mac") { Task { await model.previewHomeAssistantVoice(haVoice) } }
                         .help("Plays a sample on this Mac, so trying voices doesn't play through the house")
                 }
-                LabeledContent("Volume") {
-                    Slider(value: Binding(get: { Double(volume) }, set: { volume = Int($0) }), in: 5...100, step: 5)
-                    Text("\(volume)").monospacedDigit().frame(width: 30, alignment: .trailing)
-                }
             } header: {
-                Text("Home Assistant speakers")
+                Text("House speakers (Home Assistant)")
             } footer: {
-                Footer("Preview on Mac tries a voice quietly here. Play Test Announcement, below, plays on every speaker you chose. A new Piper voice downloads the first time it's used, which takes a few seconds.")
+                Footer("Home Assistant's media players, such as Sonos. Preview on Mac tries a voice quietly here. A new Piper voice downloads the first time it's used, which takes a few seconds.")
             }
             Section {
-                MultiPicker(title: "Speakers", none: "None", choices: macChoices, selected: macOutputBinding)
+                MultiPicker(title: "Outputs", none: "None", choices: macChoices, selected: macOutputBinding)
                 HStack {
                     Picker("Voice", selection: $macVoice) {
                         Text("System voice").tag("")
                         ForEach(model.macVoices) { Text("\($0.name) (\($0.detail))").tag($0.id) }
                     }
                     Button("Preview") { Task { await model.previewMacVoice(macVoice) } }
+                        .help("Plays a sample on the outputs above, or the built-in speakers")
                 }
             } header: {
                 Text("This Mac")
@@ -389,42 +449,54 @@ struct AnnouncementSettings: View {
                 Footer("Plays on the outputs you pick without changing your Mac's sound setting. macOS only lists an AirPlay speaker while the Mac is playing to it; for a HomePod, add it to Home Assistant and pick it above. Add voices in System Settings > Accessibility > Spoken Content.")
             }
             Section {
-                Toggle("Play on the BUSY Bar's speaker", isOn: $barSpeaker)
-                Group {
-                    Picker("Voice", selection: $barVoice) {
-                        Text("Home Assistant's voice").tag("ha")
-                        Text("This Mac's voice").tag("mac")
-                    }
-                    LabeledContent("Volume") {
-                        Slider(value: Binding(get: { Double(barVolume) }, set: { barVolume = Int($0) }), in: 5...100, step: 5)
-                        Text("\(barVolume)").monospacedDigit().frame(width: 30, alignment: .trailing)
-                    }
-                    HStack {
-                        Spacer()
-                        Button("Test on BUSY Bar") { model.testBarSpeaker() }
-                    }
+                Picker("Voice", selection: $barVoice) {
+                    Text("Home Assistant's voice").tag("ha")
+                    Text("This Mac's voice").tag("mac")
                 }
-                .disabled(!barSpeaker)
+                LabeledContent("Tour volume") {
+                    VolumeSlider(value: $tourVolume, label: "Tour volume", width: 190)
+                }
             } header: {
-                Text("BUSY Bar")
+                Text("BUSY Bar speaker")
             } footer: {
                 Footer(barDriven
-                    ? "Plays with your other speakers. On Air sets the bar's volume for each announcement."
+                    ? "On Air sets the bar's volume for each warning or alert. The tour plays at its own volume and puts the bar's volume back when it ends. The tour's narration uses this voice too."
                     : "Turn on Drive my BUSY Bar in Settings > BUSY Bar first.")
-            }
-            Section("Hours") {
-                Stepper("From \(start):00", value: $start, in: 0...23)
-                Stepper("Until \(end):00", value: $end, in: 1...24)
-            }
-            Section {
-                HStack {
-                    Spacer()
-                    Button("Play Test Announcement") { model.testAnnouncement() }
-                }
             }
         }
         .formStyle(.grouped)
         .onAppear { model.loadOutputs() }
+    }
+
+    /// Same as the bar client's own check, without reading the Keychain on every redraw.
+    private func isSetUp(_ output: SoundOutput) -> Bool {
+        switch output {
+        case .homeAssistant: return !Prefs.speakerList.isEmpty
+        case .mac: return !Prefs.lines(Prefs.Key.macOutputs).isEmpty
+        case .bar: return barDriven && !barHost.isEmpty
+        }
+    }
+
+    /// Under each output's name: what it plays on, or what's missing.
+    private func caption(_ output: SoundOutput) -> String {
+        switch output {
+        case .homeAssistant: return MultiPicker.summary(Prefs.speakerList, haSpeakerChoices, none: "No speakers chosen")
+        case .mac: return MultiPicker.summary(Prefs.lines(Prefs.Key.macOutputs), macChoices, none: "No outputs chosen")
+        case .bar: return isSetUp(.bar) ? "Its own speaker" : "Not driven"
+        }
+    }
+
+    /// One row's boxes: a box per output, greyed when that output isn't set up or the row is off.
+    @ViewBuilder
+    private func routeBoxes(_ kind: SoundKind, rowOn: Bool) -> some View {
+        ForEach(SoundOutput.allCases, id: \.self) { output in
+            if SoundRouting.key(kind, output) == nil {
+                Text("Always").font(.callout).foregroundStyle(.secondary)
+                    .help("The tour's narration always plays on the BUSY Bar")
+            } else {
+                RouteBox(kind: kind, output: output).disabled(!rowOn || !isSetUp(output))
+            }
+        }
     }
 
     private var haSpeakerChoices: [MultiPicker.Choice] {
@@ -458,6 +530,84 @@ struct AnnouncementSettings: View {
     private func voiceLabel(_ v: HAVoice) -> String {
         let accent = v.id.hasPrefix("en_GB") ? "UK" : v.id.hasPrefix("en_US") ? "US" : ""
         return accent.isEmpty ? v.name.capitalized : "\(v.name.capitalized), \(accent)"
+    }
+}
+
+/// One box in Settings > Sounds: whether `kind` plays on `output`.
+struct RouteBox: View {
+    let kind: SoundKind
+    let output: SoundOutput
+    @AppStorage private var on: Bool
+
+    init(kind: SoundKind, output: SoundOutput) {
+        self.kind = kind
+        self.output = output
+        let key = SoundRouting.key(kind, output) ?? ""
+        _on = AppStorage(wrappedValue: SoundRouting.registered[key] as? Bool ?? false, key)
+    }
+
+    var body: some View {
+        Toggle(isOn: $on) { EmptyView() }
+            .toggleStyle(.checkbox)
+            .labelsHidden()
+            .accessibilityLabel("\(kind.label) on \(output.label)")
+    }
+}
+
+/// A row of Settings > Sounds in words, such as "House speakers, BUSY Bar". Redraws when a box changes.
+struct RouteSummary: View {
+    let kind: SoundKind
+    @AppStorage private var ha: Bool
+    @AppStorage private var mac: Bool
+    @AppStorage private var bar: Bool
+
+    init(kind: SoundKind) {
+        self.kind = kind
+        func storage(_ output: SoundOutput) -> AppStorage<Bool> {
+            let key = SoundRouting.key(kind, output) ?? ""
+            return AppStorage(wrappedValue: SoundRouting.registered[key] as? Bool ?? false, key)
+        }
+        _ha = storage(.homeAssistant)
+        _mac = storage(.mac)
+        _bar = storage(.bar)
+    }
+
+    var body: some View {
+        let on = zip(SoundOutput.allCases, [ha, mac, bar]).filter(\.1).map(\.0.label)
+        Text(on.isEmpty ? "Nowhere" : on.joined(separator: ", "))
+            .foregroundStyle(.secondary)
+    }
+}
+
+/// A small play button at the end of a row in Settings > Sounds.
+struct PlayButton: View {
+    let help: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) { Image(systemName: "play.circle") }
+            .buttonStyle(.borderless)
+            .help(help)
+            .accessibilityLabel(help)
+    }
+}
+
+/// A volume from 5 to 100 in steps of 5, with its number.
+struct VolumeSlider: View {
+    @Binding var value: Int
+    let label: String
+    /// A Grid cell only offers a slider its narrow ideal width, so it gets one here.
+    var width: CGFloat = 90
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Slider(value: Binding(get: { Double(value) }, set: { value = Int(($0 / 5).rounded()) * 5 }), in: 5...100)
+                .controlSize(.small)
+                .labelsHidden()   // a grouped Form otherwise keeps room for a label
+                .frame(width: width)
+                .accessibilityLabel(label)
+            Text("\(value)").font(.caption).monospacedDigit().frame(width: 24, alignment: .trailing)
+        }
     }
 }
 
@@ -507,7 +657,10 @@ struct MultiPicker: View {
         return seen
     }
 
-    private var summary: String {
+    private var summary: String { Self.summary(selected, choices, none: none) }
+
+    /// "Office, Kitchen", or "Office and 2 more".
+    static func summary(_ selected: [String], _ choices: [Choice], none: String) -> String {
         let names = selected.compactMap { id in choices.first { $0.id == id }?.label }
         if names.isEmpty { return none }
         return names.count <= 2 ? names.joined(separator: ", ") : "\(names[0]) and \(names.count - 1) more"
@@ -544,7 +697,11 @@ struct BusyBarSettings: View {
     @AppStorage(Prefs.Key.brightness) private var brightness = -1
     @AppStorage(Prefs.Key.awayIdle) private var awayIdle = true
     @AppStorage(Prefs.Key.macOffMode) private var macOff = false
+    @AppStorage(Prefs.Key.stayAwakeHome) private var stayAwake = true
     @State private var newKey = ""
+
+    /// What the bar shows once the Mac sleeps or quits: one choice over the two saved switches.
+    private enum WhenAsleep: Hashable { case idle, home, nothing }
 
     var body: some View {
         Form {
@@ -552,11 +709,6 @@ struct BusyBarSettings: View {
                 Toggle("Drive my BUSY Bar", isOn: $enabled)
                 TextField("Address", text: $host, prompt: Text("10.0.4.20 over USB, or its Wi-Fi name or address"))
                     .onSubmit { model.resetBarConnection() }
-                LabeledContent("Status", value: status)
-            } footer: {
-                Footer("Over Wi-Fi, a name such as busybar.example.net keeps working when the bar's address changes. On Air only talks to it when the name points to your own network.")
-            }
-            Section {
                 LabeledContent("Access key") {
                     SecureField("Access key", text: $newKey, prompt: Text("4 to 10 digits"))
                         .labelsHidden().frame(width: 140)
@@ -567,21 +719,9 @@ struct BusyBarSettings: View {
                     }
                     .disabled(newKey.isEmpty)
                 }
+                LabeledContent("Status", value: status)
             } footer: {
-                Footer("Stored in your Keychain as \"\(keyService)\". Turn on the access key on the bar so other devices on your Wi-Fi can't change it.")
-            }
-            Section {
-                Toggle("Leave the theme's idle screen when the Mac sleeps or quits", isOn: $awayIdle)
-                    .disabled(macOff)
-            } footer: {
-                Footer(macOff
-                       ? "Mac-off mode is on, so the bar's own app takes over instead."
-                       : "Without the Mac, the bar can't keep a clock, so this idle screen shows the theme's tag instead. When you're away and the Mac is home, the bar shows the full idle screen.")
-            }
-            Section {
-                Toggle("Mac-off mode", isOn: $macOff)
-            } footer: {
-                Footer("For the On Air Home app on the bar: leave the bar in APPS mode with On Air Home picked. Every minute On Air sends it the next 12 hours of meetings. When the Mac sleeps or is off and Home Assistant tells the bar you're home, the app shows the clock and those meetings; when you're away, the idle screen.")
+                Footer("Over Wi-Fi, a name such as busybar.example.net keeps working when the bar's address changes; On Air only talks to it when the name points to your own network. The access key is kept in your Keychain as \"\(keyService)\". Turn it on on the bar so other devices on your Wi-Fi can't change the bar.")
             }
             Section("Screens") {
                 Toggle("Show the next meeting", isOn: $showNext)
@@ -591,9 +731,43 @@ struct BusyBarSettings: View {
                     ForEach([10, 25, 50, 75, 100], id: \.self) { Text("\($0)%").tag($0) }
                 }
             }
+            Section {
+                Toggle("Keep the sign current when the Mac is locked at home", isOn: $stayAwake)
+                Picker("When the Mac sleeps or quits", selection: whenAsleep) {
+                    Text("Show the theme's idle screen").tag(WhenAsleep.idle)
+                    Text("Hand over to On Air Home (Mac-off mode)").tag(WhenAsleep.home)
+                    Text("Leave it to the bar").tag(WhenAsleep.nothing)
+                }
+            } header: {
+                Text("When you're not at the Mac")
+            } footer: {
+                Footer(asleepFooter)
+            }
             TourSettingsSection()
         }
         .formStyle(.grouped)
+    }
+
+    private var whenAsleep: Binding<WhenAsleep> {
+        Binding(get: { macOff ? .home : awayIdle ? .idle : .nothing },
+                set: { choice in
+                    macOff = choice == .home
+                    if choice != .home { awayIdle = choice == .idle }
+                })
+    }
+
+    private var asleepFooter: String {
+        let locked = stayAwake
+            ? "While you're home and the Mac is locked on its power adapter, On Air keeps it awake, so the bar shows the same screens; the display still turns off. On battery or with the lid closed, the Mac sleeps."
+            : "A locked Mac sleeps on its own schedule."
+        switch whenAsleep.wrappedValue {
+        case .idle:
+            return locked + " Without the Mac the bar can't keep a clock, so the idle screen shows the theme's tag instead."
+        case .home:
+            return locked + " On Air Home is the bar's own app: leave the bar in APPS mode with it picked. Every minute On Air sends it the next 12 hours of meetings, so it shows the clock and those meetings while Home Assistant says you're home, and the idle screen while you're away."
+        case .nothing:
+            return locked + " On Air's last screen clears after 3 minutes, and the bar shows its own."
+        }
     }
 
     private var status: String {
@@ -778,6 +952,8 @@ struct FocusSettings: View {
     @AppStorage(Prefs.Key.focusEntity) private var entity = ""
     @AppStorage(Prefs.Key.focusReportedAt) private var reportedAt = 0.0
     @AppStorage(Prefs.Key.focusDirect) private var direct = true
+    /// The Shortcuts steps start open until Shortcuts has reported once.
+    @State private var showSteps = false
 
     private let onURL = "onair://focus/on?name=Do%20Not%20Disturb"
     private let offURL = "onair://focus/off"
@@ -815,15 +991,18 @@ struct FocusSettings: View {
                 }
             }
             Section {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("1. In Shortcuts, choose Automation, then New Automation.")
-                    Text("2. Choose Do Not Disturb, then \"Is Turned On\", then Run Immediately.")
-                    Text("3. Add the Open URLs action with this link:")
-                    CopyableLink(text: onURL)
-                    Text("4. Make a second automation for \"Is Turned Off\" with:")
-                    CopyableLink(text: offURL)
+                DisclosureGroup("How to set up the automations", isExpanded: $showSteps) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("1. In Shortcuts, choose Automation, then New Automation.")
+                        Text("2. Choose Do Not Disturb, then \"Is Turned On\", then Run Immediately.")
+                        Text("3. Add the Open URLs action with this link:")
+                        CopyableLink(text: onURL)
+                        Text("4. Make a second automation for \"Is Turned Off\" with:")
+                        CopyableLink(text: offURL)
+                    }
+                    .font(.callout)
+                    .padding(.top, 4)
                 }
-                .font(.callout)
                 Button("Open Shortcuts") {
                     NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Applications/Shortcuts.app"))
                 }
@@ -843,7 +1022,10 @@ struct FocusSettings: View {
             }
         }
         .formStyle(.grouped)
-        .onAppear { model.refreshFocusAccess() }
+        .onAppear {
+            model.refreshFocusAccess()
+            showSteps = reportedAt == 0
+        }
     }
 
     private var focusSensors: [HAEntity] {
@@ -885,9 +1067,6 @@ struct HomeAssistantSettings: View {
         Form {
             Section {
                 TextField("Address", text: $url, prompt: Text("http://homeassistant.local:8123"))
-                LabeledContent("Status", value: status)
-            }
-            Section {
                 LabeledContent("Token") {
                     SecureField("Token", text: $newToken, prompt: Text("Long-lived access token"))
                         .labelsHidden().frame(width: 220)
@@ -899,8 +1078,9 @@ struct HomeAssistantSettings: View {
                     .disabled(newToken.isEmpty)
                 }
                 LabeledContent("Keychain item", value: tokenService)
+                LabeledContent("Status", value: status)
             } footer: {
-                Footer("Make a token in Home Assistant under your profile, Security. Revoke it there if this Mac is lost.")
+                Footer("Make a token in Home Assistant under your profile, Security. Revoke it there if this Mac is lost. Home Assistant's speakers are chosen in Settings > Sounds.")
             }
             Section {
                 EntityPicker(title: "Person", none: "Nobody (always treat as home)",
@@ -937,8 +1117,10 @@ struct Footer: View {
     }
 }
 
-/// Page alerts (a Sev 2, say): each theme draws and says its own.
-struct AlertSettingsSection: View {
+// MARK: Page Alerts
+
+/// Page alerts (a Sev 2, say): each theme draws and says its own. Where they're spoken is in Sounds.
+struct PageAlertSettings: View {
     @ObservedObject var model: AppModel
     @AppStorage(Prefs.Key.alertsEnabled) private var enabled = true
     @AppStorage(Prefs.Key.alertSpeak) private var speak = true
@@ -951,17 +1133,66 @@ struct AlertSettingsSection: View {
     @AppStorage(Prefs.Key.pageLabelMode) private var labelMode = "severity"
     @AppStorage(Prefs.Key.aiPageTitles) private var aiTitles = true
     @AppStorage(Prefs.Key.alertSpeakTitle) private var speakTitle = true
+    @AppStorage(Prefs.Key.alertSoundFirst) private var soundFirst = true
 
     var body: some View {
-        Section {
-            Toggle("Show page alerts on the BUSY Bar", isOn: $enabled)
-            Group {
-                Toggle("Say them on the speakers", isOn: $speak)
-                Toggle("Say the page's title", isOn: $speakTitle).disabled(!speak || !fromEmail)
+        Form {
+            Section {
+                Toggle("Show page alerts on the BUSY Bar", isOn: $enabled)
+                Group {
+                    TextField("Label", text: $label, prompt: Text("SEV 2"))
+                    Stepper("Clear after \(minutes) minutes", value: $minutes, in: 5...240, step: 5)
+                    HStack {
+                        if let text = model.alertText { Text(text).font(.callout).foregroundStyle(.red) }
+                        Spacer()
+                        if model.alert != nil { Button("Clear Alert") { model.clearAlert() } }
+                        Button("Test Alert") { model.testAlert() }
+                    }
+                }
+                .disabled(!enabled)
+            } footer: {
+                Footer("An alert takes over the sign until it's cleared here, from its switch, or after the time above. The label shows when an alert doesn't carry its own severity. Test Alert puts one on the sign, and it's spoken as a real one would be.")
+            }
+            Section {
+                LabeledContent("Spoken on") {
+                    if speak { RouteSummary(kind: .alert) } else { Text("Not spoken") }
+                }
+                Toggle("Play the theme's alert sound first", isOn: $soundFirst).disabled(!speak)
+                LabeledContent("Sound", value: AlertClip.describe(theme: model.theme.slug,
+                                                                  folder: model.isDemo ? nil : TourPrefs.soundsFolder))
+                HStack {
+                    Spacer()
+                    Button("Test Page Alert") { model.testPageAlert() }
+                        .help("Plays the alert sound and line now, where Settings > Sounds sends page alerts")
+                }
+            } header: {
+                Text("Sound")
+            } footer: {
+                Footer("The sound plays, then the alert line, on each output Settings > Sounds sends page alerts to, and only when the line is spoken: you're home, not on a call or paused, within the hours, and not during the tour. Sounds/<theme>/alert.wav (or .mp3, .m4a, .aiff) plays instead of the theme's own; the tour uses it too. For the house speakers, On Air puts the sound in Home Assistant's media once, in its onair folder if you've made one, which needs an administrator's token. Test Page Alert plays the sound and the line now, without putting an alert on the sign.")
+            }
+            .disabled(!enabled)
+            Section {
                 Toggle("Watch Outlook for page emails", isOn: $fromEmail)
                 if fromEmail {
-                    TextField("Page email sender contains", text: $sender, prompt: Text("alerts.example.com"))
+                    TextField("Sender contains", text: $sender, prompt: Text("alerts.example.com"))
                     TextField("Sender name contains", text: $senderName, prompt: Text("Optional"))
+                    HStack {
+                        Text(model.pageMailStatus ?? "Not checked yet").font(.callout).foregroundStyle(.secondary)
+                        Spacer()
+                        Button("Check Now") { model.checkPageMail() }
+                    }
+                }
+            } header: {
+                Text("From Outlook email")
+            } footer: {
+                Footer(!fromEmail ? "Uses the Outlook MCP server from Settings > Calendar."
+                       : sender.trimmingCharacters(in: .whitespaces).isEmpty
+                       ? "Page email is off until you enter your paging service's sender: its address, or a part of it such as its domain."
+                       : "On Air checks Outlook every minute, through the MCP server in Settings > Calendar, for mail from a sender that contains the address text or the name above.")
+            }
+            .disabled(!enabled)
+            if fromEmail {
+                Section {
                     Picker("Show on the sign", selection: $labelMode) {
                         Text("Severity only (SEV 2)").tag("severity")
                         Text("Severity and the page's title").tag("title")
@@ -969,51 +1200,42 @@ struct AlertSettingsSection: View {
                     if labelMode == "title" {
                         Toggle("Shorten page titles with Amazon Bedrock", isOn: $aiTitles)
                     }
-                    HStack {
-                        Text(model.pageMailStatus ?? "Not checked yet").font(.callout).foregroundStyle(.secondary)
-                        Spacer()
-                        Button("Check Now") { model.checkPageMail() }
-                    }
+                    Toggle("Say the page's title", isOn: $speakTitle).disabled(!speak)
+                } header: {
+                    Text("Page titles")
+                } footer: {
+                    Footer(titlesFooter)
                 }
+                .disabled(!enabled)
+            }
+            Section {
                 EntityPicker(title: "Home Assistant switch", none: "None", options: switches, selection: $entity)
-                TextField("Label", text: $label, prompt: Text("SEV 2"))
-                Stepper("Clear after \(minutes) minutes", value: $minutes, in: 5...240, step: 5)
                 LabeledContent("Links") {
                     VStack(alignment: .trailing, spacing: 4) {
                         CopyableLink(text: "onair://alert?level=SEV2")
                         CopyableLink(text: "onair://alert/off")
                     }
                 }
-                HStack {
-                    if let text = model.alertText { Text(text).font(.callout).foregroundStyle(.red) }
-                    Spacer()
-                    if model.alert != nil { Button("Clear Alert") { model.clearAlert() } }
-                    Button("Test Alert") { model.testAlert() }
-                }
+            } header: {
+                Text("From Home Assistant and links")
+            } footer: {
+                Footer("The switch turning on raises an alert; Clear Alert turns a helper switch off again. Shortcuts and scripts can open the links.")
             }
             .disabled(!enabled)
-        } header: {
-            Text("Page alerts")
-        } footer: {
-            Footer(alertFooter)
         }
+        .formStyle(.grouped)
     }
 
     private var switches: [HAEntity] {
         model.haEntities.filter { ["input_boolean", "binary_sensor", "switch"].contains($0.domain) }
     }
 
-    private var alertFooter: String {
-        var parts = ["An alert takes over the sign until it's cleared here, from the switch, or after the time above."]
-        if fromEmail {
-            parts.append(sender.trimmingCharacters(in: .whitespaces).isEmpty
-                ? "Page email is off until you enter your paging service's sender: its address, or a part of it such as its domain."
-                : "On Air checks Outlook every minute for your paging service's alert emails: mail from a sender that contains the address text or the name above.")
-        }
+    private var titlesFooter: String {
+        var parts: [String] = []
         if labelMode == "title" {
             parts.append("A page title can name a security issue, and it will be on your sign. It goes to Bedrock in your AWS account when shortening is on.")
         }
-        if speak && speakTitle && fromEmail {
+        if speak && speakTitle {
             parts.append("The title is spoken only when you're home: Home Assistant's text-to-speech gets the sentence (Piper runs on your own server), or the Mac says it itself.")
         } else if labelMode != "title" {
             parts.append("Only the severity leaves this Mac; Home Assistant gets on or off.")

@@ -61,6 +61,57 @@ public struct HomeAssistantClient: Sendable {
         .sorted { $0.label.localizedCaseInsensitiveCompare($1.label) == .orderedAscending }
     }
 
+    /// On Air's folder in Home Assistant's media (Media > My media > onair), and the media root,
+    /// used when that folder hasn't been made: Home Assistant's upload can't make folders.
+    public static let mediaFolder = "media-source://media_source/local/onair"
+    public static let mediaRoot = "media-source://media_source/local/."
+
+    /// Uploads a file to Home Assistant's local media, into `folder` (a media-source link to a
+    /// folder that exists), and returns the file's media-source link for media_player.play_media.
+    /// Home Assistant only lets an administrator's token upload.
+    public func uploadMedia(_ data: Data, filename: String, contentType: String, folder: String) async throws -> String {
+        let boundary = "onair-\(UUID().uuidString)"
+        var req = URLRequest(url: baseURL.appendingPathComponent("api/media_source/local_source/upload"), timeoutInterval: 30)
+        req.httpMethod = "POST"
+        req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        req.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
+        req.httpBody = Self.multipart(boundary: boundary, fields: [("media_content_id", folder)],
+                                      file: (field: "file", filename: filename, contentType: contentType, data: data))
+        let (body, response) = try await URLSession.shared.data(for: req)
+        let code = (response as? HTTPURLResponse)?.statusCode ?? 0
+        guard (200..<300).contains(code) else { throw OnAirError.http(code, String(decoding: body.prefix(160), as: UTF8.self)) }
+        return Self.mediaID(folder: folder, filename: filename)
+    }
+
+    /// The link to `filename` in a media folder: "media-source://media_source/local/onair/x.wav",
+    /// or for the root, "media-source://media_source/local/x.wav".
+    public static func mediaID(folder: String, filename: String) -> String {
+        var base = folder
+        while base.hasSuffix("/.") || base.hasSuffix("/") { base = String(base.dropLast(base.hasSuffix("/.") ? 2 : 1)) }
+        return "\(base)/\(filename)"
+    }
+
+    /// A multipart/form-data body: the text fields, then the file.
+    static func multipart(boundary: String, fields: [(String, String)],
+                          file: (field: String, filename: String, contentType: String, data: Data)) -> Data {
+        var body = Data()
+        func line(_ s: String) { body.append(Data((s + "\r\n").utf8)) }
+        for (name, value) in fields {
+            line("--\(boundary)")
+            line("Content-Disposition: form-data; name=\"\(name)\"")
+            line("")
+            line(value)
+        }
+        line("--\(boundary)")
+        line("Content-Disposition: form-data; name=\"\(file.field)\"; filename=\"\(file.filename)\"")
+        line("Content-Type: \(file.contentType)")
+        line("")
+        body.append(file.data)
+        line("")
+        line("--\(boundary)--")
+        return body
+    }
+
     /// A one-off link to the spoken audio, for previewing a voice on this Mac. Also warms Piper's voice download.
     public func ttsAudioURL(engine: String, message: String, voice: String) async throws -> URL {
         var body: [String: Any] = ["engine_id": engine, "message": message]

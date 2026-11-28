@@ -118,6 +118,7 @@ final class AppModel: ObservableObject {
         if ProcessInfo.processInfo.arguments.contains("--demo") { return }   // screenshots: no network, no loop
         Prefs.importLegacyConfig()
         Prefs.migrateToThemes()
+        Prefs.migrateSoundRoutes()
         pausedUntil = Prefs.pausedUntil
         menuIcon.run(model: self)
         refreshFocusAccess()
@@ -381,7 +382,8 @@ final class AppModel: ObservableObject {
         let chosen = outputs.filter { Prefs.lines(Prefs.Key.macOutputs).contains($0.id) }
         do {
             try await macSpeaker.speak("Zoom call in 3 minutes. Q4 budget review.", voiceID: voice,
-                                       outputs: chosen.isEmpty ? builtIn : chosen)
+                                       outputs: chosen.isEmpty ? builtIn : chosen,
+                                       volume: Float(Prefs.int(Prefs.Key.macVolume)) / 100)
         } catch {
             notice = "Voice preview failed: \(error.localizedDescription)"
         }
@@ -672,7 +674,7 @@ final class AppModel: ObservableObject {
         guard call == nil else { log.info("meeting soon, already on a call: not announcing"); return }
         guard atHome, withinHours(now), pausedUntil == nil else { return }
         let minutes = max(1, Int((left / 60).rounded(.up)))
-        await speak(phrase(for: next, minutes: minutes))
+        await speak(phrase(for: next, minutes: minutes), as: .warning)
         if let ha = homeAssistant() {
             var data: [String: Any] = ["platform": next.platform.rawValue, "minutes": minutes]
             if Prefs.bool(Prefs.Key.shareTitlesWithHA) { data["title"] = titles.best(next.title).display }
@@ -802,10 +804,25 @@ final class AppModel: ObservableObject {
         guard !tourActive, let a = alert, !alertSpoken, Prefs.bool(Prefs.Key.alertsEnabled), Prefs.bool(Prefs.Key.alertSpeak) else { return }
         alertSpoken = true
         guard call == nil, atHome, pausedUntil == nil, withinHours(Date()) else { return }
-        let spokenLevel = a.level.capitalized.replacingOccurrences(of: "Sev", with: "Sev ").replacingOccurrences(of: "  ", with: " ")
+        await speak(alertLine(level: a.level, title: a.title), as: .alert, alert: await alertClip())
+    }
+
+    /// The theme's page-alert sound, when Settings plays it before the line: your file in
+    /// Sounds/<theme>/alert.*, else a built-in theme's own. Nil: the line alone.
+    private func alertClip() async -> AlertClip? {
+        guard Prefs.bool(Prefs.Key.alertSoundFirst) else { return nil }
+        let slug = theme.slug, folder = TourPrefs.soundsFolder
+        let clip = await Task.detached(priority: .userInitiated) { AlertClip.load(theme: slug, folder: folder) }.value
+        if let clip { log.info("alert sound: \(clip.source, privacy: .public), \(String(format: "%.1f", clip.seconds), privacy: .public) s") }
+        return clip
+    }
+
+    /// The theme's alert line, such as "Red alert. Sev 2.", then the page's title when Settings says so.
+    private func alertLine(level: String, title: String?) -> String {
+        let spokenLevel = level.capitalized.replacingOccurrences(of: "Sev", with: "Sev ").replacingOccurrences(of: "  ", with: " ")
         var line = fillTemplate(theme.speech.alert, ["level": spokenLevel])
-        if Prefs.bool(Prefs.Key.alertSpeakTitle), let title = a.title { line += " " + PageMail.spokenTitle(title) }
-        await speak(line)
+        if Prefs.bool(Prefs.Key.alertSpeakTitle), let title { line += " " + PageMail.spokenTitle(title) }
+        return line
     }
 
     var alertText: String? {
@@ -816,52 +833,148 @@ final class AppModel: ObservableObject {
     func testAnnouncement() {
         Task {
             let minutes = Prefs.int(Prefs.Key.announceMinutes)
-            await speak("Test. " + phrase(for: next, minutes: minutes))
+            await speak("Test. " + phrase(for: next, minutes: minutes), as: .warning)
         }
     }
 
-    /// Speaks on every speaker chosen in Settings, at the same time: Home Assistant's (Piper),
-    /// this Mac's outputs, and the BUSY Bar's own speaker (unless `includeBar` is off).
-    func speak(_ text: String, includeBar: Bool = true) async {
-        let speakers = Prefs.speakerList
-        let macIDs = Prefs.lines(Prefs.Key.macOutputs)
-        let onBar = includeBar && Prefs.bool(Prefs.Key.barSpeaker) && barClient() != nil
-        guard !speakers.isEmpty || !macIDs.isEmpty || onBar else {
-            notice = "Choose speakers in Settings > Announcements."
+    /// Test Page Alert (Settings > Page Alerts, and the Page alerts row in Settings > Sounds): the
+    /// theme's alert sound when that's on, then its line, where the row says, without putting an
+    /// alert on the sign (Test Alert does that).
+    func testPageAlert() {
+        Task {
+            await speak("Test. " + alertLine(level: Prefs.string(Prefs.Key.alertLabel), title: nil), as: .alert,
+                        alert: await alertClip())
+        }
+    }
+
+    /// The Test buttons in Settings > Sounds, one per output.
+    func testOutput(_ output: SoundOutput) {
+        let place: String
+        switch output {
+        case .homeAssistant: place = "your house speakers"
+        case .mac: place = "this Mac"
+        case .bar: place = "your BUSY Bar's speaker"
+        }
+        Task { await speak("Test. This is On Air, on \(place).", on: [output]) }
+    }
+
+    /// The outputs that are set up: Home Assistant speakers chosen, Mac outputs chosen, the bar driven.
+    var soundOutputsSetUp: Set<SoundOutput> {
+        var set: Set<SoundOutput> = []
+        if !Prefs.speakerList.isEmpty { set.insert(.homeAssistant) }
+        if !Prefs.lines(Prefs.Key.macOutputs).isEmpty { set.insert(.mac) }
+        // barClient()'s own check, without reading the Keychain.
+        if Prefs.bool(Prefs.Key.barEnabled), !Prefs.string(Prefs.Key.barHost).isEmpty { set.insert(.bar) }
+        return set
+    }
+
+    /// Speaks `text` where Settings > Sounds sends this kind of sound, after `alert`'s sound when given.
+    func speak(_ text: String, as kind: SoundKind, alert: AlertClip? = nil) async {
+        let outputs = Prefs.routing.outputs(for: kind, available: soundOutputsSetUp)
+        guard !outputs.isEmpty else {
+            notice = "Nothing is set to play \(kind.label.lowercased()). Choose where in Settings > Sounds."
             return
         }
-        async let viaBar: String? = onBar ? speakOnBar(text) : nil
+        await speak(text, on: outputs, alert: alert)
+    }
+
+    /// Speaks on the given outputs at the same time: Home Assistant's speakers (Piper), this Mac's
+    /// outputs, and the BUSY Bar's own speaker, each at its own volume. With `alert`, each output
+    /// plays its sound first (AlertSoundTiming): this Mac and the bar as one clip, the house
+    /// speakers as the sound, then the line.
+    func speak(_ text: String, on outputs: Set<SoundOutput>, alert: AlertClip? = nil) async {
+        let speakers = outputs.contains(.homeAssistant) ? Prefs.speakerList : []
+        let macIDs = outputs.contains(.mac) ? Prefs.lines(Prefs.Key.macOutputs) : []
+        let onBar = outputs.contains(.bar)
+        async let viaBar: String? = onBar ? speakOnBar(text, alert: alert) : nil
         var problems: [String] = []
+        if outputs.contains(.homeAssistant), speakers.isEmpty { problems.append("No Home Assistant speakers are chosen") }
+        if outputs.contains(.mac), macIDs.isEmpty { problems.append("No Mac outputs are chosen") }
         let ha = speakers.isEmpty ? nil : homeAssistant()
         if !speakers.isEmpty, ha == nil { problems.append("Home Assistant isn't set up") }
-        let link = HomeAssistantClient.ttsMediaID(engine: Prefs.string(Prefs.Key.ttsEngine), message: text,
-                                                  voice: Prefs.string(Prefs.Key.haVoice))
-        let volume = Prefs.int(Prefs.Key.volume)
-        async let viaHA: String? = Self.playOnHomeAssistant(ha, speakers: speakers, link: link, volume: volume)
+        async let viaHA = speakOnHomeAssistant(ha, speakers: speakers, text: text, alert: alert)
         if !macIDs.isEmpty {
             let targets = AudioOutputs.list().filter { macIDs.contains($0.id) }
             if targets.isEmpty {
                 problems.append("The Mac speakers you chose aren't available")
             } else {
-                do { try await macSpeaker.speak(text, voiceID: Prefs.string(Prefs.Key.macVoice), outputs: targets) }
-                catch { problems.append("Mac: \(error.localizedDescription)") }
+                let voice = Prefs.string(Prefs.Key.macVoice), volume = Float(Prefs.int(Prefs.Key.macVolume)) / 100
+                do {
+                    if let alert {
+                        let speech = await macSpeaker.renderForBar(text, voiceID: voice)
+                        try await macSpeaker.play(pcm: alert.then(speech), outputs: targets, volume: volume)
+                    } else {
+                        try await macSpeaker.speak(text, voiceID: voice, outputs: targets, volume: volume)
+                    }
+                } catch { problems.append("Mac: \(error.localizedDescription)") }
             }
         }
-        if let haProblem = await viaHA { problems.append(haProblem) }
+        let (haProblem, haNote) = await viaHA
+        if let haProblem { problems.append(haProblem) }
         if let barProblem = await viaBar { problems.append(barProblem) }
-        notice = problems.isEmpty ? nil : "Announcement failed. " + problems.joined(separator: ". ")
+        notice = problems.isEmpty ? haNote : "Announcement failed. " + problems.joined(separator: ". ")
+    }
+
+    /// Media links of alert sounds already in Home Assistant's media, by its address and the
+    /// sound's file name, so a sound is uploaded once (per run of On Air).
+    private var alertSoundsInHA: [String: String] = [:]
+
+    /// The house speakers: the alert's sound first, when given, then the line through Home
+    /// Assistant's TTS. If the sound can't be uploaded or played, the line is still spoken, at once.
+    /// Returns a problem (the line failed) and a note (only the sound failed).
+    private func speakOnHomeAssistant(_ ha: HomeAssistantClient?, speakers: [String], text: String,
+                                      alert: AlertClip?) async -> (String?, String?) {
+        guard let ha, !speakers.isEmpty else { return (nil, nil) }
+        let volume = Prefs.int(Prefs.Key.volume)
+        var note: String?
+        if let alert {
+            let key = "\(ha.baseURL.absoluteString)|\(alert.uploadName)"
+            do {
+                let id: String
+                if let known = alertSoundsInHA[key] {
+                    id = known
+                } else {
+                    id = try await Self.uploadAlertSound(alert, to: ha)
+                    alertSoundsInHA[key] = id
+                    log.info("home assistant: uploaded \(alert.uploadName, privacy: .public)")
+                }
+                if let problem = await Self.playOnHomeAssistant(ha, speakers: speakers, link: id, volume: volume) {
+                    alertSoundsInHA[key] = nil   // gone from Home Assistant's media, say: upload again next time
+                    throw OnAirError.badReply(problem)
+                }
+                let wait = AlertSoundTiming(.homeAssistant, soundSeconds: alert.seconds).voiceAt
+                try? await Task.sleep(nanoseconds: UInt64(wait * 1_000_000_000))
+            } catch {
+                log.error("home assistant alert sound: \(error.localizedDescription, privacy: .public)")
+                note = "The house speakers didn't play the alert sound (\(error.localizedDescription)). Uploading it to Home Assistant's media needs an administrator's token. The line was still spoken."
+            }
+        }
+        let link = HomeAssistantClient.ttsMediaID(engine: Prefs.string(Prefs.Key.ttsEngine), message: text,
+                                                  voice: Prefs.string(Prefs.Key.haVoice))
+        return (await Self.playOnHomeAssistant(ha, speakers: speakers, link: link, volume: volume), note)
+    }
+
+    /// Puts the sound in Home Assistant's media, in its onair folder if you've made one, else at the top.
+    nonisolated private static func uploadAlertSound(_ alert: AlertClip, to ha: HomeAssistantClient) async throws -> String {
+        let wav = BarSound.wav(alert.pcm), name = alert.uploadName
+        do {
+            return try await ha.uploadMedia(wav, filename: name, contentType: "audio/wav", folder: HomeAssistantClient.mediaFolder)
+        } catch {
+            return try await ha.uploadMedia(wav, filename: name, contentType: "audio/wav", folder: HomeAssistantClient.mediaRoot)
+        }
     }
 
     /// Its own synthesizer, so the bar's copy renders while the Mac's outputs play.
     private let barSynth = MacSpeaker()
     private var barSoundName = "speech-b.wav"
 
-    /// Says `text` on the BUSY Bar's speaker, in Home Assistant's voice (Piper) or this Mac's.
-    /// Two file names in turn, so a new clip never overwrites one that's playing.
-    func speakOnBar(_ text: String) async -> String? {
+    /// Says `text` on the BUSY Bar's speaker, in Home Assistant's voice (Piper) or this Mac's,
+    /// after `alert`'s sound in the same clip when given. Two file names in turn, so a new clip
+    /// never overwrites one that's playing.
+    func speakOnBar(_ text: String, alert: AlertClip? = nil) async -> String? {
         guard let bar = barClient() else { return "BUSY Bar: turn on Drive my BUSY Bar in Settings > BUSY Bar" }
         do {
-            let pcm: Data
+            var pcm: Data
             if Prefs.string(Prefs.Key.barVoice) != "mac", let ha = homeAssistant() {
                 let url = try await ha.ttsAudioURL(engine: Prefs.string(Prefs.Key.ttsEngine), message: text,
                                                    voice: Prefs.string(Prefs.Key.haVoice))
@@ -876,6 +989,7 @@ final class AppModel: ObservableObject {
                 pcm = await barSynth.renderForBar(text, voiceID: Prefs.string(Prefs.Key.macVoice))
             }
             guard !pcm.isEmpty else { return "BUSY Bar: no speech audio" }
+            if let alert { pcm = alert.then(pcm) }
             barSoundName = barSoundName == "speech-a.wav" ? "speech-b.wav" : "speech-a.wav"
             try await bar.uploadAsset(barSoundName, data: pcm)
             try await bar.setVolume(Prefs.int(Prefs.Key.barVolume))
@@ -886,11 +1000,6 @@ final class AppModel: ObservableObject {
             log.error("bar sound: \(error.localizedDescription, privacy: .public)")
             return "BUSY Bar: \(error.localizedDescription)"
         }
-    }
-
-    /// The Test button in Settings > Announcements > BUSY Bar.
-    func testBarSpeaker() {
-        Task { notice = await speakOnBar("Test. This is On Air, on your BUSY Bar's speaker.").map { "Announcement failed. " + $0 } }
     }
 
     nonisolated private static func playOnHomeAssistant(_ ha: HomeAssistantClient?, speakers: [String], link: String,

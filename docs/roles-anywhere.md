@@ -12,7 +12,7 @@ Roles Anywhere is the safer choice for a Mac that runs all day. No long-lived ke
 
 ## Set it up from the app
 
-Settings > Calendar > Titles > AWS credentials > IAM Roles Anywhere > **Set Up…**
+Settings > Calendar > Amazon Bedrock > AWS credentials > IAM Roles Anywhere > **Set Up…**
 
 1. Pick any AWS CLI profile (every profile `aws configure list-profiles` shows, with its
    account number when `~/.aws/config` names one). The role goes in that profile's account,
@@ -75,7 +75,7 @@ and the [credential helper downloads and checksums](https://docs.aws.amazon.com/
 
 ## Choosing a model
 
-Settings > Calendar > Titles > **Model** lists the text models in the Region by name, read
+Settings > Calendar > Amazon Bedrock > **Model** lists the text models in the Region by name, read
 from Bedrock: Anthropic, then Amazon, then every other provider, each newest first, through
 an inference profile (US, EU, Global) or on demand in the Region. A model Bedrock marks as
 legacy shows its retirement date. Models that need a video or speech, not text, are left out. **Automatic** is the default: the newest Claude Haiku that

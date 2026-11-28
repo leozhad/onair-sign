@@ -1,4 +1,5 @@
 import Foundation
+import OnAirCore
 
 /// UserDefaults keys and defaults. Views bind to these with @AppStorage.
 enum Prefs {
@@ -28,7 +29,13 @@ enum Prefs {
         /// Mac-off mode: keep the bar's On Air Home app fed with a heartbeat and the next meetings.
         static let macOffMode = "macOffMode"
         /// Announcements on the BUSY Bar's own speaker: on or off, whose voice ("ha" or "mac"), volume.
+        /// `barSpeaker` is the old single switch; since Settings > Sounds, SoundRouting's switches
+        /// decide (it's kept so an older On Air still finds it).
         static let barSpeaker = "barSpeaker", barVoice = "barVoice", barVolume = "barVolume"
+        /// Announcements on this Mac's outputs: 5 to 100, where 100 is the voice's full level.
+        static let macVolume = "macVolume"
+        /// Page alerts: play the theme's alert sound before the spoken line (default on).
+        static let alertSoundFirst = AlertClip.settingKey
         static let updateAutoCheck = "updateAutoCheck", updateCheckedAt = "updateCheckedAt", updateSkipped = "updateSkipped"
         /// Set when On Air's own Set Up made the Roles Anywhere stack, so it can offer Remove.
         static let raStack = "rolesAnywhereStack", raRegion = "rolesAnywhereRegion", raAdminProfile = "rolesAnywhereAdminProfile"
@@ -117,6 +124,7 @@ enum Prefs {
         Key.barSpeaker: false,
         Key.barVoice: "ha",
         Key.barVolume: 40,
+        Key.macVolume: 100,
         Key.updateAutoCheck: true,
         Key.updateCheckedAt: 0.0,
         Key.updateSkipped: "",
@@ -144,7 +152,16 @@ enum Prefs {
     }
 
     static func register() {
-        UserDefaults.standard.register(defaults: defaults)
+        let all = defaults.merging(SoundRouting.registered) { mine, _ in mine }.merging(AlertClip.registered) { mine, _ in mine }
+        UserDefaults.standard.register(defaults: all)
+    }
+
+    /// Where each kind of sound plays (Settings > Sounds).
+    static var routing: SoundRouting { SoundRouting(d) }
+
+    /// Once: the old BUSY Bar speaker switch becomes the bar's switch for warnings and page alerts.
+    static func migrateSoundRoutes() {
+        SoundRouting.migrate(d, barSpeakerKey: Key.barSpeaker)
     }
 
     static var d: UserDefaults { .standard }
@@ -196,6 +213,27 @@ enum Prefs {
             if let on = cal["enabled"] as? Bool { d.set(on, forKey: Key.calendarEnabled) }
             if let cmd = cal["command"] as? [String] { d.set(cmd.joined(separator: " "), forKey: Key.calendarCommand) }
             if let tool = cal["tool"] as? String { d.set(tool, forKey: Key.calendarTool) }
+        }
+    }
+}
+
+/// Names for Settings > Sounds and its messages.
+extension SoundKind {
+    var label: String {
+        switch self {
+        case .warning: return "Meeting warnings"
+        case .alert: return "Page alerts"
+        case .tour: return "The tour"
+        }
+    }
+}
+
+extension SoundOutput {
+    var label: String {
+        switch self {
+        case .homeAssistant: return "House speakers"
+        case .mac: return "This Mac"
+        case .bar: return "BUSY Bar"
         }
     }
 }

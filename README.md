@@ -56,13 +56,13 @@ left square, with a red rim on a call and a blinking amber rim just before one.
 
 Settings:
 
-| General | Calendar | Announcements |
-|---|---|---|
-| ![General settings](docs/screenshots/settings-general.png) | ![Calendar settings](docs/screenshots/settings-calendar.png) | ![Announcement settings](docs/screenshots/settings-announcements.png) |
-
-| BUSY Bar | Theme | Focus | Home Assistant |
+| General | BUSY Bar | Home Assistant | Calendar |
 |---|---|---|---|
-| ![BUSY Bar settings](docs/screenshots/settings-busybar.png) | ![Theme settings](docs/screenshots/settings-theme.png) | ![Focus settings](docs/screenshots/settings-focus.png) | ![Home Assistant settings](docs/screenshots/settings-homeassistant.png) |
+| ![General settings](docs/screenshots/settings-general.png) | ![BUSY Bar settings](docs/screenshots/settings-busybar.png) | ![Home Assistant settings](docs/screenshots/settings-homeassistant.png) | ![Calendar settings](docs/screenshots/settings-calendar.png) |
+
+| Focus | Page Alerts | Sounds | Theme |
+|---|---|---|---|
+| ![Focus settings](docs/screenshots/settings-focus.png) | ![Page alert settings](docs/screenshots/settings-pagealerts.png) | ![Sound settings](docs/screenshots/settings-sounds.png) | ![Theme settings](docs/screenshots/settings-theme.png) |
 
 | Folder | What's in it |
 |---|---|
@@ -85,8 +85,8 @@ scripts/push.sh                  # pushes while keeping the repo public (see Rel
 
 Click the menu bar icon for a live view of the BUSY Bar's screen (read from the device
 while the window is open, or a preview when it isn't connected), status, Pause, a test
-announcement and Settings. Settings has tabs for General, Calendar, Announcements,
-BUSY Bar, Focus and Home Assistant.
+announcement and Settings. Settings has tabs for General, BUSY Bar, Home Assistant,
+Calendar, Focus, Page Alerts, Sounds and Theme.
 
 | Setting | Choices |
 |---|---|
@@ -100,9 +100,11 @@ BUSY Bar, Focus and Home Assistant.
 | Locked at home | On the power adapter, On Air keeps the Mac from idle sleep while you're home, so a locked Mac shows the same screens. On battery or with the lid closed it sleeps, and the bar shows the theme's idle screen. |
 | Updates | Checks GitHub Releases once a day (or Check for Updates…), and installs a new version only if it's signed by the same developer. |
 | BUSY Bar | `10.0.4.20` over USB, or its Wi-Fi name or address, with the bar's HTTP access key in Keychain (`busybar-access-key`). macOS only lets apps use plain http with an IP address, so On Air looks up a Wi-Fi name and uses its address, only when it's on your own network. Tested on firmware 1.5.1 (API 27.16.0); firmware 1.0.2 can't play On Air's moving screens. |
+| Sounds | One table: a row for each kind of sound (meeting warnings, page alerts, the tour's house-speaker demo) and a box for each output (house speakers, this Mac, the BUSY Bar), with each output's volume and Test button. A kind plays at once on every output ticked in its row. The tour's narration always plays on the bar. |
+| Page alert sound | On by default (Settings > Page Alerts > Sound). Before the spoken alert, each output plays the theme's alert sound: your `Sounds/<theme>/alert.*` file, else the built-in theme's synthesized one. The bar and the Mac play the sound and the line as one clip; the house speakers play the sound from Home Assistant's media (uploaded once per sound, into an `onair` folder if you've made one, which needs an administrator's token), then the line about 1.5 s after it ends. If the upload or play fails, the line is still spoken. |
 | Home Assistant speakers | Media players, the TTS engine and the Piper voice, picked from lists. Preview plays on the Mac. A new Piper voice downloads on first use. |
-| This Mac | Built-in or plugged-in outputs and a macOS voice. macOS lists an AirPlay speaker only while the Mac is already playing to it. |
-| BUSY Bar speaker | The bar's own speaker, in Home Assistant's Piper voice or the Mac's, at its own volume. On Air sends the speech as 16-bit mono PCM at 44.1 kHz and plays it with `/api/audio/play`. Every chosen speaker (Home Assistant, Mac, bar) plays at once. |
+| This Mac | Built-in or plugged-in outputs and a macOS voice, at its own volume. macOS lists an AirPlay speaker only while the Mac is already playing to it. |
+| BUSY Bar speaker | The bar's own speaker, in Home Assistant's Piper voice or the Mac's, at its own volume; the tour has its own. On Air sends the speech as 16-bit mono PCM at 44.1 kHz and plays it with `/api/audio/play`. |
 | Menu bar icon | Mini BUSY Bar, sign icon, or a plain symbol. Still when Reduce Motion is on. |
 
 Links the app handles: `onair://focus/on?name=Do%20Not%20Disturb`, `onair://focus/off`,
@@ -129,7 +131,7 @@ WAV, MP3, M4A or AIFF; anything missing uses the tour's built-in, synthesized so
 
 | File | Plays | Longest |
 |---|---|---|
-| `<theme>/alert.wav` | instead of that theme's page-alert sound | 6 s |
+| `<theme>/alert.wav` | instead of that theme's page-alert sound, in the tour and before every spoken page alert | 6 s |
 | `<theme>/intro.wav` | at the line that presents the theme (TNG: the Themes line), then the narration | 14 s |
 | `<theme>/intro.json` | optional `{"leadIn": 0.45, "voiceAt": 5.8, "duck": 0.35}`: seconds of silence before the intro (up to 5 s), to line it up with the screen's animation; where in the intro the narration starts, over it (without it, the narration follows the intro); and the intro's level under the voice (0 to 1) | |
 | `tng/transporter.wav` | for the beam-out; the screen's sparkle runs as long | 6 s |

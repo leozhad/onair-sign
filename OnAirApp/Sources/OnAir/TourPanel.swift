@@ -101,12 +101,7 @@ enum PanelSound {
                 pcm.append(Data(bytes: &s, count: 2))
             }
         }
-        var wav = Data("RIFF".utf8)
-        func u32(_ v: Int) { var x = UInt32(v).littleEndian; wav.append(Data(bytes: &x, count: 4)) }
-        func u16(_ v: Int) { var x = UInt16(v).littleEndian; wav.append(Data(bytes: &x, count: 2)) }
-        u32(36 + pcm.count); wav.append(Data("WAVEfmt ".utf8)); u32(16); u16(1); u16(1); u32(44_100); u32(88_200); u16(2); u16(16)
-        wav.append(Data("data".utf8)); u32(pcm.count); wav.append(pcm)
-        guard let player = try? AVAudioPlayer(data: wav) else { return }
+        guard let player = try? AVAudioPlayer(data: BarSound.wav(pcm)) else { return }
         players.removeAll { !$0.isPlaying }
         players.append(player)
         player.play()

@@ -155,12 +155,33 @@ public final class MacSpeaker: @unchecked Sendable {
             }
     }
 
-    /// Renders the speech to buffers first, then plays them on every output at once.
-    public func speak(_ text: String, voiceID: String, outputs: [AudioOutput]) async throws {
+    /// Renders the speech to buffers first, then plays them on every output at once, at `volume`
+    /// (0 to 1, where 1 is the voice's full level; the Mac's own volume still applies).
+    public func speak(_ text: String, voiceID: String, outputs: [AudioOutput], volume: Float = 1) async throws {
         guard !outputs.isEmpty else { return }
         let buffers = await render(text, voiceID: voiceID)
         guard let format = buffers.first?.format else { throw OnAirError.badReply("no speech audio") }
+        try await play(buffers, format: format, outputs: outputs, volume: volume)
+    }
 
+    /// Plays a clip in the bar's PCM (BarSound: 16-bit mono, 44.1 kHz) on every output at once,
+    /// such as a page alert's sound mixed with its line.
+    public func play(pcm: Data, outputs: [AudioOutput], volume: Float = 1) async throws {
+        guard !outputs.isEmpty else { return }
+        let frames = pcm.count / 2
+        guard frames > 0,
+              let format = AVAudioFormat(standardFormatWithSampleRate: BarSound.sampleRate, channels: 1),
+              let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(frames)),
+              let out = buffer.floatChannelData?[0] else { throw OnAirError.badReply("no audio to play") }
+        buffer.frameLength = AVAudioFrameCount(frames)
+        pcm.withUnsafeBytes { raw in
+            for (i, s) in raw.bindMemory(to: Int16.self).enumerated() { out[i] = Float(Int16(littleEndian: s)) / 32767 }
+        }
+        try await play([buffer], format: format, outputs: outputs, volume: volume)
+    }
+
+    /// Plays buffers on every output at once.
+    private func play(_ buffers: [AVAudioPCMBuffer], format: AVAudioFormat, outputs: [AudioOutput], volume: Float) async throws {
         // AirPlay receivers share one Core Audio device: point it at all of them, then put it back.
         var restore: [(AudioObjectID, [UInt32])] = []
         let airplay = Dictionary(grouping: outputs.filter { $0.dataSource != nil }, by: \.deviceUID)
@@ -177,7 +198,9 @@ public final class MacSpeaker: @unchecked Sendable {
             for uid in devices {
                 guard let device = AudioOutputs.deviceID(uid: uid) else { continue }
                 let isAirPlay = airplay[uid] != nil
-                group.addTask { try await self.play(buffers, format: format, on: device, leadIn: isAirPlay ? 0.8 : 0.1) }
+                group.addTask {
+                    try await self.play(buffers, format: format, on: device, leadIn: isAirPlay ? 0.8 : 0.1, volume: volume)
+                }
             }
             try await group.waitForAll()
         }
@@ -225,7 +248,7 @@ public final class MacSpeaker: @unchecked Sendable {
     }
 
     private func play(_ buffers: [AVAudioPCMBuffer], format: AVAudioFormat, on device: AudioObjectID,
-                      leadIn: TimeInterval) async throws {
+                      leadIn: TimeInterval, volume: Float) async throws {
         let engine = AVAudioEngine()
         guard let unit = engine.outputNode.audioUnit else { throw OnAirError.badReply("no output unit") }
         var id = device
@@ -233,6 +256,7 @@ public final class MacSpeaker: @unchecked Sendable {
                                           &id, UInt32(MemoryLayout<AudioObjectID>.size))
         guard status == noErr else { throw OnAirError.badReply("can't use that output (\(status))") }
         let player = AVAudioPlayerNode()
+        player.volume = min(1, max(0, volume))
         engine.attach(player)
         engine.connect(player, to: engine.mainMixerNode, format: format)
         try engine.start()

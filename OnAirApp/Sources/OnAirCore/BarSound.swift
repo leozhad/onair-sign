@@ -44,6 +44,18 @@ public enum BarSound {
         return pcm(from: [buffer])
     }
 
+    /// The bar's PCM as a WAV file (a 44-byte header in front), for players that need one, such
+    /// as Home Assistant's media folder.
+    public static func wav(_ pcm: Data) -> Data {
+        var wav = Data("RIFF".utf8)
+        func u32(_ v: Int) { var x = UInt32(v).littleEndian; wav.append(Data(bytes: &x, count: 4)) }
+        func u16(_ v: Int) { var x = UInt16(v).littleEndian; wav.append(Data(bytes: &x, count: 2)) }
+        let rate = Int(sampleRate)
+        u32(36 + pcm.count); wav.append(Data("WAVEfmt ".utf8)); u32(16); u16(1); u16(1); u32(rate); u32(rate * 2); u16(2); u16(16)
+        wav.append(Data("data".utf8)); u32(pcm.count); wav.append(pcm)
+        return wav
+    }
+
     /// How long a PCM clip plays, in seconds.
     public static func seconds(_ pcm: Data) -> Double { Double(pcm.count / 2) / sampleRate }
 }
