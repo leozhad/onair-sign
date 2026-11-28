@@ -6,7 +6,7 @@ one in any editor. The format follows Kiro Crew's theme packs: a folder with a `
 manifest (`slug`, `name`, `emoji`, `formatVersion`), named colours, and credits that say who
 owns what.
 
-![The four built-in themes: idle, on a call, 3 minutes before, Do Not Disturb, page alert](screenshots/themes.png)
+![The five built-in themes: idle, next meeting, on a call, Do Not Disturb, page alert](screenshots/themes.png)
 
 | Theme | Idle screen | Page alert | Do Not Disturb icon |
 |---|---|---|---|
@@ -41,6 +41,15 @@ The app badges keep each app's glyph and name, so the app on a call stays recogn
 
 The idle screen is also the away screen: when Home Assistant says you're away, and (without the
 clock) what the bar keeps when the Mac sleeps. Pause leaves the bar blank in every theme.
+
+Every screen of each theme, both turns or two moments of each, with made-up meetings and a
+made-up flight:
+
+| | |
+|---|---|
+| ![Every TNG screen](screenshots/theme-tng-screens.png) | ![Every Matrix screen](screenshots/theme-matrix-screens.png) |
+| ![Every Klingon screen](screenshots/theme-klingon-screens.png) | ![Every James Bond screen](screenshots/theme-bond-screens.png) |
+| ![Every Borg screen](screenshots/theme-borg-screens.png) | |
 
 The Matrix, Klingon, Bond and Borg themes also recolour the app badges (Zoom, Teams and the rest)
 while keeping each app's glyph; TNG, Klingon, Bond and Borg reshape them (an LCARS pill with the
@@ -219,11 +228,8 @@ readable.
 ## Page alerts
 
 Settings > Page Alerts turns them on or off, and Settings > Sounds picks where they're spoken.
-Before the spoken line, each of those outputs plays the theme's alert sound (Settings > Page
-Alerts > Sound, on by default): your `Sounds/<theme>/alert.wav` (or .mp3, .m4a, .aiff) if you've
-added one, else the built-in theme's synthesized sound, the same one the tour plays. A theme of
-yours without a file has no sound, only the line. **Test Page Alert** plays the sound and the
-line without putting an alert on the sign. An alert takes over the sign (it
+Before the spoken line, each of those outputs plays the theme's alert sound (see
+[Sounds](sounds.md#page-alert-sound)). An alert takes over the sign (it
 still goes blank when you're away) until it's cleared in the menu, from the switch, or after
 the time limit. It's raised by:
 

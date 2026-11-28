@@ -7,7 +7,7 @@
 #
 # Every release updates the docs: it stops unless CHANGELOG.md has a section for this version and
 # README.md says it was reviewed for it (a "<!-- readme-reviewed: X.Y.Z -->" line, changed once the
-# README, its screenshots included, matches the release).
+# README, its screenshots and the architecture diagram match the release).
 #
 # Notarizes and staples the app with notarytool profile "onair-notary" (or $ONAIR_NOTARY_PROFILE),
 # which scripts/notary-setup.sh saves. If the keychain can't give it (lost, or locked while the
@@ -40,7 +40,7 @@ awk -v v="$VERSION" '
 ' "$CHANGELOG" 2>/dev/null | sed -e '/./,$!d' > "$NOTES" || true
 [ -s "$NOTES" ] || { echo "Add a \"## [$VERSION] - $(date +%Y-%m-%d)\" section to CHANGELOG.md first." >&2; exit 1; }
 grep -q "<!-- readme-reviewed: $VERSION -->" "$REPO_ROOT/README.md" || {
-  echo "Review README.md (and its screenshots) for $VERSION, then set its <!-- readme-reviewed: $VERSION --> line." >&2; exit 1; }
+  echo "Review README.md, its screenshots and the architecture diagram (docs/diagrams) for $VERSION, then set its <!-- readme-reviewed: $VERSION --> line." >&2; exit 1; }
 
 ONAIR_VERSION="$VERSION" scripts/build-app.sh
 APP="build/On Air.app"
