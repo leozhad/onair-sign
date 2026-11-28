@@ -142,7 +142,12 @@ readable.
 
 ## Page alerts
 
-Settings > Page Alerts turns them on or off, and Settings > Sounds picks where they're spoken. An alert takes over the sign (it
+Settings > Page Alerts turns them on or off, and Settings > Sounds picks where they're spoken.
+Before the spoken line, each of those outputs plays the theme's alert sound (Settings > Page
+Alerts > Sound, on by default): your `Sounds/<theme>/alert.wav` (or .mp3, .m4a, .aiff) if you've
+added one, else the built-in theme's synthesized sound, the same one the tour plays. A theme of
+yours without a file has no sound, only the line. **Test Page Alert** plays the sound and the
+line without putting an alert on the sign. An alert takes over the sign (it
 still goes blank when you're away) until it's cleared in the menu, from the switch, or after
 the time limit. It's raised by:
 
