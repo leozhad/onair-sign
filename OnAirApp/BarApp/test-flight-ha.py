@@ -390,7 +390,9 @@ def a_whole_flight():
     assert max(t for t, _ in ha.calls) <= tl.IN + 3600, "nothing after the hour at the gate"
     assert max(t for t, _ in ha.calls) > tl.IN + 3600 - 900, "but polls until then"
 
-    # flight.json at each phase.
+    # flight.json at each phase. The first comes from the airport's schedule, which pads the type.
+    f = flights(ha)[0][1]
+    assert (f["type"], f["tname"], f["id"]) == ("E145", "EMBRAER 145", "ZZ1012"), f
     f = last_before(ha, DEP - 7200)
     assert (f["st"], f["id"], f["route"], f["gate"], f["tname"], f["dly"]) == ("scheduled", "ZZ1012", "SEA-SFO", "N12", "EMBRAER 145", 0), f
     assert f["so"] == DEP and f["v"] == 1 and f["stale"] is False and f["t"] <= DEP - 7200

@@ -224,20 +224,22 @@ script:
               {%- set pct = f.get('progress_percent') | int(0) -%}
               {%- set mi = f.get('route_distance') | int(0) -%}
               {%- set flown = (mi * pct / 100) | round | int -%}
-              {%- set code = f.get('aircraft_type') or '' -%}
-              {%- set orig = (f.get('origin') or {}).get('code_iata') or trip.orig -%}
-              {%- set dest = (f.get('destination') or {}).get('code_iata') or trip.dest -%}
+              {#- AeroAPI pads some strings: the airport lists give "E135 ". -#}
+              {%- set code = (f.get('aircraft_type') or '') | string | trim | upper -%}
+              {%- set orig = ((f.get('origin') or {}).get('code_iata') or trip.orig) | string | trim -%}
+              {%- set dest = ((f.get('destination') or {}).get('code_iata') or trip.dest) | string | trim -%}
               {{ dict(d, **{
                 'v': 1, 't': now_ts, 'stale': false,
-                'id': f.get('ident_iata') or f.get('ident') or (trip.al ~ trip.num),
+                'id': (f.get('ident_iata') or f.get('ident') or (trip.al ~ trip.num)) | string | trim,
                 'from': orig, 'to': dest, 'route': orig ~ '-' ~ dest, 'st': st,
                 'dly': ((f.get('departure_delay') or 0) | int(0) / 60) | round | int,
                 'adly': ((f.get('arrival_delay') or 0) | int(0) / 60) | round | int,
                 'pct': pct, 'alt': alt, 'mph': mph, 'hdg': hdg,
-                'type': code, 'tname': types.get(code, code), 'reg': f.get('registration') or '',
-                'gate': f.get('gate_origin') or '', 'term': f.get('terminal_origin') or '',
-                'agate': f.get('gate_destination') or '', 'aterm': f.get('terminal_destination') or '',
-                'bag': f.get('baggage_claim') or '',
+                'type': code, 'tname': types.get(code, code), 'reg': (f.get('registration') or '') | string | trim,
+                'gate': (f.get('gate_origin') or '') | string | trim, 'term': (f.get('terminal_origin') or '') | string | trim,
+                'agate': (f.get('gate_destination') or '') | string | trim,
+                'aterm': (f.get('terminal_destination') or '') | string | trim,
+                'bag': (f.get('baggage_claim') or '') | string | trim,
                 'mi': mi, 'flown': flown, 'togo': [mi - flown, 0] | max}) }}
             {%- elif step in ['poll', 'air'] and old.flight is defined and old.flight is mapping -%}
               {{ dict(old.flight, stale=true) }}
