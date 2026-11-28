@@ -34,6 +34,8 @@ enum Prefs {
         static let barSpeaker = "barSpeaker", barVoice = "barVoice", barVolume = "barVolume"
         /// Announcements on this Mac's outputs: 5 to 100, where 100 is the voice's full level.
         static let macVolume = "macVolume"
+        /// Page alerts: play the theme's alert sound before the spoken line (default on).
+        static let alertSoundFirst = AlertClip.settingKey
         static let updateAutoCheck = "updateAutoCheck", updateCheckedAt = "updateCheckedAt", updateSkipped = "updateSkipped"
         /// Set when On Air's own Set Up made the Roles Anywhere stack, so it can offer Remove.
         static let raStack = "rolesAnywhereStack", raRegion = "rolesAnywhereRegion", raAdminProfile = "rolesAnywhereAdminProfile"
@@ -150,7 +152,8 @@ enum Prefs {
     }
 
     static func register() {
-        UserDefaults.standard.register(defaults: defaults.merging(SoundRouting.registered) { mine, _ in mine })
+        let all = defaults.merging(SoundRouting.registered) { mine, _ in mine }.merging(AlertClip.registered) { mine, _ in mine }
+        UserDefaults.standard.register(defaults: all)
     }
 
     /// Where each kind of sound plays (Settings > Sounds).

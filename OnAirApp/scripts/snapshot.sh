@@ -19,7 +19,7 @@ rm -rf "$OUT"
   -signingHelper /usr/local/bin/aws_signing_helper -barEnabled YES -barHost busybar.local \
   -themeSlug tng -alertsEnabled YES -alertLabel "SEV 2" -alertEntity input_boolean.page_alert -tourAudience me \
   -macOffMode '<false/>' -awayIdle '<true/>' -nextWindowHours '<integer>12</integer>' \
-  -announce '<true/>' -alertSpeak '<true/>' -barVoice ha \
+  -announce '<true/>' -alertSpeak '<true/>' -alertSoundFirst '<true/>' -barVoice ha \
   -volume '<integer>35</integer>' -macVolume '<integer>80</integer>' -barVolume '<integer>40</integer>' \
   -tourVolume '<integer>100</integer>' \
   -soundWarningBar '<true/>' -soundAlertBar '<true/>' -soundAlertMac '<false/>' -soundTourMac '<false/>'

@@ -33,7 +33,7 @@ enum Snapshot {
             ("homeassistant", AnyView(HomeAssistantSettings(model: model)), 640),
             ("calendar", AnyView(CalendarSettings(model: model)), 1240),
             ("focus", AnyView(FocusSettings(model: model)), 820),
-            ("pagealerts", AnyView(PageAlertSettings(model: model)), 1000),
+            ("pagealerts", AnyView(PageAlertSettings(model: model)), 1400),
             ("sounds", AnyView(SoundSettings(model: model)), 1240),
             ("theme", AnyView(ThemeSettings(model: model)), 1000),
         ]

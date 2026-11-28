@@ -109,7 +109,7 @@ struct TourSettingsSection: View {
             }
             DisclosureGroup("Your own sounds") {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("Add sound files to Sounds/<theme>, such as Sounds/tng: alert.wav plays instead of that theme's alert, intro.wav plays when the tour presents the theme (an intro.json such as {\"leadIn\": 0.5, \"voiceAt\": 5.8, \"duck\": 0.35} waits first, starts the voice over the sound, and lowers the sound under it), and tng/transporter.wav plays for the beam-out. MP3, M4A and AIFF work too. The Sounds folder is in ~/Library/Application Support/On Air.")
+                    Text("Add sound files to Sounds/<theme>, such as Sounds/tng: alert.wav plays instead of that theme's alert, in the tour and before spoken page alerts, intro.wav plays when the tour presents the theme (an intro.json such as {\"leadIn\": 0.5, \"voiceAt\": 5.8, \"duck\": 0.35} waits first, starts the voice over the sound, and lowers the sound under it), and tng/transporter.wav plays for the beam-out. MP3, M4A and AIFF work too. The Sounds folder is in ~/Library/Application Support/On Air.")
                         .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     Button("Open Sounds Folder") { Self.openSoundsFolder() }
                         .help("Add your own alert and beam-out sounds")

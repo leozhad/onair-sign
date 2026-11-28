@@ -370,7 +370,9 @@ struct SoundSettings: View {
                             .disabled(!alertsEnabled)
                             .help(alertsEnabled ? "Say page alerts out loud" : "Page alerts are off in Settings > Page Alerts")
                         routeBoxes(.alert, rowOn: alertSpeak && alertsEnabled)
-                        PlayButton(help: "Play the theme's alert line where this row says") { model.testAlertSound() }
+                        PlayButton(help: "Test page alert: the theme's alert sound, then its line, where this row says") {
+                            model.testPageAlert()
+                        }
                     }
                     GridRow {
                         Text("The tour").padding(.leading, 20)
@@ -1131,6 +1133,7 @@ struct PageAlertSettings: View {
     @AppStorage(Prefs.Key.pageLabelMode) private var labelMode = "severity"
     @AppStorage(Prefs.Key.aiPageTitles) private var aiTitles = true
     @AppStorage(Prefs.Key.alertSpeakTitle) private var speakTitle = true
+    @AppStorage(Prefs.Key.alertSoundFirst) private var soundFirst = true
 
     var body: some View {
         Form {
@@ -1139,9 +1142,6 @@ struct PageAlertSettings: View {
                 Group {
                     TextField("Label", text: $label, prompt: Text("SEV 2"))
                     Stepper("Clear after \(minutes) minutes", value: $minutes, in: 5...240, step: 5)
-                    LabeledContent("Spoken on") {
-                        if speak { RouteSummary(kind: .alert) } else { Text("Not spoken") }
-                    }
                     HStack {
                         if let text = model.alertText { Text(text).font(.callout).foregroundStyle(.red) }
                         Spacer()
@@ -1151,8 +1151,26 @@ struct PageAlertSettings: View {
                 }
                 .disabled(!enabled)
             } footer: {
-                Footer("An alert takes over the sign until it's cleared here, from its switch, or after the time above. The label shows when an alert doesn't carry its own severity. Settings > Sounds picks where alerts are spoken.")
+                Footer("An alert takes over the sign until it's cleared here, from its switch, or after the time above. The label shows when an alert doesn't carry its own severity. Test Alert puts one on the sign, and it's spoken as a real one would be.")
             }
+            Section {
+                LabeledContent("Spoken on") {
+                    if speak { RouteSummary(kind: .alert) } else { Text("Not spoken") }
+                }
+                Toggle("Play the theme's alert sound first", isOn: $soundFirst).disabled(!speak)
+                LabeledContent("Sound", value: AlertClip.describe(theme: model.theme.slug,
+                                                                  folder: model.isDemo ? nil : TourPrefs.soundsFolder))
+                HStack {
+                    Spacer()
+                    Button("Test Page Alert") { model.testPageAlert() }
+                        .help("Plays the alert sound and line now, where Settings > Sounds sends page alerts")
+                }
+            } header: {
+                Text("Sound")
+            } footer: {
+                Footer("The sound plays, then the alert line, on each output Settings > Sounds sends page alerts to, and only when the line is spoken: you're home, not on a call or paused, within the hours, and not during the tour. Sounds/<theme>/alert.wav (or .mp3, .m4a, .aiff) plays instead of the theme's own; the tour uses it too. For the house speakers, On Air puts the sound in Home Assistant's media once, in its onair folder if you've made one, which needs an administrator's token. Test Page Alert plays the sound and the line now, without putting an alert on the sign.")
+            }
+            .disabled(!enabled)
             Section {
                 Toggle("Watch Outlook for page emails", isOn: $fromEmail)
                 if fromEmail {
