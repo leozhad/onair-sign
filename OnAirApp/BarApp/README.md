@@ -118,8 +118,9 @@ printf '{"v":1,"t":%d,"id":"ZZ123","from":"SEA","to":"SFO","route":"SEA-SFO","st
   from an older On Air), the app clears the whole screen, at most once every 10 minutes. It
   never does this while the Mac is on.
 
-Reinstalling the app wipes its folder, look files included. On Air checks for them every 10
-minutes and puts them back; quitting and reopening On Air does it at once (30 s after it starts).
+Reinstalling the app wipes its folder, look files included. When On Air does the install, it puts
+them back at once. Otherwise it checks for them every 10 minutes and puts them back; quitting and
+reopening On Air does it at once (30 s after it starts).
 
 ## Build and test
 
@@ -141,7 +142,18 @@ phase of `flight.json`, a failed poll, a connection, and the aircraft table matc
 
 ## Install
 
-Download `net.leozh.onair_home.tgz` from the [latest release](https://github.com/leozhad/onair-sign/releases/latest)
+On Air installs it: Settings > BUSY Bar > On Air Home > **Install** (or **Update**). On Air carries
+the version it was built with, so it needs no download. It stages, installs and launches the app
+with the bar's apps API (`POST /api/apps/stage`, `/api/apps/install`, `/api/apps/launch`), never
+quits or removes another app, puts the theme's look back at once, and turns on handing over to On
+Air Home. It checks `GET /api/apps/list` when it starts, every 30 minutes and when the pane opens,
+and with **Keep On Air Home up to date** on (the default) it updates an installed copy that's older
+than its own, at most once per launch. It never installs the app on a bar that doesn't have it. The
+same section shows what Home Assistant last wrote to `ha.json`.
+
+### By hand
+
+Without On Air, or from a clone, download `net.leozh.onair_home.tgz` from the [latest release](https://github.com/leozhad/onair-sign/releases/latest)
 (or pack it from a clone with `OnAirApp/BarApp/pack.sh`, into `OnAirApp/build/`), then stage,
 install and launch it with the bar's HTTP API (HTTP API over Wi-Fi on, and the bar's access key):
 
