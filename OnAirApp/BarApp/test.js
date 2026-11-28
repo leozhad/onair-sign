@@ -20,12 +20,14 @@ function clockAt(t) {
 // A fake bar: files in the app's storage, a draw answer, and a log of every call.
 async function boot(files, drawStatus) {
   const bar = { files: files || {}, drawStatus: drawStatus || (() => 200), now: T0, calls: [], intervals: [],
-    inFlight: 0, maxInFlight: 0, unread: 0, logs: [] };
+    timers: [], hold: false, held: [], inFlight: 0, maxInFlight: 0, unread: 0, logs: [] };
   class FakeDate extends Date { static now() { return bar.now * 1000; } }
   const ctx = {
     console: { log() {}, info() {}, warn: (m) => bar.logs.push(m), error: (m) => bar.logs.push(m) },
     setInterval: (fn, ms) => { bar.intervals.push(ms); return 1; },
     clearInterval: () => { throw new Error("clearInterval must never be called"); },
+    setTimeout: (fn, ms) => { bar.timers.push({ at: bar.now * 1000 + ms, fn }); return bar.timers.length; },
+    clearTimeout: () => { throw new Error("clearTimeout must never be called"); },
     Date: FakeDate,
     fetch(url, init) {
       assert.ok(!init || !("headers" in init) || typeof init.headers === "object", "never headers: undefined");
@@ -33,7 +35,7 @@ async function boot(files, drawStatus) {
       bar.maxInFlight = Math.max(bar.maxInFlight, bar.inFlight);
       const u = new URL(url);
       assert.equal(u.origin, "http://localhost");
-      const call = { method: (init && init.method) || "GET", path: u.pathname,
+      const call = { method: (init && init.method) || "GET", path: u.pathname, t: bar.now,
         query: Object.fromEntries(u.searchParams), body: init && init.body ? JSON.parse(init.body) : undefined };
       bar.calls.push(call);
       let status = 200, text = '{"result":"OK"}';
@@ -45,11 +47,14 @@ async function boot(files, drawStatus) {
         status = bar.drawStatus(call);
         if (status !== 200) text = '{"error":"x"}';
       }
-      return new Promise((resolve) => setImmediate(() => {
-        bar.inFlight--;
-        bar.unread++;
-        resolve({ status, text: () => { bar.unread--; return Promise.resolve(text); } });
-      }));
+      return new Promise((resolve) => {
+        const answer = () => {
+          bar.inFlight--;
+          bar.unread++;
+          resolve({ status, text: () => { bar.unread--; return Promise.resolve(text); } });
+        };
+        if (bar.hold) bar.held.push(answer); else setImmediate(answer);   // hold: a slow bar
+      });
     },
   };
   vm.createContext(ctx);
@@ -60,7 +65,20 @@ async function boot(files, drawStatus) {
 
 async function settle() { for (let i = 0; i < 50; i++) await new Promise((r) => setImmediate(r)); }
 
-async function at(app, t) { app.bar.now = t; await app.ctx.tick(); }
+async function at(app, t) { await until(app, t); app.bar.now = t; await app.ctx.tick(); await settle(); }
+
+// Runs the timers that come due up to t (seconds), in order, then leaves the clock at t.
+async function until(app, t) {
+  for (;;) {
+    const due = app.bar.timers.filter((x) => x.at <= t * 1000).sort((a, b) => a.at - b.at)[0];
+    if (!due) break;
+    app.bar.timers.splice(app.bar.timers.indexOf(due), 1);
+    app.bar.now = due.at / 1000;
+    due.fn();
+    await settle();
+  }
+  app.bar.now = t;
+}
 
 const draws = (bar) => bar.calls.filter((c) => c.path === "/api/display/draw" && c.method === "POST");
 const deletes = (bar) => bar.calls.filter((c) => c.path === "/api/display/draw" && c.method === "DELETE");
@@ -250,6 +268,162 @@ test("one request at a time, and every response body read", async () => {
   assert.equal(app.bar.maxInFlight, 1);
   assert.equal(app.bar.unread, 0);
   assert.deepEqual(app.bar.logs, []);
+});
+
+// The theme's idle screen as On Air sends it: look-tng.json is BarHomeLook's own output for TNG
+// (BarHomeLookTests checks it is current).
+const TNG_LOOK = JSON.parse(fs.readFileSync(path.join(__dirname, "look-tng.json"), "utf8"));
+const withLook = (look, extra) => offline(Object.assign({ look }, extra));
+const anims = (call) => visible(call).filter((e) => e.type === "animation");
+const STILL_LOOK = { v: 1, key: "still", dir: "look-b/", kind: "elements", h24: false, colors: TNG_LOOK.colors, elements: [
+  { id: "icon", type: "image", path: "look-b/idle.png", x: 0, y: 0, display: "front" },
+  { id: "line1", type: "text", text: "HOME", font: "small", color: "#FF9933FF", x: 18, y: 0, width: 54, display: "front" },
+  { id: "line2", type: "text", text: "{clock}", font: "small", color: "#CC99CCFF", x: 18, y: 9, width: 54, display: "front" }] };
+
+test("Mac off: the theme's idle screen, its loops and the live clock's glyphs", async () => {
+  const { bar } = await boot({ "state.json": withLook(TNG_LOOK), "ha.json": homeFile(false) });
+  const d = lastDraw(bar);
+  assert.equal(d.body.priority, 20);
+  assert.equal(d.body.application_name, APP);
+  assert.equal(clockAt(T0), "8:00");
+  // "8:00" is 5 + 1 + 5 + 5 wide plus 3 gaps = 19, centred in 24..52: from x 29. Each glyph file
+  // has a 1-pixel margin, so the elements sit one up and one left.
+  assert.deepEqual(anims(d).map((e) => [e.id, e.path, e.x, e.y, e.z_index, e.loop]), [
+    ["bgA", "look-a/bg.anim", 0, 0, 0, true],
+    ["c0A", "look-a/g56.anim", 28, 8, 1, true],
+    ["c1A", "look-a/g58.anim", 34, 8, 1, true],
+    ["c2A", "look-a/g48.anim", 36, 8, 1, true],
+    ["c3A", "look-a/g48.anim", 42, 8, 1, true]]);
+  assert.equal(visible(d).length, 5, "nothing else: no TNG art, no text");
+});
+
+test("the clock's layout is On Air's own sum (the same numbers as BarHomeLookTests)", async () => {
+  const { ctx } = await boot({});
+  assert.deepEqual(Array.from(ctx.placeClock(TNG_LOOK.clock, "10:41")), [28, 32, 38, 40, 46]);
+  assert.deepEqual(Array.from(ctx.placeClock(TNG_LOOK.clock, "9:41")), [30, 36, 38, 44]);
+  assert.deepEqual(Array.from(ctx.placeClock(Object.assign({}, TNG_LOOK.clock, { x: 0, w: 72 }), "12:59")).slice(0, 1), [24]);
+});
+
+test("the theme screen is redrawn once a minute, at the minute, with new ids and the old ones gone", async () => {
+  const app = await boot({ "state.json": withLook(TNG_LOOK), "ha.json": homeFile(false) });
+  for (let s = 5; s <= 55; s += 5) await at(app, T0 + s);
+  assert.equal(draws(app.bar).length, 1, "no redraw part-way through the minute");
+  const before = app.bar.calls.length;
+  await at(app, T0 + 59);
+  assert.equal(app.bar.calls.length, before, "no read just before the minute");
+  await until(app, T0 + 60.1);
+  assert.equal(draws(app.bar).length, 2);
+  const d = lastDraw(app.bar);
+  assert.equal(d.t, T0 + 60.02, "just after the minute");
+  assert.deepEqual(anims(d).map((e) => e.id), ["bgB", "c0B", "c1B", "c2B", "c3B"]);
+  assert.equal(anims(d)[3].path, "look-a/g48.anim");
+  assert.equal(anims(d)[4].path, "look-a/g49.anim", "8:01");
+  const gone = d.body.elements.filter((e) => e.display_until === "1").map((e) => e.id).sort();
+  assert.deepEqual(gone, ["bgA", "c0A", "c1A", "c2A", "c3A"]);
+  assert.equal(deletes(app.bar).length, 0, "never a blank moment");
+  await until(app, T0 + 120.1);
+  assert.deepEqual(anims(lastDraw(app.bar)).map((e) => e.id)[0], "bgA");
+  assert.equal(draws(app.bar).length, 3);
+});
+
+test("the minute's redraw waits for a read still in flight, then goes", async () => {
+  const app = await boot({ "state.json": withLook(TNG_LOOK), "ha.json": homeFile(false) });
+  for (let s = 5; s <= 40; s += 5) await at(app, T0 + s);
+  app.bar.hold = true;               // a slow bar: the read that starts now is still out at the minute
+  app.bar.now = T0 + 58;
+  const reading = app.ctx.tick();
+  await settle();
+  assert.equal(app.bar.inFlight, 1);
+  await until(app, T0 + 60.1);       // the redraw is due, finds the read out, and tries again shortly
+  assert.equal(draws(app.bar).length, 1);
+  app.bar.hold = false;
+  app.bar.held.splice(0).forEach((answer) => answer());
+  await reading;
+  await settle();
+  await until(app, T0 + 61);
+  assert.equal(draws(app.bar).length, 2);
+  assert.equal(lastDraw(app.bar).t, T0 + 60.27);
+  assert.equal(app.bar.maxInFlight, 1);
+  await until(app, T0 + 120.1);
+  assert.equal(draws(app.bar).length, 3, "one redraw a minute, never two");
+});
+
+test("a theme without a clock is still redrawn at each minute, so its loop restarts there", async () => {
+  const look = Object.assign({}, TNG_LOOK);
+  delete look.clock;
+  const app = await boot({ "state.json": withLook(look), "ha.json": homeFile(false) });
+  assert.deepEqual(anims(lastDraw(app.bar)).map((e) => e.id), ["bgA"]);
+  await at(app, T0 + 30);
+  await until(app, T0 + 60.1);
+  assert.deepEqual(anims(lastDraw(app.bar)).map((e) => e.id), ["bgB"]);
+  assert.equal(draws(app.bar).length, 2);
+});
+
+test("a still theme: On Air's own elements with the time put in", async () => {
+  const { bar } = await boot({ "state.json": withLook(STILL_LOOK), "ha.json": homeFile(false) });
+  const d = lastDraw(bar);
+  assert.deepEqual(visible(d).map((e) => e.id), ["icon", "line1", "line2"]);
+  assert.equal(byId(d, "icon").path, "look-b/idle.png");
+  assert.equal(byId(d, "line2").text, "8:00");
+  assert.equal(byId(d, "line2").color, "#CC99CCFF");
+  assert.equal(bar.timers.length, 0, "nothing moves, so no minute's redraw");
+});
+
+test("if the bar refuses the theme screen, the TNG screens come back", async () => {
+  const app = await boot({ "state.json": withLook(TNG_LOOK), "ha.json": homeFile(false) },
+    (call) => (anims(call).length ? 400 : 200));
+  await at(app, T0 + 5);
+  const d = lastDraw(app.bar);
+  assert.equal(byId(d, "line1").text, "READY ROOM");
+  assert.ok(byId(d, "art1"), "with the TNG art");
+});
+
+test("a look that doesn't check out is ignored", async () => {
+  const bad = [Object.assign({}, TNG_LOOK, { dir: "../scripts/" }), Object.assign({}, TNG_LOOK, { v: 2 }),
+    Object.assign({}, TNG_LOOK, { clock: Object.assign({}, TNG_LOOK.clock, { g: { "1": 3 } }) }),
+    Object.assign({}, TNG_LOOK, { clock: Object.assign({}, TNG_LOOK.clock, { tpl: "\u00e9 {clock}" }) }),
+    Object.assign({}, STILL_LOOK, { elements: [{ id: "x", type: "image", path: "elsewhere.png" }] })];
+  for (const look of bad) {
+    const { bar } = await boot({ "state.json": withLook(look), "ha.json": homeFile(false) });
+    assert.equal(byId(lastDraw(bar), "line1").text, "READY ROOM", JSON.stringify(look).slice(0, 60));
+  }
+});
+
+test("meeting screens take the theme's colours", async () => {
+  const { bar } = await boot({ "state.json": withLook(TNG_LOOK, { meetings: [meeting(T0 - 600, T0 + 1200)] }),
+    "ha.json": homeFile(true) });
+  assert.equal(byId(lastDraw(bar), "line1").color, TNG_LOOK.colors.onAir);
+  const look = Object.assign({}, TNG_LOOK, { colors: { onAir: "#00FF00FF", title: "nope" } });
+  const app = await boot({ "state.json": withLook(look, { meetings: [meeting(T0 + 300, T0 + 900)] }), "ha.json": homeFile(true) });
+  assert.equal(byId(lastDraw(app.bar), "line2").color, "#8DBBFFFF", "a bad colour keeps TNG's");
+  await at(app, T0 + 310);
+  assert.equal(byId(lastDraw(app.bar), "line1").color, "#00FF00FF");
+});
+
+test("when the Mac comes back, the theme screen comes down once and the minute's redraw does nothing", async () => {
+  const files = { "state.json": withLook(TNG_LOOK), "ha.json": homeFile(false) };
+  const app = await boot(files);
+  files["state.json"] = withLook(TNG_LOOK, { hb: T0 + 10 });
+  await at(app, T0 + 15);
+  assert.equal(deletes(app.bar).length, 1);
+  await until(app, T0 + 60.1);
+  await at(app, T0 + 65);
+  assert.equal(draws(app.bar).length, 1);
+  assert.equal(deletes(app.bar).length, 1);
+});
+
+test("with a theme: one request at a time, every body read, no warnings, for half an hour", async () => {
+  const meetings = [meeting(T0 + 600, T0 + 900), meeting(T0 + 1300, T0 + 1500)];
+  const app = await boot({ "state.json": withLook(TNG_LOOK, { meetings, next: 0 }), "ha.json": homeFile(true) });
+  for (let s = 5; s < 1800; s += 5) await at(app, T0 + s);
+  assert.equal(app.bar.maxInFlight, 1);
+  assert.equal(app.bar.unread, 0);
+  assert.deepEqual(app.bar.logs, []);
+  const idle = draws(app.bar).filter((d) => anims(d).length);
+  for (const d of idle) assert.ok(d.body.elements.length <= 20, "far under the bar's 100");
+  const onTheMinute = idle.filter((d) => Math.abs(d.t - Math.floor(d.t / 60) * 60 - 0.02) < 1e-6);
+  assert.ok(onTheMinute.length >= 12, "idle redraws land on the minute: " + onTheMinute.length + " of " + idle.length);
+  assert.ok(draws(app.bar).some((d) => byId(d, "count")), "the meeting screens still come in between");
 });
 
 test("the manifest fits the firmware's rules", () => {

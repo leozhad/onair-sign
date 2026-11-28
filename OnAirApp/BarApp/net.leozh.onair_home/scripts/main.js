@@ -5,13 +5,22 @@
 //     {v, hb, online, theme, soon, next, meetings: [{label, start, end, platform}]}
 //   /ext/data/ha.json     from Home Assistant every 10 minutes and when you come or go: {home, t}
 // While On Air's heartbeat is fresh, the app draws nothing: On Air draws at priority 50 and owns
-// the screen. When the heartbeat is stale and you're home, the app shows the clock and the
-// meetings On Air last sent, in On Air's Star Trek TNG look (whatever `theme` says). When you're
-// away, or Home Assistant hasn't said, it shows the idle screen.
+// the screen. When the heartbeat is stale and you're home, the app shows the meetings On Air last
+// sent, or the idle screen. When you're away, or Home Assistant hasn't said, it shows the idle
+// screen.
+//
+// The idle screen is the one of the theme On Air last used, when state.json has its `look`
+// (BarHomeLook.swift): On Air puts the files in this app's own folder (look-a/ or look-b/), and
+// the app adds the live clock. A moving theme comes as bg.anim, the screen with the clock's turns
+// left blank, and one small transparent loop per clock character (g<char code>.anim) that shows
+// the glyph exactly when and how the real screen shows the clock. The app draws them all in one
+// request at each minute, so they start together and stay in step. Without a look, or if the bar
+// refuses it, the app draws its own Star Trek TNG screens. Meeting screens use the theme's colours.
 //
 // Firmware 1.5.1 rules this follows: one interval, never cleared (the app ends without one, and
 // clearInterval then fetch in one callback reboots the bar); one request at a time; every
-// response body read; printable ASCII only on screen; never `headers: undefined`.
+// response body read; printable ASCII only on screen; never `headers: undefined`. The minute's
+// redraw is a one-shot setTimeout; nothing is ever cleared.
 // Plain ES5 plus Promise, which the firmware's fetch needs anyway.
 
 var APP = "net.leozh.onair_home";
@@ -29,6 +38,11 @@ var CLEAR_GAP = 600;            // at most one clear every 10 minutes
 var STUCK_AFTER = 60;           // a request chain running this long is given up on
 var DEFAULT_SOON = 180;
 var DEFAULT_NEXT = 12 * 3600;
+var GLYPH_PAD = 1;              // the clock glyph files have a one-pixel margin for the dark edge
+var FLIP_LATE_MS = 20;          // the minute's redraw goes this long after the minute turns
+var FLIP_RETRY_MS = 250;        // a read still in flight then: try again this soon
+var FLIP_GIVE_UP_MS = 5000;     // and after this long, leave it to the next tick
+var FLIP_QUIET_MS = 1500;       // ticks start no reads this close before the minute's redraw
 
 // Star Trek TNG colours and pixel art, from On Air's Themes/tng/theme.json and SignIcons.
 var C = {
@@ -104,13 +118,34 @@ var plain = false;              // the bar refused the pixel art once: words onl
 var failedKey = "";
 var failedAt = 0;
 var running = 0;                // when the current request chain started; 0 when none
+var look = null;                // state.look once it checks out: the theme's idle screen
+var brokenLook = "";            // a look the bar refused (400): TNG until On Air sends another
+var gen = "A";                  // a moving theme screen's ids take turns, so each redraw restarts every loop at once
+var shownAnim = "";             // the look key of the moving theme screen on display
+var flipAt = 0;                 // ms: when the minute's redraw is due; 0 when none is set
+var flipSeq = 0;                // the number of the minute's redraw that counts
 
 function nowSec() { return Math.floor(Date.now() / 1000); }
 
-// h:mm in the bar's own time zone, like On Air's clock.
-function clock(t) {
-  var d = new Date(t * 1000), h = d.getHours() % 12, m = d.getMinutes();
-  return (h === 0 ? 12 : h) + ":" + (m < 10 ? "0" : "") + m;
+// h:mm in the bar's own time zone, like On Air's clock (12-hour, no AM or PM).
+function clockText(t, h24) {
+  var d = new Date(t * 1000), h = d.getHours(), m = d.getMinutes();
+  if (!h24) h = h % 12 === 0 ? 12 : h % 12;
+  return h + ":" + (m < 10 ? "0" : "") + m;
+}
+
+function clock(t) { return clockText(t, false); }
+
+// On Air's colours for the meeting screens: the theme's, where the look gives them.
+function palette() {
+  var out = {}, k, given = look && look.colors;
+  for (k in C) if (C.hasOwnProperty(k)) out[k] = C[k];
+  if (given) {
+    for (k in given) {
+      if (given.hasOwnProperty(k) && out.hasOwnProperty(k) && /^#[0-9A-Fa-f]{8}$/.test(given[k])) out[k] = given[k];
+    }
+  }
+  return out;
 }
 
 // Printable ASCII only, upper case: a glyph the font lacks can reboot the bar (firmware #1130).
@@ -177,7 +212,76 @@ function compact(list) {
   return out;
 }
 
+function animation(id, path, x, y, z) {
+  return { id: id, type: "animation", path: path, loop: true, x: x, y: y, z_index: z, align: "top_left",
+    display: "front" };
+}
+
+// state.look, checked: null unless every part the app uses is there and the right type.
+function lookFrom(s) {
+  var l = s && s.look, i;
+  if (!l || l.v !== 1 || typeof l.key !== "string" || typeof l.dir !== "string" || !/^look-[ab]\/$/.test(l.dir)) {
+    return null;
+  }
+  if (l.kind === "anim") {
+    var c = l.clock;
+    if (c === undefined || c === null) return l;   // the theme's idle screen has no clock
+    if (typeof c.tpl !== "string" || c.tpl.indexOf("{clock}") < 0 || !/^[\x20-\x7E]+$/.test(c.tpl)) return null;
+    if (typeof c.x !== "number" || typeof c.w !== "number" || typeof c.y !== "number" || !c.g) return null;
+    var need = c.tpl.replace("{clock}", "0123456789:");
+    for (i = 0; i < need.length; i++) if (typeof c.g[need.charAt(i)] !== "number") return null;
+    return l;
+  }
+  if (l.kind !== "elements" || !Array.isArray(l.elements) || !l.elements.length || l.elements.length > 12) return null;
+  for (i = 0; i < l.elements.length; i++) {
+    var e = l.elements[i];
+    if (!e || typeof e.id !== "string" || (e.type !== "text" && e.type !== "image")) return null;
+    if (e.type === "image" && (typeof e.path !== "string" || e.path.indexOf(l.dir) !== 0)) return null;
+    if (e.type === "text" && typeof e.text !== "string") return null;
+  }
+  return l;
+}
+
+// Where each character of the theme's clock goes: the same sum as BarHomeLook.place in On Air.
+// The text is centred in line 2's box, then each character follows the last with a 1-pixel gap.
+function placeClock(c, s) {
+  var total = 0, i, x, out = [];
+  for (i = 0; i < s.length; i++) total += c.g[s.charAt(i)] + (i > 0 ? 1 : 0);
+  x = c.x + Math.max(0, Math.floor((c.w - total) / 2));
+  for (i = 0; i < s.length; i++) { out.push(x); x += c.g[s.charAt(i)] + 1; }
+  return out;
+}
+
+// The theme's idle screen with the time now.
+function themeIdle(l, now) {
+  var out = [], i, time = clockText(now, l.h24 === true);
+  if (l.kind === "elements") {   // a still screen: On Air's own elements, the time put in
+    for (i = 0; i < l.elements.length; i++) {
+      var src = l.elements[i], e = {}, k;
+      for (k in src) if (src.hasOwnProperty(k)) e[k] = src[k];
+      if (e.type === "text" && e.text.indexOf("{clock}") >= 0) {
+        e = text(e.id, e.text.replace("{clock}", time), e.color, e.x, e.y, e.width);
+      } else if (e.type === "text") {
+        e.text = ascii(e.text) || "-";
+      }
+      out.push(e);
+    }
+  } else {
+    out.push(animation("bg", l.dir + "bg.anim", 0, 0, 0));
+    if (l.clock) {
+      var c = l.clock, s = c.tpl.replace("{clock}", time), xs = placeClock(c, s);
+      for (i = 0; i < s.length; i++) {
+        if (s.charAt(i) === " ") continue;
+        out.push(animation("c" + i, l.dir + "g" + s.charCodeAt(i) + ".anim", xs[i] - GLYPH_PAD, c.y - GLYPH_PAD, 1));
+      }
+    }
+  }
+  out.look = l.key;   // not sent: tells show() this is the theme's screen
+  return out;
+}
+
 function idleScreen(now) {
+  if (look && look.key !== brokenLook) return themeIdle(look, now);
   return compact([
     image("icon", COMBADGE, 0, 0),
     text("line1", "Ready Room", C.idle1, 16, 0, 56),
@@ -188,17 +292,23 @@ function idleScreen(now) {
 }
 
 function meetingScreen(kind, m) {
-  var icon = image("icon", badge(m.platform), 0, 0), label = ascii(m.label) || "MEETING";
+  var icon = image("icon", badge(m.platform), 0, 0), label = ascii(m.label) || "MEETING", c = palette();
   if (kind === "now") {
-    return compact([icon, text("line1", "In meeting", C.onAir, 18, 0, 54),
-      text("line2", "Til " + clock(m.end), C.onAirUntil, 18, 9, 54)]);
+    return compact([icon, text("line1", "In meeting", c.onAir, 18, 0, 54),
+      text("line2", "Til " + clock(m.end), c.onAirUntil, 18, 9, 54)]);
   }
   if (kind === "soon") {
-    return compact([icon, text("line1", "In", C.soon, 18, 0), countdown("count", m.start, C.soon, 31, 0),
-      text("line2", label, C.title, 18, 9, 54)]);
+    return compact([icon, text("line1", "In", c.soon, 18, 0), countdown("count", m.start, c.soon, 31, 0),
+      text("line2", label, c.title, 18, 9, 54)]);
   }
-  return compact([icon, text("line1", "Next " + clock(m.start), C.next, 18, 0, 54),
-    text("line2", label, C.title, 18, 9, 54)]);
+  return compact([icon, text("line1", "Next " + clock(m.start), c.next, 18, 0, 54),
+    text("line2", label, c.title, 18, 9, 54)]);
+}
+
+function moving(elements) {
+  if (!elements) return false;
+  for (var i = 0; i < elements.length; i++) if (elements[i].type === "animation") return true;
+  return false;
 }
 
 function num(v, fallback) { return typeof v === "number" && v >= 0 ? v : fallback; }
@@ -271,42 +381,92 @@ function withRemovals(elements) {
     var e = { id: id, type: shown[id], display_until: "1", display: "front" };
     if (e.type === "text") { e.text = " "; e.font = "small"; }
     else if (e.type === "xpmbitmap") { e.data = xpm(["."], {}); }
+    else if (e.type === "animation") { e.path = "gone.anim"; }
+    else if (e.type === "image") { e.path = "gone.png"; }
     else if (e.type === "countdown") { e.timestamp = "0"; e.direction = "time_left"; e.show_hours = "when_non_zero"; }
     out.push(e);
   }
   return out;
 }
 
-function forget() { shown = {}; shownKey = ""; }
+function forget() { shown = {}; shownKey = ""; shownAnim = ""; }
 
-function show(elements, now) {
+// New ids for every loop: the bar makes new players for them, which all start on the same frame
+// (an element redrawn under its old id restarts on its own timer, up to a frame apart).
+function renamed(elements) {
+  var out = [];
+  for (var i = 0; i < elements.length; i++) {
+    var e = {}, k;
+    for (k in elements[i]) if (elements[i].hasOwnProperty(k)) e[k] = elements[i][k];
+    if (e.type === "animation") e.id += gen;
+    out.push(e);
+  }
+  return out;
+}
+
+// `force`: draw even an unchanged screen (the minute's redraw restarts the theme's loops).
+function show(elements, now, force) {
   if (!elements) {   // the Mac is on: take ours down once
     refusals = 0;
     if (!shownKey && !Object.keys(shown).length) return null;
     return request("DELETE", "display/draw?application_name=" + APP).then(forget);   // 400: already gone
   }
-  var key = JSON.stringify(elements);
-  if (key === shownKey && now - drawnAt < REDRAW_EVERY) return null;
-  if (key === failedKey && now - failedAt < REDRAW_EVERY) return null;
-  var body = { application_name: APP, priority: PRIORITY, elements: withRemovals(elements) };
+  var key = JSON.stringify(elements), theme = elements.look, loops = moving(elements);
+  if (!force && key === shownKey && now - drawnAt < REDRAW_EVERY) return null;
+  if (!force && key === failedKey && now - failedAt < REDRAW_EVERY) return null;
+  var sent = loops ? renamed(elements) : elements;
+  var body = { application_name: APP, priority: PRIORITY, elements: withRemovals(sent) };
   return request("POST", "display/draw", body).then(function (r) {
     if (r.status === 200) {
-      shown = typesOf(elements); shownKey = key; drawnAt = now; refusals = 0;
+      shown = typesOf(sent); shownKey = key; drawnAt = now; refusals = 0;
+      shownAnim = loops ? theme : "";
+      if (loops) gen = gen === "A" ? "B" : "A";
       return;
     }
-    shownKey = "";
+    shownKey = ""; shownAnim = "";
     if (r.status === 409) { shown = {}; refusals++; return; }   // the winner deleted ours
     console.warn("draw " + r.status + ": " + r.text.slice(0, 120));
+    if (r.status === 400 && theme) { brokenLook = theme; return; }   // the TNG screens from now on
     if (r.status === 400 && !plain) { plain = true; return; }   // keep the words, drop the art
     failedKey = key; failedAt = now;
   });
+}
+
+// One redraw at the next minute, for a moving theme screen. Each one has its own number, so a
+// timer left over from one given up on does nothing (timers are never cleared).
+function arm() {
+  if (flipAt) return;
+  var ms = Date.now(), seq = ++flipSeq;
+  flipAt = (Math.floor(ms / 60000) + 1) * 60000;
+  setTimeout(function () { flip(seq); }, flipAt - ms + FLIP_LATE_MS);
+}
+
+function disarm() { flipAt = 0; flipSeq++; }
+
+// At the minute: the clock turns, and every loop restarts together. The built-in themes' loops
+// divide a minute, so the restart lands where the loop would have started over anyway.
+function flip(seq) {
+  if (seq !== flipSeq || !flipAt) return null;
+  var now = nowSec();
+  if (running && now - running < STUCK_AFTER) {   // one request at a time
+    if (Date.now() - flipAt < FLIP_GIVE_UP_MS) setTimeout(function () { flip(seq); }, FLIP_RETRY_MS);
+    else disarm();   // the next tick draws it
+    return null;
+  }
+  disarm();
+  var started = running = now, screen = plan(state, home, now);
+  return Promise.resolve(show(screen, now, moving(screen))).then(null, function (e) { console.error("flip: " + e); })
+    .then(function () {
+      if (running === started) running = 0;
+      if (moving(screen)) arm();
+    });
 }
 
 function step(now) {
   var p = Promise.resolve();
   if (now - stateReadAt >= READ_STATE_EVERY) {
     p = p.then(function () { return readJSON("state.json"); })
-      .then(function (s) { stateReadAt = now; if (s) state = s; });
+      .then(function (s) { stateReadAt = now; if (s) { state = s; look = lookFrom(s); } });
   }
   if (now - haReadAt >= READ_HA_EVERY) {
     p = p.then(function () { return readJSON("ha.json"); })
@@ -320,12 +480,20 @@ function step(now) {
       console.warn("clearing a stale screen");
       return request("DELETE", "display/draw").then(forget);   // every app's elements
     }
-  }).then(function () { return show(plan(state, home, now), now); });
+  }).then(function () {
+    var screen = plan(state, home, now);
+    // A moving theme screen already up is redrawn at the minute only (flip), so its loops never
+    // restart part-way through.
+    if (moving(screen) && shownAnim === screen.look && flipAt) return null;
+    return Promise.resolve(show(screen, now)).then(function () { if (moving(screen)) arm(); });
+  });
 }
 
 function tick() {
-  var now = nowSec();
+  var now = nowSec(), ms = Date.now();
   if (running && now - running < STUCK_AFTER) return null;
+  if (flipAt && ms > flipAt + FLIP_GIVE_UP_MS) disarm();     // a minute's redraw that never ran
+  if (flipAt && flipAt - ms < FLIP_QUIET_MS) return null;    // leave the bar free for it
   var started = running = now;
   return step(now).then(null, function (e) { console.error("tick: " + e); })
     .then(function () { if (running === started) running = 0; });
