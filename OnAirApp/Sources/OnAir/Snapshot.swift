@@ -26,21 +26,22 @@ enum Snapshot {
             try? await Task.sleep(nanoseconds: 8_000_000_000)   // let a few ticks and a calendar read land
             render(MenuBarView(model: model), size: NSSize(width: 344, height: 440), to: dir.appendingPathComponent("menu-bar.png"))
         }
-        let tabs: [(String, AnyView)] = [
-            ("general", AnyView(GeneralSettings(model: model))),
-            ("calendar", AnyView(CalendarSettings(model: model))),
-            ("announcements", AnyView(AnnouncementSettings(model: model))),
-            ("busybar", AnyView(BusyBarSettings(model: model))),
-            ("theme", AnyView(ThemeSettings(model: model))),
-            ("focus", AnyView(FocusSettings(model: model))),
-            ("homeassistant", AnyView(HomeAssistantSettings(model: model))),
+        // In the window's tab order. Each is tall enough to show the whole pane without scrolling.
+        let tabs: [(String, AnyView, CGFloat)] = [
+            ("general", AnyView(GeneralSettings(model: model)), 640),
+            ("busybar", AnyView(BusyBarSettings(model: model)), 900),
+            ("homeassistant", AnyView(HomeAssistantSettings(model: model)), 640),
+            ("calendar", AnyView(CalendarSettings(model: model)), 1240),
+            ("focus", AnyView(FocusSettings(model: model)), 820),
+            ("pagealerts", AnyView(PageAlertSettings(model: model)), 1000),
+            ("sounds", AnyView(SoundSettings(model: model)), 1240),
+            ("theme", AnyView(ThemeSettings(model: model)), 1000),
         ]
-        for (name, view) in tabs {
-            let height: CGFloat = name == "calendar" || name == "busybar" ? 1000 : 820
-            render(view.frame(width: 580, height: height), size: NSSize(width: 580, height: height),
+        for (name, view, height) in tabs {
+            render(view.frame(width: 680, height: height), size: NSSize(width: 680, height: height),
                    to: dir.appendingPathComponent("settings-\(name).png"))
         }
-        // The IAM Roles Anywhere sheets (Settings > Calendar > Titles).
+        // The IAM Roles Anywhere sheets (Settings > Calendar > Amazon Bedrock).
         let plan = RolesAnywhereSetupSheet.plan(profile: "ADMIN-PROFILE", region: "us-west-2",
                                                 modelId: Prefs.string(Prefs.Key.bedrockModel))
         render(RolesAnywhereSetupSheet(model: model, profiles: ["admin", "default"]), size: NSSize(width: 540, height: 760),

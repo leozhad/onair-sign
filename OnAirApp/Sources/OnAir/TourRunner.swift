@@ -96,9 +96,12 @@ final class TourRunner: ObservableObject {
         }
     }
 
-    /// The house speakers On Air announces on: Home Assistant's media players and this Mac's outputs.
+    /// The house speakers the tour's demo warning plays on (the Tour row in Settings > Sounds):
+    /// Home Assistant's media players and this Mac's outputs.
     var houseSpeakerCount: Int {
-        (haReady ? Prefs.speakerList.count : 0) + Prefs.lines(Prefs.Key.macOutputs).count
+        let routing = Prefs.routing
+        return (haReady && routing.isOn(.tour, .homeAssistant) ? Prefs.speakerList.count : 0)
+            + (routing.isOn(.tour, .mac) ? Prefs.lines(Prefs.Key.macOutputs).count : 0)
     }
 
     /// Home Assistant has a URL and a token (read from the Keychain at each full refresh).
@@ -110,6 +113,9 @@ final class TourRunner: ObservableObject {
     func refresh(rereadSetup: Bool = true) {
         guard !isBusy else { return }
         if rereadSetup { haReady = demo ? !Prefs.string(Prefs.Key.haURL).isEmpty : model.homeAssistant() != nil }
+        // Settings > Sounds can change the tour's volume too.
+        let saved = UserDefaults.standard.object(forKey: TourPrefs.volume) as? Int
+        tourVolume = min(100, max(0, saved ?? TourPrefs.defaultVolume))
         audience = TourPrefs.current
         let house = houseSpeakerCount > 0 ? TourScript.houseLine(warningTemplate: model.theme.speech.warning) : nil
         lines = TourScript.lines(for: audience, houseLine: house)
@@ -286,8 +292,8 @@ final class TourRunner: ObservableObject {
                 guard await hold(TourScript.hold(line, soundSeconds: BarSound.seconds(sounds[n]))) else { throw CancellationError() }
                 if let house = line.house, let seconds = houseLengths[n] {
                     enter(step(.house(n)), nil)
-                    // On Air's own announcement path, on the house speakers only: the bar is the tour's.
-                    Task { await self.model.speak(house, includeBar: false) }
+                    // On Air's own announcement path, where the Tour row says (never the bar: it's the tour's).
+                    Task { await self.model.speak(house, as: .tour) }
                     guard await hold(seconds + TourScript.houseLeadIn) else { throw CancellationError() }
                 }
             }
@@ -369,8 +375,8 @@ final class TourRunner: ObservableObject {
 
     // MARK: Voices
 
-    /// Whether On Air speaks on the bar in Home Assistant's Piper voice (Settings > Announcements >
-    /// BUSY Bar), which needs Home Assistant set up. Otherwise it's this Mac's voice.
+    /// Whether On Air speaks on the bar in Home Assistant's Piper voice (Settings > Sounds >
+    /// BUSY Bar speaker), which needs Home Assistant set up. Otherwise it's this Mac's voice.
     private var usesPiper: Bool {
         !demo && Prefs.string(Prefs.Key.barVoice) != "mac" && haReady
     }
@@ -391,10 +397,10 @@ final class TourRunner: ObservableObject {
         return (key, { await speaker.renderForBar($0, voiceID: voice) })
     }
 
-    /// The house speakers' voice: Piper when Home Assistant's speakers are chosen, else this Mac's.
+    /// The house speakers' voice: Piper when the tour plays on Home Assistant's speakers, else this Mac's.
     private var houseVoiceKey: String? {
         guard houseSpeakerCount > 0 else { return nil }
-        let piper = haReady && !Prefs.speakerList.isEmpty
+        let piper = haReady && !Prefs.speakerList.isEmpty && Prefs.routing.isOn(.tour, .homeAssistant)
         return piper ? "ha|\(Prefs.string(Prefs.Key.ttsEngine))|\(Prefs.string(Prefs.Key.haVoice))"
                      : "mac|\(Prefs.string(Prefs.Key.macVoice))"
     }

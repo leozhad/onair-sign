@@ -4,7 +4,7 @@ import SwiftUI
 
 private let rolesAnywhereDocs = URL(string: "https://docs.aws.amazon.com/rolesanywhere/latest/userguide/introduction.html")!
 
-/// Settings > Calendar > Titles, when IAM Roles Anywhere is chosen.
+/// Settings > Calendar > Amazon Bedrock, when IAM Roles Anywhere is chosen.
 struct RolesAnywhereRows: View {
     @ObservedObject var model: AppModel
     let profiles: [String]
