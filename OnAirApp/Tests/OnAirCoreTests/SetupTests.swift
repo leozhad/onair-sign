@@ -209,6 +209,19 @@ final class SetupTests: XCTestCase {
 
     // MARK: Updates
 
+    /// When the API's limit is used up, the Releases page's redirect gives the newest release.
+    func testReleaseFromTheReleasesPage() {
+        let r = Updates.releaseFromTagPage("https://github.com/\(Updates.repo)/releases/tag/v1.3.1")
+        XCTAssertEqual(r?.version, "1.3.1")
+        XCTAssertEqual(r?.tag, "v1.3.1")
+        XCTAssertEqual(r?.assetName, "On-Air-1.3.1.zip")
+        XCTAssertEqual(r?.assetDownload.absoluteString,
+                       "https://github.com/\(Updates.repo)/releases/download/v1.3.1/On-Air-1.3.1.zip")
+        XCTAssertNil(Updates.releaseFromTagPage("https://github.com/\(Updates.repo)/releases"))
+        XCTAssertNil(Updates.releaseFromTagPage("https://example.com/\(Updates.repo)/releases/tag/v1.0"))
+        XCTAssertNil(Updates.releaseFromTagPage("https://github.com/someone/else/releases/tag/v1.0"))
+    }
+
     func testVersionsCompareByNumber() {
         XCTAssertTrue(Updates.isNewer("1.10.0", than: "1.9.2"))
         XCTAssertTrue(Updates.isNewer("1.1", than: "1.0.9"))
@@ -388,37 +401,44 @@ final class SetupTests: XCTestCase {
         XCTAssertEqual(Themes.load("klingon").text.tag, "Klingon")
     }
 
-    /// One barrel walks in from the right with the figure inside, the figure turns to face
-    /// you and fires a small pistol, then red runs down.
+    /// Timed like the film's sequence: a dark beat, a dot crosses, it opens into the barrel with
+    /// the figure walking left inside it, he turns and fires, red runs down, and it all dims.
     func testBondBarrelWalksFiresAndBleeds() throws {
         let bond = Themes.load("bond")
         let e = try XCTUnwrap(bond.idle.effect)
         XCTAssertEqual(e.kind, .barrel)
-        func frame(_ q: Double) -> [RGB?] {
+        XCTAssertEqual(e.loopSeconds * Effects.barrelShare, Effects.barrelSeconds, accuracy: 0.05)
+        func frame(_ seconds: Double) -> [RGB?] {
             var px = [RGB?](repeating: nil, count: SignGeometry.width * SignGeometry.height)
-            Effects.draw(e, phase: q * e.loopSeconds, into: &px)
+            Effects.draw(e, phase: seconds / Effects.barrelSeconds * Effects.barrelShare * e.loopSeconds, into: &px)
             return px
         }
+        func litColumns(_ px: [RGB?]) -> [Int] { px.enumerated().filter { $0.element != nil }.map { $0.offset % SignGeometry.width } }
         let W = SignGeometry.width
         let black = RGB(r: 0, g: 0, b: 0), opening = e.colors[0]
-        // Mid-walk: one barrel on the right half, coming in from the right edge.
-        let walk = frame(0.2 * 0.6)
-        let lit = walk.enumerated().filter { $0.element != nil }.map { $0.offset % W }
-        XCTAssertGreaterThan(lit.count, 100)
-        XCTAssertGreaterThan(lit.min() ?? 0, W / 2)
-        let later = frame(0.4 * 0.6).enumerated().filter { $0.element != nil }.map { $0.offset % W }
-        XCTAssertLessThan(later.min() ?? 99, lit.min() ?? 0)   // moving left
-        // Turned to face you, aiming: the small pistol shows at the chest.
-        XCTAssertTrue(frame(0.55 * 0.6).contains { $0 == e.colors[6] })
-        XCTAssertGreaterThan(walk.filter { $0 == black }.count, 15)   // the figure
+        // A dark beat, then a small dot partway across.
+        XCTAssertTrue(frame(0.5).allSatisfy { $0 == nil })
+        let dot = litColumns(frame(3.0))
+        XCTAssertGreaterThan(dot.count, 4)
+        XCTAssertLessThan(dot.count, 30)
+        XCTAssertLessThan((dot.max() ?? 0) - (dot.min() ?? 0), 12)
+        // Walking: the barrel on the right, then further left.
+        let walk = frame(6.0)
+        XCTAssertGreaterThan(litColumns(walk).count, 100)
+        func openingColumns(_ px: [RGB?]) -> [Int] { px.enumerated().filter { $0.element == opening }.map { $0.offset % W } }
+        XCTAssertGreaterThan(openingColumns(walk).min() ?? 0, W / 2)
+        XCTAssertLessThan(openingColumns(frame(7.5)).min() ?? 99, openingColumns(walk).min() ?? 0)   // moving left
+        XCTAssertGreaterThan(walk.filter { $0 == black }.count, 15)            // the figure
         XCTAssertGreaterThan(walk.filter { $0 == opening }.count, 40)
-        // The shot: a flash.
-        XCTAssertTrue(frame(0.58 * 0.6).contains { $0 == e.colors[5] })
-        // Red covers the screen, then fades.
-        XCTAssertTrue(frame(0.9 * 0.6).allSatisfy { $0 != nil && $0!.r > $0!.g })
-        XCTAssertTrue(frame(0.995 * 0.6).allSatisfy { ($0?.r ?? 0) < 20 })
+        // Turned to face you, aiming the small pistol, then the shot's flash.
+        XCTAssertTrue(frame(8.4).contains { $0 == e.colors[6] })
+        XCTAssertTrue(frame(8.6).contains { $0 == e.colors[5] })
+        // Red covers the screen, with the barrel showing through, then it all dims.
+        XCTAssertTrue(frame(11.09).allSatisfy { $0 != nil && $0!.r > $0!.g })
+        XCTAssertGreaterThan(Set(frame(11.09).compactMap { $0 }.map { "\($0.r),\($0.g),\($0.b)" }).count, 2)
+        XCTAssertTrue(frame(11.95).allSatisfy { ($0?.r ?? 0) < 20 })
         // Then the words come back over a blank screen.
-        XCTAssertTrue(frame(0.8).allSatisfy { $0 == nil })
+        XCTAssertTrue(frame(13.0).allSatisfy { $0 == nil })
         XCTAssertTrue(Effects.ownsScreen(e, phase: 0.3 * e.loopSeconds))
         XCTAssertFalse(Effects.ownsScreen(e, phase: 0.7 * e.loopSeconds))
     }

@@ -37,7 +37,9 @@ final class ThemeTests: XCTestCase {
             XCTAssertFalse(s.scroll2, "\(slug): line 2 fits")
             XCTAssertTrue(s.isAnimated, "\(slug) moves on the idle screen")
             let icons = SignIcons.set(for: Themes.load(slug))
-            let a = SignRenderer.render(s, icons: icons, phase: 0.5), b = SignRenderer.render(s, icons: icons, phase: 3.5)
+            // Bond's gun barrel opens on a dark beat, as the film's does, so look a little later.
+            let start = slug == "bond" ? 6.0 : 0.5
+            let a = SignRenderer.render(s, icons: icons, phase: start), b = SignRenderer.render(s, icons: icons, phase: start + 3)
             XCTAssertGreaterThan(a.compactMap { $0 }.count, 40, slug)
             XCTAssertNotEqual(a, b, "\(slug) changes over time")
         }

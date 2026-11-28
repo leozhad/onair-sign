@@ -568,15 +568,19 @@ enum Effects {
         }
     }
 
-    /// A pixel nod to a spy film's opening: one rifled barrel walks in from the right with a
-    /// figure in black tie inside it, the figure turns to face you and fires a small pistol, then
-    /// red runs down and fades. The figure is a generic original drawing, not a likeness, and
-    /// nothing comes from film frames.
+    /// A pixel nod to a spy film's opening, timed like the film's own gun barrel sequence: a dark
+    /// beat, a white dot crosses the screen left to right, it opens into a rifled barrel with a
+    /// figure in black tie walking inside it, the barrel follows him to the left, he turns to face
+    /// you and fires a small pistol, the barrel darkens, red runs down over it unevenly (the
+    /// figure still showing through), and everything dims to black. The figure is a generic
+    /// original drawing, not a likeness, and nothing comes from film frames.
     /// colors: [opening, rifling light, rifling dark, red, figure, flash, pistol].
     static func barrel(_ e: SignEffect, q loopQ: Double, put: (Int, Int, RGB) -> Void) {
-        // The sequence takes the first part of the loop; the idle words have the rest.
+        // The sequence takes the first part of the loop; the idle words have the rest. Its
+        // timeline is written in seconds of a 12 s sequence and stretches with the loop.
         let q = loopQ / barrelShare
         guard q < 1 else { return }
+        let t = q * barrelSeconds
         let W = SignGeometry.width, H = SignGeometry.height
         let opening = e.colors[0]
         let light = e.colors.count > 1 ? e.colors[1] : opening.scaled(0.7)
@@ -587,86 +591,116 @@ enum Effects {
         let pistol = e.colors.count > 6 ? e.colors[6] : RGB(r: 70, g: 70, b: 76)
         let inner = Double(max(4, e.size)), outer = inner + 2
         let cy = Double(H - 1) / 2
-        let walkEnd = 0.5, start = Double(W) + outer, stop = Double(W - 1) / 2
-        // The barrel walks in from the right and stops in the middle.
-        let t = min(1, q / walkEnd)
-        let cx = start + t * (stop - start)
-        let walking = q < walkEnd
-        let shot = q >= 0.56 && q < 0.6
+        func ease(_ x: Double) -> Double { let c = min(1, max(0, x)); return c * c * (3 - 2 * c) }
+        var px = [RGB?](repeating: nil, count: W * H)
+        func set(_ x: Int, _ y: Int, _ c: RGB) { if x >= 0, x < W, y >= 0, y < H { px[y * W + x] = c } }
 
-        // Red runs down over everything after the shot, then fades out.
-        if q >= 0.85 {
-            let fade = max(0, 1 - (q - 0.85) / 0.15)
-            for x in 0..<W { for y in 0..<H { put(x, y, red.scaled(fade)) } }
+        // The timeline (seconds).
+        let dotStart = 1.5, dotEnd = 4.5, openEnd = 5.3, walkEnd = 7.9, turnEnd = 8.3, shotAt = 8.54
+        let darkenEnd = 9.5, bloodEnd = 11.1, end = barrelSeconds
+        let rest = Double(W) - 9, stop = 41.0   // where the dot opens, and where the walk ends
+
+        if t < dotStart { return }   // a dark beat, as the music starts
+        if t < dotEnd {
+            // The dot: a soft white disc crossing left to right, a fainter one trailing it.
+            let p = (t - dotStart) / (dotEnd - dotStart)
+            let head = -2 + p * (rest + 2)
+            for (cx, level) in [(head, 1.0), (head - 4.5, p > 0.15 && p < 0.9 ? 0.45 : 0)] where level > 0 {
+                for y in 0..<H {
+                    for x in 0..<W {
+                        let d = ((Double(x) - cx) * (Double(x) - cx) + (Double(y) - cy) * (Double(y) - cy)).squareRoot()
+                        if d <= 1.3 { set(x, y, opening.scaled(level)) }
+                        else if d <= 2.0 { set(x, y, opening.scaled(level * 0.45)) }
+                    }
+                }
+            }
+            for (i, c) in px.enumerated() { if let c { put(i % W, i / W, c) } }
             return
         }
 
-        // The barrel: a lit opening inside a ring of rifling that turns as it rolls.
-        let spin = walking ? -t * 9 : -9 - (q - walkEnd) * 2
+        // The barrel: it opens where the dot stopped, then follows the walk to the left.
+        let grow = ease((t - dotEnd) / (openEnd - dotEnd))
+        let cx = t < openEnd ? rest : rest + ease((t - openEnd) / (walkEnd - openEnd)) * (stop - rest)
+        let radius = 1.3 + grow * (inner - 1.3)
+        let shot = t >= shotAt && t < shotAt + 0.3
+        let dim = t < shotAt + 0.3 ? 1 : 1 - 0.45 * ease((t - shotAt - 0.3) / (darkenEnd - shotAt - 0.3))
+        let spin = -(min(t, walkEnd) - dotEnd) * 2.2 - max(0, t - walkEnd) * 0.4
         for y in 0..<H {
             for x in 0..<W {
                 let dx = Double(x) - cx, dy = Double(y) - cy
                 let d = (dx * dx + dy * dy).squareRoot()
-                if d <= inner {
-                    put(x, y, shot ? opening.mixed(with: flash, 0.35) : opening)
-                } else if d <= outer {
+                if d <= radius {
+                    set(x, y, (shot ? opening.mixed(with: flash, 0.35) : opening).scaled(max(0.55, dim)))
+                } else if d <= radius + (outer - inner) * grow + 0.01, grow > 0 {
                     let band = (atan2(dy, dx) * 3 - spin).truncatingRemainder(dividingBy: 2 * .pi)
-                    put(x, y, (band + 2 * .pi).truncatingRemainder(dividingBy: 2 * .pi) < .pi ? light : dark)
+                    let c = (band + 2 * .pi).truncatingRemainder(dividingBy: 2 * .pi) < .pi ? light : dark
+                    set(x, y, c.scaled(grow * dim))
+                } else if grow > 0, d <= outer + 16 {
+                    // The rifling beyond the ring: spiral grooves that sweep out and fade.
+                    let spiral = atan2(dy, dx) * 4 + log(d) * 7 - spin * 1.3
+                    let wave = (spiral.truncatingRemainder(dividingBy: 2 * .pi) + 2 * .pi).truncatingRemainder(dividingBy: 2 * .pi)
+                    let falloff = 1 - (d - outer) / 16
+                    if wave < 2.2 { set(x, y, light.scaled(grow * dim * 0.75 * falloff * falloff)) }
                 }
             }
         }
 
-        // The figure, in silhouette: walking left (two strides), then turned to face you, then
-        // aiming a small pistol straight at you.
-        let pose: [String]
-        if walking { pose = Int(q * e.loopSeconds * 4) % 2 == 0 ? figureStrideLeft : figureStepLeft }
-        else { pose = q < 0.53 ? figureFront : figureFrontAim }
-        let width = pose.map(\.count).max() ?? 0
-        let left = Int((cx - Double(width - 1) / 2).rounded()), top = (H - pose.count) / 2
-        var muzzle: (Int, Int)?
-        for (row, line) in pose.enumerated() {
-            for (col, ch) in line.enumerated() where ch != "." {
-                let x = left + col, y = top + row
-                let dx = Double(x) - cx, dy = Double(y) - cy
-                guard (dx * dx + dy * dy).squareRoot() <= inner + 0.5 else { continue }   // stays in the opening
-                switch ch {
-                case "t": put(x, y, opening)
-                case "g":
-                    put(x, y, pistol)
-                    if muzzle == nil { muzzle = (x, y) }
-                default: put(x, y, figure)
+        // The figure, in silhouette: walking left (two strides), turned to face you, then aiming.
+        if grow > 0.6 {
+            let pose: [String]
+            if t < walkEnd { pose = Int(t * 4) % 2 == 0 ? figureStrideLeft : figureStepLeft }
+            else { pose = t < turnEnd ? figureFront : figureFrontAim }
+            let width = pose.map(\.count).max() ?? 0
+            let left = Int((cx - Double(width - 1) / 2).rounded()), top = (H - pose.count) / 2
+            var muzzle: (Int, Int)?
+            for (row, line) in pose.enumerated() {
+                for (col, ch) in line.enumerated() where ch != "." {
+                    let x = left + col, y = top + row
+                    let dx = Double(x) - cx, dy = Double(y) - cy
+                    guard (dx * dx + dy * dy).squareRoot() <= radius + 0.5 else { continue }   // inside the opening
+                    switch ch {
+                    case "t": set(x, y, opening.scaled(dim))
+                    case "g":
+                        set(x, y, pistol)
+                        if muzzle == nil { muzzle = (x, y) }
+                    default: set(x, y, figure)
+                    }
                 }
             }
-        }
-        if shot, let (mx, my) = muzzle {
-            // The flash comes straight at you, from the muzzle out.
-            for (x, y) in [(mx, my), (mx + 1, my), (mx, my - 1), (mx + 1, my - 1), (mx - 1, my), (mx + 2, my),
-                           (mx, my + 1), (mx + 1, my + 1), (mx - 1, my - 2), (mx + 2, my - 2)] { put(x, y, flash) }
+            if shot, let (mx, my) = muzzle {
+                // The flash comes straight at you, from the muzzle out.
+                for (x, y) in [(mx, my), (mx + 1, my), (mx, my - 1), (mx + 1, my - 1), (mx - 1, my), (mx + 2, my),
+                               (mx, my + 1), (mx + 1, my + 1), (mx - 1, my - 2), (mx + 2, my - 2)] { set(x, y, flash) }
+            }
         }
 
-        // Red oozes down from the top after the shot, unevenly: neighbouring columns run together
-        // in streams, each column starts a little late or early, and some race ahead as thin drips
-        // while others hang back. Every column reaches the bottom as the screen turns red.
-        if q > 0.62 {
-            let p = min(1, (q - 0.62) / 0.23)
+        // Red runs down from the top, unevenly and from the left first: neighbouring columns run
+        // together in streams, some race ahead as thin drips, others hang back. The opening and
+        // the figure still show through, tinted red.
+        if t > darkenEnd {
+            let p = min(1, (t - darkenEnd) / (bloodEnd - darkenEnd))
             for x in 0..<W {
                 let own = Double(hash(x, e.seed) % 100) / 100
-                let stream = Double(hash(x / 5, e.seed &+ 7) % 100) / 100   // shared by about five columns
+                let stream = Double(hash(x / 5, e.seed &+ 7) % 100) / 100
                 let pace = Double(hash(x, e.seed &+ 13) % 100) / 100
-                let delay = 0.32 * (0.6 * stream + 0.4 * own)
-                let ease = 0.45 + 2.1 * (0.55 * stream + 0.45 * pace)       // under 1 runs ahead, over 1 lags
+                let fromLeft = Double(x) / Double(W)
+                let delay = 0.38 * (0.45 * stream + 0.25 * own + 0.3 * fromLeft)
+                let shape = 0.45 + 2.1 * (0.55 * stream + 0.45 * pace)
                 let local = max(0, (p - delay) / (1 - delay))
                 let wobble = sin(Double(x) * 1.7 + p * 9) * 0.7 * (1 - p)
-                let depth = min(H, Int((pow(local, ease) * Double(H) + wobble).rounded()))
-                guard depth > 0 else { continue }
-                for y in 0..<depth {
-                    // A glossy drop at the front, darker red near the top.
-                    let shade = y == depth - 1 && depth < H ? red.mixed(with: RGB(r: 255, g: 255, b: 255), 0.14)
-                        : y < 2 ? red.scaled(0.8) : red
-                    put(x, y, shade)
+                let depth = min(H, Int((pow(local, shape) * Double(H) + wobble).rounded()))
+                for y in 0..<max(0, depth) {
+                    let under = px[y * W + x]
+                    let glossy = y == depth - 1 && depth < H
+                    let base = glossy ? red.mixed(with: RGB(r: 255, g: 255, b: 255), 0.12) : y < 2 ? red.scaled(0.8) : red
+                    px[y * W + x] = under.map { base.mixed(with: $0, 0.28) } ?? base
                 }
             }
         }
+
+        // Then everything dims to black.
+        let fade = t < bloodEnd ? 1 : max(0, 1 - (t - bloodEnd) / (end - bloodEnd))
+        for (i, c) in px.enumerated() { if let c { put(i % W, i / W, c.scaled(fade)) } }
     }
 
     // 10 rows each: head, shoulders in a dinner jacket (t is the white shirt front and bow tie),
@@ -722,8 +756,10 @@ enum Effects {
         "##..##",
     ]
 
-    /// Share of a barrel loop that the sequence plays for, with the screen to itself.
-    static let barrelShare = 0.6
+    /// Share of a barrel loop that the sequence plays for, with the screen to itself, and the
+    /// sequence's length in seconds when the loop is 19 s (the Bond theme's), as in the film.
+    static let barrelShare = 0.632
+    static let barrelSeconds = 12.0
 
     /// True while an effect needs the whole screen, so the words and art step aside.
     static func ownsScreen(_ e: SignEffect, phase: Double) -> Bool {

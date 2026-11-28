@@ -15,10 +15,10 @@
     "red": "#E0162B",
     "spot": "#BFBFBF",
     "spotEdge": "#4A4A4A",
-    "opening": "#9A9A9A",
-    "barrelLight": "#6A6A6A",
-    "barrelDark": "#262626",
-    "blood": "#8A0010",
+    "opening": "#E6DCB8",
+    "barrelLight": "#A89A72",
+    "barrelDark": "#2A251A",
+    "blood": "#8A0A0E",
     "silhouette": "#000000",
     "flash": "#FFF2B0",
     "pistol": "#4C4C54",
@@ -106,7 +106,7 @@
         "$pistol"
       ],
       "size": 6,
-      "loopSeconds": 15,
+      "loopSeconds": 19,
       "seed": 7
     }
   },
