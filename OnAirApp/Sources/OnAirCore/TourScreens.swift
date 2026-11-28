@@ -24,9 +24,13 @@ public struct TourClip: Sendable {
 }
 
 public enum TourScreens {
+    /// How long each of a screen's two turns of words shows, as On Air alternates them (AppModel).
+    public static let turnSeconds = 3.0
+
     /// What the bar shows for a scene, in a theme: a Zoom meeting about an hour and a half away
     /// (or two and a half minutes away, or already on), a Focus, a page, or the away screen.
-    public static func screen(_ scene: TourScene, _ theme: SignTheme, now: Date) -> SignScreen {
+    /// `alternate` is the second turn of words that take turns.
+    public static func screen(_ scene: TourScene, _ theme: SignTheme, now: Date, alternate: Bool = false) -> SignScreen {
         let later = Date(timeIntervalSince1970: ((now.timeIntervalSince1970 + 5400) / 900).rounded(.down) * 900)
         let start = scene == .soon ? now.addingTimeInterval(150) : scene == .call ? now.addingTimeInterval(-300) : later
         let meeting = Meeting(id: "tour", start: start, end: start.addingTimeInterval(1800), platform: .zoom,
@@ -37,7 +41,7 @@ public enum TourScreens {
             nextTitle: next.map { _ in TourScript.meetingTitle },
             focus: scene == .dnd ? FocusState(isOn: true, name: "Do Not Disturb", source: "Tour") : .off,
             showFocus: true, showNext: true, showTitles: true, soonWindow: 180, nextWindow: 12 * 3600,
-            isHome: true, paused: false, alternate: false, theme: theme, alert: scene == .alert ? "SEV 2" : nil)
+            isHome: true, paused: false, alternate: alternate, theme: theme, alert: scene == .alert ? "SEV 2" : nil)
         return scene == .away ? SignPlanner.away(input) : SignPlanner.plan(input)
     }
 
@@ -49,7 +53,17 @@ public enum TourScreens {
     public static func clip(_ scene: TourScene, theme: SignTheme, now: Date) -> TourClip {
         let s = screen(scene, theme, now: now)
         let fps = s.kind == .alert ? 12 : 8
-        return TourClip(frames: SignRenderer.frames(s, icons: SignIcons.set(for: theme), fps: fps), fps: fps)
+        let icons = SignIcons.set(for: theme)
+        // Words that take turns (BRIEFING, then NEXT 9:45) take them as on the sign.
+        let second = screen(scene, theme, now: now, alternate: true)
+        guard second != s, !s.isAnimated, !second.isAnimated else {
+            return TourClip(frames: SignRenderer.frames(s, icons: icons, fps: fps), fps: fps)
+        }
+        let turn = Int(turnSeconds * Double(fps))
+        func frames(_ screen: SignScreen) -> [[RGB?]] {
+            (0..<turn).map { SignRenderer.render(screen, icons: icons, phase: Double($0) / Double(fps)) }
+        }
+        return TourClip(frames: frames(s) + frames(second), fps: fps)
     }
 
     /// The screen beams out: sparkles gather over the lit pixels, the picture fades under them,

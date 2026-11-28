@@ -152,6 +152,26 @@ final class TourTests: XCTestCase {
         XCTAssertEqual(TourAudio.polish(TourAudio.pcm([Double](repeating: 0, count: 1000))).count, 2000, "silence stays")
     }
 
+    /// Words that take turns on the sign take them in the tour too, 3 s each; other screens loop as before.
+    func testScreensTakeTheirTurns() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000), tng = Themes.tng
+        let first = TourScreens.screen(.next, tng, now: now), second = TourScreens.screen(.next, tng, now: now, alternate: true)
+        XCTAssertEqual(first.line1, "BRIEFING")
+        XCTAssertTrue(second.line1.hasPrefix("NEXT "), second.line1)
+        let clip = TourScreens.clip(.next, theme: tng, now: now)
+        let turn = Int(TourScreens.turnSeconds) * clip.fps
+        XCTAssertEqual(clip.frames.count, 2 * turn)
+        let icons = SignIcons.set(for: tng)
+        XCTAssertEqual(clip.frame(at: 0), SignRenderer.render(first, icons: icons, phase: 0))
+        XCTAssertEqual(clip.frame(at: TourScreens.turnSeconds), SignRenderer.render(second, icons: icons, phase: 0))
+        XCTAssertEqual(clip.frame(at: 2 * TourScreens.turnSeconds), clip.frame(at: 0), "and round again")
+        for scene in [TourScene.idle, .alert, .away] {
+            let s = TourScreens.screen(scene, tng, now: now)
+            XCTAssertEqual(TourScreens.clip(scene, theme: tng, now: now).frames.count,
+                           SignRenderer.frames(s, icons: icons, fps: s.kind == .alert ? 12 : 8).count, "\(scene) has no turns")
+        }
+    }
+
     func testBeamFramesFollowTheSoundsLength() {
         let base = [RGB?](repeating: RGB.white, count: 72 * 16)
         XCTAssertEqual(TourScreens.beamFrames(from: base, fps: 12).count, Int(TourAudio.beamSeconds * 12))
