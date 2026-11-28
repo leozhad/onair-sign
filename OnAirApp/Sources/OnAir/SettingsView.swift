@@ -926,18 +926,19 @@ struct ThemeSettings: View {
 struct ThemeGallery: View {
     @ObservedObject var model: AppModel
     let theme: SignTheme
+    /// When the pane opened: every preview starts at the top of its loop.
+    @State private var start = Date()
 
     var body: some View {
-        let screens = model.sampleScreens(for: theme)
-        let icons = SignIcons.set(for: theme, customIdle: nil)
+        let samples = model.sampleScreens(for: theme)
         TimelineView(.animation(minimumInterval: 0.12)) { timeline in
-            let phase = model.frozenPhase ?? timeline.date.timeIntervalSinceReferenceDate
+            let live = timeline.date.timeIntervalSince(start)
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 8) {
-                ForEach(Array(screens.enumerated()), id: \.offset) { _, item in
+                ForEach(Array(samples.enumerated()), id: \.offset) { _, item in
                     VStack(spacing: 3) {
-                        LEDGrid(pixels: SignRenderer.render(item.1, icons: icons, phase: phase))
+                        LEDGrid(pixels: item.pixels(model.frozenPhase.map { $0 + item.stillOffset } ?? live))
                             .frame(height: 50)
-                        Text(item.0).font(.caption2).foregroundStyle(.secondary)
+                        Text(item.label).font(.caption2).foregroundStyle(.secondary)
                     }
                 }
             }

@@ -1045,21 +1045,48 @@ final class AppModel: ObservableObject {
         Task { await self.tick() }
     }
 
-    /// Made-up screens to show a theme in Settings: idle, on a call, 3 minutes before, Do Not Disturb.
-    func sampleScreens(for theme: SignTheme) -> [(String, SignScreen)] {
+    /// One preview in Settings > Theme: its label, its pixels at a moment (seconds), and where a
+    /// still picture of it (a snapshot) should look, past any opening such as Bond's dark beat.
+    struct ThemeSample {
+        let label: String
+        let stillOffset: Double
+        let pixels: (Double) -> [RGB?]
+    }
+
+    /// Made-up screens that show a theme in Settings, moving and taking turns like the bar: idle,
+    /// the next meeting, 3 minutes before, on a call, Do Not Disturb, a page, a flight next, and
+    /// the live flight screen On Air Home shows while you travel.
+    func sampleScreens(for theme: SignTheme) -> [ThemeSample] {
         let now = Date()
-        let meeting = Meeting(id: "sample", start: now.addingTimeInterval(150), end: now.addingTimeInterval(1950),
-                              platform: .zoom, title: "Q4 Budget Review")
+        let soon = Meeting(id: "sample", start: now.addingTimeInterval(150), end: now.addingTimeInterval(1950),
+                           platform: .zoom, title: "Q4 Budget Review")
+        let later = Meeting(id: "later", start: now.addingTimeInterval(5400), end: now.addingTimeInterval(7200),
+                            platform: .zoom, title: "Q4 Budget Review")
+        let flight = Meeting(id: "flight", start: now.addingTimeInterval(9000), end: now.addingTimeInterval(16_200),
+                             platform: .other, title: "SEA-SFO ZZ 123", flight: TourScript.flight)
         let title = CleanTitle(display: "Q4 Budget", spoken: "Q4 budget review")
-        func plan(call: Platform? = nil, next: Meeting? = nil, focus: FocusState = .off, alert: String? = nil) -> SignScreen {
-            SignPlanner.plan(SignInput(
-                now: now, call: call, callUntil: nil, next: next, nextTitle: title, focus: focus, showFocus: true,
-                showNext: true, showTitles: true, soonWindow: 180, nextWindow: 43_200, isHome: true, paused: false,
-                alternate: false, theme: theme, alert: alert))
+        let flightTitle = CleanTitle(display: "SEA-SFO ZZ 123", spoken: "flight")
+        let icons = SignIcons.set(for: theme, customIdle: nil)
+        func sample(_ label: String, still: Double = 0, call: Platform? = nil, next: Meeting? = nil,
+                    nextTitle: CleanTitle? = nil, focus: FocusState = .off, alert: String? = nil) -> ThemeSample {
+            ThemeSample(label: label, stillOffset: still) { phase in
+                let screen = SignPlanner.plan(SignInput(
+                    now: now, call: call, callUntil: call == nil ? nil : soon.end, next: next, nextTitle: nextTitle ?? title,
+                    focus: focus, showFocus: true, showNext: true, showTitles: true, soonWindow: 180, nextWindow: 43_200,
+                    isHome: true, paused: false, alternate: Int(max(0, phase) / 3) % 2 == 1, theme: theme, alert: alert))
+                return SignRenderer.render(screen, icons: icons, phase: phase)
+            }
         }
-        return [("Idle", plan()), ("On a call", plan(call: .zoom)), ("3 minutes before", plan(next: meeting)),
-                ("Do Not Disturb", plan(focus: FocusState(isOn: true, name: "Do Not Disturb", source: ""))),
-                ("Page alert", plan(alert: Prefs.string(Prefs.Key.alertLabel)))]
+        let live = ThemeSample(label: "In flight (Mac off, you're away)", stillOffset: 0) { phase in
+            let percent = 25 + 50 * max(0, phase).truncatingRemainder(dividingBy: 30) / 30
+            return LiveFlightScreen.render(TourScreens.liveFlight(percent: percent, now: now), theme: theme,
+                                           icons: icons, phase: phase)
+        }
+        return [sample("Idle", still: 13.5), sample("Next meeting", next: later), sample("3 minutes before", next: soon),
+                sample("On a call", call: .zoom),
+                sample("Do Not Disturb", focus: FocusState(isOn: true, name: "Do Not Disturb", source: "")),
+                sample("Page alert", alert: Prefs.string(Prefs.Key.alertLabel)),
+                sample("Next flight", next: flight, nextTitle: flightTitle), live]
     }
 
     func reloadThemes() {
