@@ -178,5 +178,6 @@ tag shows instead (1701-D, ZION, KLINGON, MI6, ZERO ONE). Every other screen exp
 bar 180 seconds after the Mac's last refresh, so the bar never keeps a stale ON AIR.
 
 With Mac-off mode on (Settings > BUSY Bar), the bar's own On Air Home app takes over instead
-of that idle screen: it keeps a live clock and shows your meetings while you're home. See
-[`OnAirApp/BarApp/README.md`](../OnAirApp/BarApp/README.md).
+of that idle screen. On Air puts the current theme's idle screen in the app's folder, and the
+app shows it with a live clock, animation and all, and shows your meetings in the theme's
+colours while you're home. See [`OnAirApp/BarApp/README.md`](../OnAirApp/BarApp/README.md).
