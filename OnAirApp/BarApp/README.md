@@ -6,19 +6,20 @@ asleep or off. It's the bar half of On Air's **Mac-off mode** (Settings > BUSY B
 | Mac | You | The bar shows |
 |---|---|---|
 | On (heartbeat under 180 s old) | any | whatever On Air draws; under it, the app keeps the idle screen up as a stand-in for any gap (Pause, a mode switch) |
-| Off | home | IN MEETING / TIL 10:30, IN + a countdown (the warning), NEXT 2:30 + title, or the idle screen |
+| Off | home | the theme's meeting screens (IN MEETING / TIL 10:30, the warning with the bar's own countdown, NEXT 2:30 + title), a flight's screens (DEP 9:40 + route, then IN FLIGHT), or the idle screen |
 | Off | away, or no word from Home Assistant | the idle screen |
 
 The idle screen is the one of the theme On Air last used, with a live clock, once On Air has
 put that theme's files on the bar. Until then, or if the bar refuses them, it's the app's own
-Star Trek TNG READY ROOM screen. The meeting screens use the theme's colours with the app's own
-layout and badges. Everything on screen is printable ASCII.
+Star Trek TNG READY ROOM screen. The meeting and flight screens are the theme's too: its words,
+colours, badges and art, as On Air draws them, with two turns of words taking 10 s each. Without
+a look they're On Air's plain ones. Everything on screen is printable ASCII.
 
 ## How it's fed
 
 | File | Written by | Contents |
 |---|---|---|
-| `/ext/apps_data/js_apps/net.leozh.onair_home/state.json` (the app reads `/ext/data/state.json`) | On Air, every 60 s while it drives the bar | `{v, hb, online, theme, soon, next, meetings: [{label, start, end, platform}], look}`: the next 12 hours, at most 12 meetings, Unix seconds |
+| `/ext/apps_data/js_apps/net.leozh.onair_home/state.json` (the app reads `/ext/data/state.json`) | On Air, every 60 s while it drives the bar | `{v, hb, online, theme, soon, next, meetings: [{label, start, end, platform, kind}], look}`: the next 12 hours, at most 12 meetings, Unix seconds. A flight has `kind: "flight"` and its route or flight number as `label` (FLIGHT with titles off) |
 | `/ext/apps_data/js_apps/net.leozh.onair_home/ha.json` (`/ext/data/ha.json`) | Home Assistant ([home-assistant.yaml](home-assistant.yaml)) every 10 minutes and when you come or go | `{"home": true, "t": 1800000000}` |
 | `/ext/user_assets/net.leozh.onair_home/look-a/` or `look-b/` (the app's own folder, drawn by relative path) | On Air, when the theme, idle words, tag or icon change (`HomeLookSync.swift`) | the theme's idle screen, taken apart (`BarHomeLook.swift`), and `look.json` with its key |
 
@@ -34,6 +35,16 @@ layout and badges. Everything on screen is printable ASCII.
 - `kind: "elements"` (a still idle screen): On Air's own draw elements, with `{clock}` in the
   text and the images in the folder.
 - `colors`: the theme's colours for the meeting screens. `h24: false`: On Air's clock is h:mm.
+- `screens`: the theme's `next`, `soon`, `now` (a meeting on), `flight` and `inFlight` screens,
+  each `{icon, x, words}`: `icon` is `app` (the app's badge, `app-<app>.png` in the folder) or a
+  file in the folder, `x` is where the words start, and `words` are one or two turns with
+  `{time}` to fill. `soon.prefix` goes before the bar's own countdown (IN, or a theme's word when
+  it leaves room); `now.until` and `inFlight.until` are line 2 (`TIL {time}`). Screens that
+  don't check out are dropped and the rest of the look stays.
+
+A flight keeps its flight screen until it leaves (never the countdown), then shows the theme's
+in-flight words with the route and the landing time taking turns, while Home Assistant says
+you're home. Away, it's the idle screen, as for meetings.
 
 ## How it draws
 

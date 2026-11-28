@@ -24,8 +24,27 @@ owns what.
 | Bond | "Zoom call in 3 minutes. Your briefing awaits." | "For your eyes only. Double-oh-seven, code red. You have a Sev 2 page." |
 | Borg | "We are the Borg. Zoom call in 3 minutes. Resistance is futile." | "We are the Borg. You have a Sev 2 page. Resistance is futile." |
 
+Every other screen is the theme's too: its words, colours and art. Where a screen has two turns
+of words, they take turns every few seconds (the same beat as TIL 9:30 on a call), the theme's
+first, the plain ones second, so the screens hold still and the bar scrolls long titles itself.
+The app badges keep each app's glyph and name, so the app on a call stays recognisable.
+
+| Screen | TNG | Matrix | Klingon | Bond | Borg |
+|---|---|---|---|---|---|
+| Next | BRIEFING / NEXT 2:00, LCARS pill badge | THE ORACLE / NEXT 2:00, a bent spoon | BATTLE / NEXT 2:00, blade badge | MISSION / NEXT 2:00, a briefcase | COLLECTIVE / NEXT 2:00, a small cube |
+| 3 minutes before | INCOMING / IN 3 MIN, the combadge | INCOMING / CALL IN 3, a payphone | BATTLE IN 3, a d'k tahg | M CALLING / IN 3 MIN, a pistol | COMPLY / IN 3 MIN, square badge |
+| On a call | ON SCREEN, the app on an LCARS pill in an LCARS colour | HARDLINE | IN BATTLE | IN ACTION, round badge | LINKED |
+| Do Not Disturb | SHIELDS UP / DO NOT DISTURB, a ship in its shields | ACCESS DENIED / DO NOT DISTURB, the pills | WARRIOR ON GUARD / DO NOT DISTURB, a bat'leth | TOP SECRET / DO NOT DISTURB, a bow tie | REGEN CYCLE / DO NOT DISTURB, an alcove |
+| Focus (named) | ENGAGED / the name, a PADD | PROGRAM, the pills | DUTY, a bat'leth | OPERATION, a bow tie | DIRECTIVE, an alcove |
+| A flight next | SHUTTLE / DEP 9:40, a shuttlecraft | EXIT 9:40, the payphone | LAUNCH / DEP 9:40, a Bird-of-Prey | JET 9:40, a jet | TRANSWARP / DEP 9:40, the cube |
+| Mac off: in a meeting / in flight | ON DUTY / AT WARP | HARDLINE / IN TRANSIT | IN BATTLE / CLOAKED | ON MISSION / AIRBORNE | LINKED / IN CONDUIT |
+
+The idle screen is also the away screen: when Home Assistant says you're away, and (without the
+clock) what the bar keeps when the Mac sleeps. Pause leaves the bar blank in every theme.
+
 The Matrix, Klingon, Bond and Borg themes also recolour the app badges (Zoom, Teams and the rest)
-while keeping each app's glyph.
+while keeping each app's glyph; TNG, Klingon, Bond and Borg reshape them (an LCARS pill with the
+glyph cut out, a blade, a gun-barrel circle, a cube face).
 
 The Matrix and Klingon colours come from the Kiro Crew packs
 [kirocrew-theme-matrix](https://github.com/leozhad/kirocrew-theme-matrix) and
@@ -106,17 +125,21 @@ the plain default.
 | `palette` | Named colours (`#RRGGBB`). Anywhere else, `$name` uses one. |
 | `colors.onAir`, `onAirUntil` | ON AIR, and the TIL 9:30 that takes turns with the app's name |
 | `colors.soon`, `next`, `title` | IN 3 MIN (blinks), NEXT 2:00, and the meeting title under them |
-| `colors.focus` | DO NOT DISTURB and FOCUS |
+| `colors.focus`, `focus2` | DO NOT DISTURB and FOCUS: line 1, and line 2 (`focus2`, default `focus`) |
 | `colors.idle1`, `idle2` | The idle screen's two lines |
 | `colors.platforms` | The app name under ON AIR, per app (`zoom`, `teams`, `meet`, `slack`, `chime`, `facetime`, `other`) |
-| `text.onAir`, `until`, `soon`, `next`, `dnd1`, `dnd2`, `focus` | The words. `{time}` and `{minutes}` fill in. |
+| `text.onAir`, `until`, `soon`, `next`, `dnd1`, `dnd2`, `focus` | The words. `{time}` and `{minutes}` fill in. Each but `until` takes a string, or a list of two turns that take turns every few seconds, the first first (`dnd1` and `dnd2` turn together). |
+| `text.flight` | The next screen for a flight (default `DEP {time}`; `{time}` is when it leaves). Line 2 is the route and the flight number, taking turns. |
+| `text.meeting`, `text.inFlight` | On Air Home (Mac-off mode): line 1 while a meeting is on (default IN MEETING), and during a flight (IN FLIGHT) |
 | `text.idle1` | The idle screen's words. Settings can override them. |
 | `text.idle2` | Line 2 of the idle screen. A list takes turns. `{clock}` and `{tag}` fill in. |
 | `text.tag` | What `{tag}` shows. Settings can override it. |
 | `images` | Pixel art: `rows` of characters with a `palette` (`.` is see-through), or `file` for a PNG in the theme folder. Up to 72 x 16. |
 | `tints.focus` | Recolours the built-in Focus moon |
-| `icons` | Swaps a screen's icon for one of the theme's images: `focus` (Do Not Disturb and Focus), `alert`, or an app (`zoom`, `teams`, `meet`, `slack`, `chime`, `facetime`, `other`) |
-| `badges.background`, `badges.glyph` | Recolours all the built-in app badges, keeping each app's glyph |
+| `icons` | Swaps a screen's icon for one of the theme's images: `focus` (Do Not Disturb and Focus), `dnd` (Do Not Disturb only), `alert`, `next`, `soon`, `flight`, or an app (`zoom`, `teams`, `meet`, `slack`, `chime`, `facetime`, `other`). For `next`, `soon`, `dnd` and `flight`, an image narrower than 16 pixels moves the words to 2 pixels from its edge, which gives them room. |
+| `badges.background`, `badges.glyph` | Recolours all the built-in badges (each app's and the flight's), keeping each glyph. A black glyph (`#000000`) is cut out of the badge. |
+| `badges.platforms` | One badge colour per app (`zoom`, ..., `flight`), over `background` |
+| `badges.shape` | An image (16 x 16) for the badges' outline: its white (`#FFFFFF`) pixels take the badge's colour, other colours stay, and the glyph is cut to it |
 | `alert.line1`, `alert.line2` | The page alert's words; a list takes turns. An empty `line2` gives one line in the middle. `{level}` is the severity (SEV 2); `{label}` is the page's shortened title when Settings shows titles (a `{label}` turn is skipped otherwise). |
 | `alert.color1`, `color2`, `icon`, `cycleSeconds`, `effect` | The alert's colours (a colour, or a list that takes turns with the lines), icon, timing and motion |
 | `idle.icon` | An image for the left of the idle screen, or `null` for none |
@@ -128,6 +151,32 @@ the plain default.
 | `speech.alert` | Said once when a page alert starts, inside the quiet hours. `{level}` fills in. |
 | `app.accent` | Tints the menu and Settings |
 | `$schema` | Ignored by On Air; lets editors check the file |
+
+Words for the bar must fit its 72 x 16 screen with the 5 x 7 font: about 9 letters beside a 16-pixel
+icon, 10 beside a narrow one. Only letters, digits, space and `: - & . , ' / + ?` draw; the bar
+can restart on a character it lacks. Settings shows a word that's too long scrolling.
+
+## Flights
+
+A calendar entry that's a flight gets the theme's flight screen instead of a meeting's. On Air
+reads the raw title (before the sign's folding drops the emoji), and the location and notes:
+
+| Counts alone | Needs a second sign |
+|---|---|
+| a plane emoji (✈ 🛫 🛬 🛩) in the title or location | two codes joined by a dash, slash or "to" (SEA-SFO, SEA to SFO) |
+| two airport codes joined by an arrow (SEA→SFO, SEA -> SFO), invisible spaces and all | a flight number from a known airline (AS 330, UA123) |
+| codes or a flight number with nothing else in the title (SEA-SFO • 14C) | Flight, Flying, Depart, Boarding, Airlines and the like; an airport or terminal in the location; a TripIt link |
+
+So "AWS-SFO offsite planning", "Q4 OKR sync" and "DL 2026 review" stay meetings.
+
+| Screen | What it shows |
+|---|---|
+| Next (inside Settings' next-meeting window) | the theme's `text.flight` with the time it leaves, the `flight` icon, and the route and flight number taking turns on line 2 (FLIGHT when titles are off). It stays up to the time it leaves: a flight never gets the 3-minute warning screen. |
+| During it (Mac on) | nothing changes: On Air draws ON AIR only for a call it detects, so a call from the plane is still ON AIR, and the rest of the time it's the idle screen (you're away anyway). |
+| During it (Mac off, Home Assistant says home) | On Air Home shows the theme's `text.inFlight` with the route and the landing time taking turns |
+| During it (away) | the idle screen, as for meetings |
+
+A flight is never announced: no spoken "call in 3 minutes" and no `onair_meeting_soon` event.
 
 ## How it reaches the bar
 
