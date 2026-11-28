@@ -93,6 +93,8 @@ final class AppModel: ObservableObject {
     private var brightnessSent: Int?
     /// Mac-off mode: when the next heartbeat for the bar's On Air Home app is due.
     private var homeStateDue = Date.distantPast
+    /// Mac-off mode: the theme's idle screen in On Air Home's folder (HomeLookSync.swift).
+    let homeLook = HomeLookSync()
     private var calendarDue = Date.distantPast
     private var presenceDue = Date.distantPast
     private var cleaning = false
@@ -973,6 +975,7 @@ final class AppModel: ObservableObject {
         lastBar = nil
         lastAnim = nil
         homeStateDue = .distantPast
+        homeLook.reset()
     }
 
     /// Mac-off mode's state.json for the bar's On Air Home app, with Settings' own windows and titles.
@@ -980,7 +983,8 @@ final class AppModel: ObservableObject {
         BarHome.state(now: now, online: online, meetings: meetings,
                       title: { Prefs.bool(Prefs.Key.showTitles) ? self.titles.best($0.title).display : nil },
                       theme: theme.slug, soonWindow: TimeInterval(Prefs.int(Prefs.Key.announceMinutes) * 60),
-                      nextWindow: Prefs.bool(Prefs.Key.showNext) ? TimeInterval(Prefs.int(Prefs.Key.nextWindowHours) * 3600) : 0)
+                      nextWindow: Prefs.bool(Prefs.Key.showNext) ? TimeInterval(Prefs.int(Prefs.Key.nextWindowHours) * 3600) : 0,
+                      look: homeLook.stateField)
     }
 
     private func pushToBar(_ now: Date) async {
@@ -1004,6 +1008,7 @@ final class AppModel: ObservableObject {
                 homeStateDue = now.addingTimeInterval(BarHome.heartbeat)
             }
             if tourActive { barStatus = .ok; return }   // the tour has the screen; the heartbeat above keeps going
+            if Prefs.bool(Prefs.Key.macOffMode), await syncHomeLook(bar, now) { homeStateDue = .distantPast }
             var payload = SignPlanner.drawPayload(screen, application: bar.application)
             if screen.isAnimated {
                 // Moving screens go to the bar as one looping .anim of exactly what the preview draws.
