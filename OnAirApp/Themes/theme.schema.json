@@ -296,7 +296,22 @@
         "inFlight": {
           "$ref": "#/$defs/turns",
           "default": "IN FLIGHT",
-          "description": "On Air Home (Mac-off mode): line 1 during a flight."
+          "description": "On Air Home (Mac-off mode): line 1 during a flight from the calendar, and the first of the live in-flight screen's line-2 turns."
+        },
+        "landed": {
+          "$ref": "#/$defs/turns",
+          "default": "LANDED",
+          "description": "On Air Home's live flight screen (Home Assistant's flight.json): line 1 for an hour after landing."
+        },
+        "cancelled": {
+          "$ref": "#/$defs/turns",
+          "default": "CANCELED",
+          "description": "On Air Home's live flight screen: line 1 when the flight is cancelled, in the alert colours."
+        },
+        "diverted": {
+          "$ref": "#/$defs/turns",
+          "default": "DIVERTED",
+          "description": "On Air Home's live flight screen: line 1 when the flight is diverted, in the alert colours."
         }
       }
     },
@@ -410,7 +425,7 @@
     },
     "icons": {
       "type": "object",
-      "description": "Swaps a screen's icon for one of this theme's images: focus (Do Not Disturb and Focus), dnd (Do Not Disturb only), alert, next, soon, flight, or an app. For next, soon, dnd and flight, an image narrower than 16 pixels moves the words to 2 pixels from its edge.",
+      "description": "Swaps a screen's icon for one of this theme's images: focus (Do Not Disturb and Focus), dnd (Do Not Disturb only), alert, next, soon, flight, or an app. For next, soon, dnd and flight, an image narrower than 16 pixels moves the words to 2 pixels from its edge. craft is the small sprite (at most 12 x 7, nose to the right) that moves along the route on On Air Home's live in-flight screen.",
       "propertyNames": {
         "enum": [
           "focus",
@@ -419,6 +434,7 @@
           "next",
           "soon",
           "flight",
+          "craft",
           "zoom",
           "teams",
           "meet",

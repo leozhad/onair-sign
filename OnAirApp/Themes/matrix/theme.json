@@ -68,7 +68,10 @@
     "focus": "Program",
     "meeting": "Hardline",
     "flight": "Exit {time}",
-    "inFlight": "In Transit"
+    "inFlight": "In Transit",
+    "landed": ["Unplugged", "Landed"],
+    "cancelled": ["Glitch", "Canceled"],
+    "diverted": ["Deja vu", "Diverted"]
   },
   "idle": {
     "icon": null,
@@ -94,6 +97,19 @@
     "accent": "$phosphor"
   },
   "images": {
+    "hovercraft": {
+      "palette": {
+        "p": "$phosphor",
+        "k": "$bright",
+        "c": "$muted"
+      },
+      "rows": [
+        "..pppp...",
+        ".pkkkkpp.",
+        "ppppppppp",
+        ".c.c.c.c."
+      ]
+    },
     "pills": {
       "palette": {
         "r": "$redPill",
@@ -166,7 +182,8 @@
     "focus": "pills",
     "next": "spoon",
     "soon": "payphone",
-    "flight": "payphone"
+    "flight": "payphone",
+    "craft": "hovercraft"
   },
   "badges": {
     "background": "$badge",

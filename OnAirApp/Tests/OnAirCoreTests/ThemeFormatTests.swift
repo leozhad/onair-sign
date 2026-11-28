@@ -56,6 +56,29 @@ final class ThemeFormatTests: XCTestCase {
         XCTAssertFalse(SignPlanner.plan(input(t, next: meeting(in: 3600))).isAnimated, "turns don't make it an .anim")
     }
 
+    /// The live flight screen's words and craft: themed when given, plain otherwise.
+    func testLiveFlightWordsAndCraft() throws {
+        let t = try theme(#"""
+        {"formatVersion":1,"slug":"live","name":"Live",
+         "text":{"landed":["Docked","Landed"],"cancelled":"Scrubbed","diverted":["Rerouted"]},
+         "images":{"pod":{"rows":["##.","###"],"palette":{"#":"#FF0000"}}},
+         "icons":{"craft":"pod"}}
+        """#)
+        XCTAssertEqual(t.text.landed, ["Docked", "Landed"])
+        XCTAssertEqual(t.text.cancelled, ["Scrubbed"])
+        XCTAssertEqual(t.text.diverted, ["Rerouted"])
+        XCTAssertEqual(SignIcons.set(for: t)["craft"]?.width, 3)
+        let plain = SignTheme.fallback
+        XCTAssertEqual([plain.text.landed, plain.text.cancelled, plain.text.diverted], [["LANDED"], ["CANCELED"], ["DIVERTED"]])
+        let craft = try XCTUnwrap(SignIcons.set(for: plain)["craft"], "a plane when the theme has no craft")
+        XCTAssertEqual([craft.width, craft.height], [9, 5])
+        XCTAssertThrowsError(try theme(#"""
+        {"formatVersion":1,"slug":"big","name":"Big","images":{"ship":{"rows":["#############"],"palette":{"#":"#FF0000"}}},
+         "icons":{"craft":"ship"}}
+        """#)) { XCTAssertTrue("\($0)".contains("12 x 7"), "\($0)") }
+        XCTAssertThrowsError(try theme(#"{"formatVersion":1,"slug":"x","name":"X","text":{"landed":["A","B","C"]}}"#))
+    }
+
     func testBadFieldsAreRefusedWithAReason() {
         func error(_ json: String) -> String {
             do { _ = try ThemeLoader.parse(Data(json.utf8)); return "" } catch { return error.localizedDescription }

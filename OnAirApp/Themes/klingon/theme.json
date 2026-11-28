@@ -65,9 +65,26 @@
       "Launch",
       "Dep {time}"
     ],
-    "inFlight": "Cloaked"
+    "inFlight": "Cloaked",
+    "landed": ["Victory", "Landed"],
+    "cancelled": ["Dishonor", "Canceled"],
+    "diverted": ["Retreat", "Diverted"]
   },
   "images": {
+    "bird-of-prey-mini": {
+      "palette": {
+        "a": "$amber",
+        "R": "$red",
+        "g": "$green"
+      },
+      "rows": [
+        "....R....",
+        "...RRR...",
+        "a.RRgRR.a",
+        ".aRRRRRa.",
+        "..a...a.."
+      ]
+    },
     "emblem": {
       "palette": {
         "R": "$blood",
@@ -211,7 +228,8 @@
   "icons": {
     "focus": "batleth",
     "soon": "dagger",
-    "flight": "bird-of-prey"
+    "flight": "bird-of-prey",
+    "craft": "bird-of-prey-mini"
   },
   "badges": {
     "background": "$deep",

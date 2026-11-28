@@ -26,6 +26,9 @@ final class BuiltInScreenTests: XCTestCase {
         add("dnd1", t.text.dnd1, x("dnd")); add("dnd2", t.text.dnd2, x("dnd")); add("focus", t.text.focus, 18)
         // On Air Home draws these beside the same icons (BarHomeLook).
         add("meeting", t.text.meeting, 18); add("inFlight", t.text.inFlight, x("flight"))
+        // The live flight screens keep 3 pixels on the right for the stale mark (main.js).
+        add("landed", t.text.landed, x("flight") + 3); add("cancelled", t.text.cancelled, x("flight") + 3)
+        add("diverted", t.text.diverted, x("flight") + 3); add("inFlight live", t.text.inFlight, 0)
         return out
     }
 
@@ -63,6 +66,22 @@ final class BuiltInScreenTests: XCTestCase {
                     XCTAssertNotNil(SignIcons.set(for: t)[s.icon ?? ""], "\(slug) \(s.kind): the icon is uploaded")
                 }
             }
+        }
+    }
+
+    /// Each theme flies its own craft along the live flight screen's route, and says its own words.
+    func testEveryThemeHasItsOwnLiveFlight() throws {
+        let plain = SignTheme.fallback
+        for slug in Themes.all {
+            let t = Themes.load(slug)
+            let craft = try XCTUnwrap(SignIcons.set(for: t)["craft"], slug)
+            XCTAssertNotEqual(craft, SignIcons.all["craft"], "\(slug): its own craft")
+            XCTAssertLessThanOrEqual(craft.width, 12, slug)
+            XCTAssertLessThanOrEqual(craft.height, 7, slug)
+            XCTAssertNotEqual(t.text.landed, plain.text.landed, slug)
+            XCTAssertNotEqual(t.text.cancelled, plain.text.cancelled, slug)
+            XCTAssertNotEqual(t.text.diverted, plain.text.diverted, slug)
+            XCTAssertEqual(t.text.landed.last?.uppercased(), "LANDED", "\(slug): the plain word comes second")
         }
     }
 
