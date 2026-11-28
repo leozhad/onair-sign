@@ -76,6 +76,11 @@ public enum Updates {
             let (data, response) = try await URLSession.shared.data(for: request(url, token: token, accept: "application/vnd.github+json"))
             let code = (response as? HTTPURLResponse)?.statusCode ?? 0
             if code == 200 { return (parseLatest(data), token) }
+            // 403 or 429 without a token: the API's limit is used up, but the public Releases
+            // page still names the newest release, and needs no account.
+            if code == 403 || code == 429, token == nil, let page = try? await latestFromPage(repo: repo) {
+                return (page, nil)
+            }
             // 404: a private repo. 403: GitHub's limit for calls without a token (60 an hour).
             if code == 404 || code == 403, attempt == 0, let t = await Task.detached(operation: { githubCLIToken() }).value {
                 token = t
@@ -85,6 +90,36 @@ public enum Updates {
             throw OnAirError.http(code, String(decoding: data.prefix(200), as: UTF8.self))
         }
         return (nil, token)
+    }
+
+    /// The newest release from the public Releases page instead of the API: the page redirects
+    /// to the newest tag, and the zip has the name release.sh gives it. No notes this way.
+    public static func latestFromPage(repo: String = repo) async throws -> Release? {
+        let url = URL(string: "https://github.com/\(repo)/releases/latest")!
+        let session = URLSession(configuration: .ephemeral, delegate: NoRedirect(), delegateQueue: nil)
+        defer { session.finishTasksAndInvalidate() }
+        let (_, response) = try await session.data(for: request(url, token: nil, accept: "text/html"))
+        guard let http = response as? HTTPURLResponse, (300..<400).contains(http.statusCode),
+              let location = http.value(forHTTPHeaderField: "Location") else { return nil }
+        return releaseFromTagPage(location, repo: repo)
+    }
+
+    /// A release from its page's address, https://github.com/{repo}/releases/tag/{tag}.
+    public static func releaseFromTagPage(_ location: String, repo: String = repo) -> Release? {
+        guard let page = URL(string: location), page.host == "github.com",
+              let range = page.path.range(of: "/\(repo)/releases/tag/") else { return nil }
+        let tag = String(page.path[range.upperBound...])
+        guard !tag.isEmpty, !tag.contains("/"), tag.allSatisfy({ $0.isLetter || $0.isNumber || ".-_".contains($0) }) else { return nil }
+        let version = tag.hasPrefix("v") ? String(tag.dropFirst()) : tag
+        let name = "On-Air-\(version).zip"
+        guard let download = URL(string: "https://github.com/\(repo)/releases/download/\(tag)/\(name)") else { return nil }
+        return Release(version: version, tag: tag, notes: "", page: page, assetName: name,
+                       assetAPI: download, assetDownload: download, published: nil)
+    }
+
+    final class NoRedirect: NSObject, URLSessionTaskDelegate {
+        func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+                        newRequest request: URLRequest) async -> URLRequest? { nil }
     }
 
     /// Downloads the release's zip. With a token it goes through the API (private repos); the
