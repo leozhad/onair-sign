@@ -28,21 +28,60 @@ public enum TourScreens {
     public static let turnSeconds = 3.0
 
     /// What the bar shows for a scene, in a theme: a Zoom meeting about an hour and a half away
-    /// (or two and a half minutes away, or already on), a Focus, a page, or the away screen.
-    /// `alternate` is the second turn of words that take turns.
+    /// (or two and a half minutes away, or already on), a flight leaving about as soon, a Focus,
+    /// a page, or the away screen. `alternate` is the second turn of words that take turns.
+    /// `.inFlight` is no planner screen (`inFlightClip` draws it): it gives the idle screen.
     public static func screen(_ scene: TourScene, _ theme: SignTheme, now: Date, alternate: Bool = false) -> SignScreen {
         let later = Date(timeIntervalSince1970: ((now.timeIntervalSince1970 + 5400) / 900).rounded(.down) * 900)
         let start = scene == .soon ? now.addingTimeInterval(150) : scene == .call ? now.addingTimeInterval(-300) : later
         let meeting = Meeting(id: "tour", start: start, end: start.addingTimeInterval(1800), platform: .zoom,
                               title: TourScript.meetingTitle.display)
-        let next: Meeting? = scene == .next || scene == .soon ? meeting : nil
+        let flight = Meeting(id: "tour-flight", start: later, end: later.addingTimeInterval(7200), platform: .other,
+                             title: flightTitle.display, flight: TourScript.flight)
+        let next: Meeting? = scene == .next || scene == .soon ? meeting : scene == .flight ? flight : nil
         let input = SignInput(
             now: now, call: scene == .call ? .zoom : nil, callUntil: scene == .call ? meeting.end : nil, next: next,
-            nextTitle: next.map { _ in TourScript.meetingTitle },
+            nextTitle: next.map { $0.flight == nil ? TourScript.meetingTitle : flightTitle },
             focus: scene == .dnd ? FocusState(isOn: true, name: "Do Not Disturb", source: "Tour") : .off,
             showFocus: true, showNext: true, showTitles: true, soonWindow: 180, nextWindow: 12 * 3600,
             isHome: true, paused: false, alternate: alternate, theme: theme, alert: scene == .alert ? "SEV 2" : nil)
         return scene == .away ? SignPlanner.away(input) : SignPlanner.plan(input)
+    }
+
+    /// The made-up flight's calendar title, as the sign would get it.
+    static let flightTitle = CleanTitle(display: [TourScript.flight.route, TourScript.flight.number].compactMap { $0 }.joined(separator: " "),
+                                        spoken: "flight")
+
+    /// How long each stat shows on the tour's live flight screen: quicker than the bar's 5 s
+    /// (LiveFlightScreen.statSeconds), so one line shows them all.
+    public static let flightStatSeconds = 2.0
+    /// The made-up flight's length, in statute miles.
+    static let flightMiles = 679.0
+
+    /// The made-up flight in the air, `percent` of the way, landing in about an hour.
+    public static func liveFlight(percent: Double, now: Date) -> LiveFlight {
+        let codes = (TourScript.flight.route ?? "").split(separator: "-").map(String.init)
+        let lands = Date(timeIntervalSince1970: ((now.timeIntervalSince1970 + 3900) / 300).rounded(.down) * 300)
+        return LiveFlight(from: codes.first ?? "", to: codes.last ?? "", percent: percent, altitude: 35_000, mph: 512,
+                          aircraft: "737-800", milesToGo: Int((flightMiles * (1 - percent / 100)).rounded()), lands: lands)
+    }
+
+    /// On Air Home's live flight screen as a loop: each stat in turn, `flightStatSeconds` each,
+    /// while the craft flies from a quarter to three quarters of the way. Miles to go is read at
+    /// the start of its turn, so it holds still while it shows.
+    static func inFlightClip(_ theme: SignTheme, now: Date) -> TourClip {
+        let fps = 8, icons = SignIcons.set(for: theme)
+        let turns = max(1, LiveFlightScreen.stats(liveFlight(percent: 50, now: now), theme: theme).count)
+        let count = Int(Double(turns) * flightStatSeconds * Double(fps))
+        func percent(_ frame: Int) -> Double { 25 + 50 * Double(frame) / Double(count) }
+        let frames = (0..<count).map { n -> [RGB?] in
+            let turnStart = n / Int(flightStatSeconds * Double(fps)) * Int(flightStatSeconds * Double(fps))
+            var f = liveFlight(percent: percent(n), now: now)
+            f.milesToGo = liveFlight(percent: percent(turnStart), now: now).milesToGo
+            return LiveFlightScreen.render(f, theme: theme, icons: icons, phase: Double(n) / Double(fps),
+                                           statSeconds: flightStatSeconds)
+        }
+        return TourClip(frames: frames, fps: fps)
     }
 
     /// A line's screen as a loop: 12 frames a second for alerts, 8 for the rest.
@@ -51,6 +90,7 @@ public enum TourScreens {
     }
 
     public static func clip(_ scene: TourScene, theme: SignTheme, now: Date) -> TourClip {
+        if scene == .inFlight { return inFlightClip(theme, now: now) }
         let s = screen(scene, theme, now: now)
         let fps = s.kind == .alert ? 12 : 8
         let icons = SignIcons.set(for: theme)

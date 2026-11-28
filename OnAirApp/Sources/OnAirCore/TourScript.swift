@@ -29,8 +29,9 @@ public enum TourAudience: Equatable, Sendable {
     }
 }
 
-/// What a line puts on the bar.
-public enum TourScene: Sendable { case idle, next, soon, call, dnd, alert, away }
+/// What a line puts on the bar. `flight` is the next screen for a flight in the calendar, and
+/// `inFlight` On Air Home's live flight screen while the flight is in the air.
+public enum TourScene: Sendable { case idle, next, soon, call, dnd, alert, away, flight, inFlight }
 
 /// One line of the tour.
 public struct TourLine: Equatable, Sendable {
@@ -68,6 +69,8 @@ public enum TourScript {
     public static let energizeLabel = "Energize"
     /// The made-up meeting the tour's screens and house announcement use.
     public static let meetingTitle = CleanTitle(display: "Team Sync", spoken: "team sync")
+    /// The made-up flight the tour's flight screens show.
+    public static let flight = Flight(route: "SEA-SFO", number: "ZZ 123")
 
     /// A line in both versions. `{guest}` and `{owner}` are filled in when the tour runs.
     struct Entry {
@@ -107,6 +110,12 @@ public enum TourScript {
         Entry(label: "On air", scene: .call, theme: "tng",
               me: "When you're on a call, the display goes on the air. Visitors are asked not to enter, unless it is important.",
               guest: "When {owner} is on a call, the display goes on the air. Please do not enter, unless it is important."),
+        Entry(label: "Next flight", scene: .flight, theme: "tng",
+              me: "When a flight is in your calendar, the display recognises it, and shows the departure in the theme's style. Here, a shuttlecraft. A flight is never announced as a call.",
+              guest: "When a flight is in {owner}'s calendar, the display recognises it, and shows the departure in the theme's style. Here, a shuttlecraft. A flight is never announced as a call."),
+        Entry(label: "In flight", scene: .inFlight, theme: "tng",
+              me: "While you're travelling, the display follows your flight live, from FlightAware through Home Assistant. The shuttle crosses the route, with altitude, speed, aircraft, miles to go, and landing time.",
+              guest: "While {owner} is travelling, the display follows the flight live, from FlightAware through Home Assistant. The shuttle crosses the route, with altitude, speed, aircraft, miles to go, and landing time."),
         Entry(label: "Do not disturb", scene: .dnd, theme: "tng",
               me: "When you need time without interruptions, the display shows do not disturb.",
               guest: "When {owner} needs time without interruptions, the display shows do not disturb."),
@@ -142,6 +151,10 @@ public enum TourScript {
               me: "The Bond alert. Code red. This page is for your eyes only.",
               guest: "The Bond alert. Code red. This page is for your eyes only.",
               minSeconds: 6, effect: .bond),
+        Entry(label: "Bond jet", scene: .inFlight, theme: "bond",
+              me: "And when you travel, the Bond theme sends a private jet.",
+              guest: "And when {owner} travels, the Bond theme sends a private jet.",
+              minSeconds: 6),
         Entry(label: "Borg", scene: .idle, theme: "borg",
               me: "Theme five. The Borg. This display has been assimilated. Resistance is futile.",
               guest: "Theme five. The Borg. This display has been assimilated. Resistance is futile.",
@@ -151,8 +164,8 @@ public enum TourScript {
               guest: "The Borg alert. We are the Borg. This page has been added to the collective.",
               effect: .borg),
         Entry(label: "Away", scene: .away, theme: "tng",
-              me: "When you leave home, the display rests on a quiet screen until you return.",
-              guest: "When {owner} leaves home, the display rests on a quiet screen until {owner} returns."),
+              me: "When you leave home with no flight to follow, the display rests on a quiet screen until you return.",
+              guest: "When {owner} leaves home with no flight to follow, the display rests on a quiet screen until {owner} returns."),
         Entry(label: "Complete", scene: .idle, theme: "tng",
               me: "Tour complete. Returning to normal operation. Energizing.",
               guest: "Tour complete. Thank you, {guest}. Returning to normal operation. Energizing."),
