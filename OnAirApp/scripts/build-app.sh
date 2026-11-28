@@ -24,6 +24,12 @@ cp build/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 ditto Themes "$APP/Contents/Resources/Themes"
 # The CloudFormation template for Settings > Calendar > Set Up IAM Roles Anywhere.
 cp Resources/roles-anywhere.yaml "$APP/Contents/Resources/roles-anywhere.yaml"
+# On Air Home, the BUSY Bar app, for Settings > BUSY Bar's Install button and automatic updates:
+# the package, and its manifest, which says which version this copy of On Air carries.
+BarApp/pack.sh >/dev/null
+mkdir -p "$APP/Contents/Resources/OnAirHome"
+cp build/net.leozh.onair_home.tgz "$APP/Contents/Resources/OnAirHome/net.leozh.onair_home.tgz"
+cp BarApp/net.leozh.onair_home/appmeta/manifest.json "$APP/Contents/Resources/OnAirHome/manifest.json"
 
 cat > "$APP/Contents/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>

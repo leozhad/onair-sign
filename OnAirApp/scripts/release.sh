@@ -87,8 +87,8 @@ fi
 shasum -a 256 "$DMG" | sed 's#build/##' > "$DMG.sha256"
 
 # On Air Home, the BUSY Bar app, goes with every release, so it can be installed without a clone.
+# build-app.sh packed it, so the release carries the same file as the app.
 BARAPP="build/net.leozh.onair_home.tgz"
-BarApp/pack.sh >/dev/null
 gh release create "$TAG" "$DMG" "$DMG.sha256" "$ZIP" "$ZIP.sha256" "$BARAPP" \
   --target "$HEAD_SHA" --title "On Air $VERSION" --notes-file "$NOTES"
 git -C "$REPO_ROOT" fetch -q --tags origin
