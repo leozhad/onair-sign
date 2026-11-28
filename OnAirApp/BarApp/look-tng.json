@@ -29,5 +29,47 @@
   "h24" : false,
   "key" : "tng-fixture",
   "kind" : "anim",
+  "screens" : {
+    "flight" : {
+      "icon" : "flight.png",
+      "words" : [
+        "SHUTTLE",
+        "DEP {time}"
+      ],
+      "x" : 18
+    },
+    "inFlight" : {
+      "icon" : "flight.png",
+      "until" : "TIL {time}",
+      "words" : [
+        "AT WARP"
+      ],
+      "x" : 18
+    },
+    "next" : {
+      "icon" : "app",
+      "words" : [
+        "BRIEFING",
+        "NEXT {time}"
+      ],
+      "x" : 18
+    },
+    "now" : {
+      "icon" : "app",
+      "until" : "TIL {time}",
+      "words" : [
+        "ON DUTY"
+      ],
+      "x" : 18
+    },
+    "soon" : {
+      "icon" : "soon.png",
+      "prefix" : "IN",
+      "words" : [
+        "INCOMING"
+      ],
+      "x" : 16
+    }
+  },
   "v" : 1
 }

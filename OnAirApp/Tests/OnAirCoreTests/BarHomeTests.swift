@@ -54,6 +54,18 @@ final class BarHomeTests: XCTestCase {
         XCTAssertEqual(untitled.map { $0["label"] as? String }, ["TEAMS", "HUDDLE"], "titles off: the app's name")
     }
 
+    func testFlightsCarryTheirKindAndRoute() throws {
+        let trip = Meeting(id: "f", start: now.addingTimeInterval(3600), end: now.addingTimeInterval(9000), platform: .other,
+                           title: "\u{2708} SEA\u{2192}SFO", flight: Flight(route: "SEA-SFO", number: "AS 330"))
+        let numbered = Meeting(id: "g", start: now.addingTimeInterval(9600), end: now.addingTimeInterval(12_000), platform: .other,
+                               title: "UA123", flight: Flight(number: "UA 123"))
+        let sent = try XCTUnwrap(try state([trip, numbered, meeting(13_000, 14_000)])["meetings"] as? [[String: Any]])
+        XCTAssertEqual(sent.map { $0["kind"] as? String }, ["flight", "flight", nil])
+        XCTAssertEqual(sent.map { $0["label"] as? String }, ["SEA-SFO", "UA 123", "Q4 BUDGET REVIEW"])
+        let untitled = try XCTUnwrap(try state([trip], titles: false)["meetings"] as? [[String: Any]])
+        XCTAssertEqual(untitled.first?["label"] as? String, "FLIGHT", "titles off: no route")
+    }
+
     func testASCIIFolding() {
         XCTAssertEqual(SignText.ascii("  Straße   über\tall  "), "STRASSE UBERALL")
         XCTAssertEqual(SignText.ascii("🚀"), "")

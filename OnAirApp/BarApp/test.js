@@ -463,6 +463,119 @@ test("with a theme: one request at a time, every body read, no warnings, for hal
   assert.ok(draws(app.bar).some((d) => byId(d, "count")), "the meeting screens still come in between");
 });
 
+const trip = (start, end, label) => ({ label: label || "SEA-SFO", start, end, platform: "other", kind: "flight" });
+const texts = (call) => visible(call).filter((e) => e.type === "text").map((e) => e.text);
+
+test("Mac off: the theme's next screen, its words taking turns, with the theme's badge", async () => {
+  const app = await boot({ "state.json": withLook(TNG_LOOK, { meetings: [meeting(T0 + 7200, T0 + 9000, "ROADMAP", "teams")] }),
+    "ha.json": homeFile(true) });
+  let d = lastDraw(app.bar);
+  assert.equal(byId(d, "line1").text, "BRIEFING");
+  assert.equal(byId(d, "line1").color, TNG_LOOK.colors.next);
+  assert.equal(byId(d, "line2").text, "ROADMAP");
+  assert.deepEqual([byId(d, "icon").type, byId(d, "icon").path], ["image", "look-a/app-teams.png"]);
+  await at(app, T0 + 10);
+  d = lastDraw(app.bar);
+  assert.equal(byId(d, "line1").text, "NEXT " + clockAt(T0 + 7200));
+  assert.equal(draws(app.bar).length, 2, "one draw per turn");
+  await at(app, T0 + 15);
+  assert.equal(draws(app.bar).length, 2, "and none in between");
+});
+
+test("the theme's soon screen: its word, then IN and the bar's own countdown", async () => {
+  const app = await boot({ "state.json": withLook(TNG_LOOK, { meetings: [meeting(T0 + 150, T0 + 1950)] }),
+    "ha.json": homeFile(true) });
+  let d = lastDraw(app.bar);
+  assert.equal(byId(d, "line1").text, "INCOMING");
+  assert.equal(byId(d, "count"), undefined);
+  assert.equal(byId(d, "icon").path, "look-a/soon.png", "the combadge");
+  assert.equal(byId(d, "line1").x, TNG_LOOK.screens.soon.x);
+  await at(app, T0 + 10);
+  d = lastDraw(app.bar);
+  assert.equal(byId(d, "line1").text, "IN");
+  const x = TNG_LOOK.screens.soon.x;
+  assert.deepEqual([byId(d, "count").x, byId(d, "count").timestamp], [x + 9 + 4, String(T0 + 150)]);
+  assert.equal(byId(d, "line2").text, "Q4 BUDGET");
+});
+
+test("the theme's words while a meeting is on", async () => {
+  const { bar } = await boot({ "state.json": withLook(TNG_LOOK, { meetings: [meeting(T0 - 600, T0 + 1200)] }),
+    "ha.json": homeFile(true) });
+  const d = lastDraw(bar);
+  assert.deepEqual(texts(d), [TNG_LOOK.screens.now.words[0], "TIL " + clockAt(T0 + 1200)]);
+  assert.equal(byId(d, "line1").color, TNG_LOOK.colors.onAir);
+  assert.equal(byId(d, "icon").path, "look-a/app-zoom.png");
+});
+
+test("a flight: the theme's flight screen to the end, never the countdown, then in flight", async () => {
+  const files = { "state.json": withLook(TNG_LOOK, { meetings: [trip(T0 + 7200, T0 + 12_000)] }), "ha.json": homeFile(true) };
+  const app = await boot(files);
+  let d = lastDraw(app.bar);
+  assert.deepEqual(texts(d), ["SHUTTLE", "SEA-SFO"]);
+  assert.equal(byId(d, "icon").path, "look-a/flight.png");
+  await at(app, T0 + 10);
+  assert.deepEqual(texts(lastDraw(app.bar)), ["DEP " + clockAt(T0 + 7200), "SEA-SFO"]);
+  files["state.json"] = withLook(TNG_LOOK, { meetings: [trip(T0 + 100, T0 + 5000)] });
+  await at(app, T0 + 20);
+  d = lastDraw(app.bar);
+  assert.deepEqual(texts(d), ["SHUTTLE", "SEA-SFO"], "inside the soon window too");
+  assert.equal(byId(d, "count"), undefined);
+  await at(app, T0 + 120);
+  d = lastDraw(app.bar);
+  assert.deepEqual(texts(d), ["AT WARP", "SEA-SFO"]);
+  assert.equal(byId(d, "line1").color, TNG_LOOK.colors.next, "not ON AIR red: a flight isn't a call");
+  await at(app, T0 + 130);
+  assert.deepEqual(texts(lastDraw(app.bar)), ["AT WARP", "TIL " + clockAt(T0 + 5000)]);
+  files["ha.json"] = homeFile(false, T0 + 130);
+  await at(app, T0 + 150);
+  assert.ok(anims(lastDraw(app.bar)).length, "away: the theme's idle screen");
+});
+
+test("a flight without a theme look: On Air's plain flight screen and a plane badge", async () => {
+  const app = await boot({ "state.json": offline({ meetings: [trip(T0 + 7200, T0 + 12_000, "UA 123")] }),
+    "ha.json": homeFile(true) });
+  const d = lastDraw(app.bar);
+  assert.deepEqual(texts(d), ["DEP " + clockAt(T0 + 7200), "UA 123"]);
+  assert.ok(byId(d, "icon").data.includes("x c #1C6FB8"), "the plane badge");
+  await at(app, T0 + 7300);
+  assert.deepEqual(texts(lastDraw(app.bar)).slice(0, 1), ["IN FLIGHT"]);
+});
+
+test("look screens that don't check out are dropped, the rest of the look kept", async () => {
+  const bad = [{ next: null }, Object.assign({}, TNG_LOOK.screens, { next: { icon: "../x.png", x: 18, words: ["A"] } }),
+    Object.assign({}, TNG_LOOK.screens, { soon: { icon: "app", x: 18, words: ["\u00e9"] } }),
+    Object.assign({}, TNG_LOOK.screens, { now: { icon: "app", x: 99, words: ["A"] } }),
+    Object.assign({}, TNG_LOOK.screens, { flight: { icon: "app", x: 18, words: ["A", "B", "C"] } })];
+  for (const screens of bad) {
+    const look = Object.assign({}, TNG_LOOK, { screens });
+    let app = await boot({ "state.json": withLook(look, { meetings: [meeting(T0 + 7200, T0 + 9000)] }), "ha.json": homeFile(true) });
+    const d = lastDraw(app.bar);
+    assert.equal(byId(d, "line1").text, "NEXT " + clockAt(T0 + 7200), JSON.stringify(screens).slice(0, 50));
+    assert.equal(byId(d, "icon").type, "xpmbitmap");
+    app = await boot({ "state.json": withLook(look), "ha.json": homeFile(false) });
+    assert.ok(anims(lastDraw(app.bar)).length, "the idle look still stands");
+  }
+});
+
+test("if the bar refuses the theme's badges, the words still go up", async () => {
+  const app = await boot({ "state.json": withLook(TNG_LOOK, { meetings: [meeting(T0 + 7200, T0 + 9000)] }), "ha.json": homeFile(true) },
+    (call) => (visible(call).some((e) => e.type === "image") ? 400 : 200));
+  await at(app, T0 + 5);
+  const d = lastDraw(app.bar);
+  assert.deepEqual(visible(d).map((e) => e.id), ["line1", "line2"]);
+});
+
+test("themed meetings and flights for an hour: one request at a time, ASCII only, no warnings", async () => {
+  const meetings = [meeting(T0 + 300, T0 + 900, "SYNC", "slack"), trip(T0 + 1500, T0 + 2400), meeting(T0 + 2700, T0 + 3000)];
+  const app = await boot({ "state.json": withLook(TNG_LOOK, { meetings }), "ha.json": homeFile(true) });
+  for (let s = 5; s < 3600; s += 5) await at(app, T0 + s);
+  assert.equal(app.bar.maxInFlight, 1);
+  assert.equal(app.bar.unread, 0);
+  assert.deepEqual(app.bar.logs, []);
+  for (const d of draws(app.bar)) for (const t of texts(d)) assert.match(t, /^[\x20-\x7E]+$/);
+  assert.ok(draws(app.bar).length <= 3600 / 10 + 60, "about one draw per turn at most: " + draws(app.bar).length);
+});
+
 test("the manifest fits the firmware's rules", () => {
   const raw = fs.readFileSync(path.join(DIR, "appmeta/manifest.json"));
   assert.ok(raw.length <= 512, "manifest is at most 512 bytes");
