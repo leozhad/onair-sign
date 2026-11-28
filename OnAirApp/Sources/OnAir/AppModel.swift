@@ -665,7 +665,7 @@ final class AppModel: ObservableObject {
     }
 
     private func maybeAnnounce(_ now: Date) async {
-        guard !tourActive, Prefs.bool(Prefs.Key.announce), let next, !announced.contains(next.id) else { return }
+        guard !tourActive, Prefs.bool(Prefs.Key.announce), let next, next.announces, !announced.contains(next.id) else { return }
         let left = next.start.timeIntervalSince(now)
         guard left > 0, left <= TimeInterval(Prefs.int(Prefs.Key.announceMinutes) * 60) else { return }
         announced.insert(next.id)
