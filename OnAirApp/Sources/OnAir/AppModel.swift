@@ -97,8 +97,8 @@ final class AppModel: ObservableObject {
     private var homeStateDue = Date.distantPast
     /// Mac-off mode: the theme's idle screen in On Air Home's folder (HomeLookSync.swift).
     let homeLook = HomeLookSync()
-    /// On Air Home on the bar: found, installed and kept up to date (OnAirHomeInstaller.swift).
-    let homeApp = OnAirHomeInstaller()
+    /// On Air Home on the bar: found, installed and kept up to date (OnAirCore/OnAirHomeInstaller.swift).
+    let homeApp = OnAirHomeInstaller(bundled: AppModel.bundledOnAirHome())
     private var calendarDue = Date.distantPast
     private var presenceDue = Date.distantPast
     private var cleaning = false
@@ -245,7 +245,7 @@ final class AppModel: ObservableObject {
         awake.update(wanted: Prefs.bool(Prefs.Key.stayAwakeHome) && isHome == true && pausedUntil == nil
                      && (Prefs.bool(Prefs.Key.barEnabled) || haStatus == .ok))
         updater.checkIfDue()
-        homeApp.checkIfDue(model: self, now: now)
+        homeApp.checkIfDue(self)
 
         // 4. Outputs
         await pushToBar(now)
@@ -1122,11 +1122,12 @@ final class AppModel: ObservableObject {
     }
 
     /// On Air Home was just installed or updated, which wiped its folder: state.json goes out
-    /// again at once (naming no look), and the theme's look goes back on the next tick.
+    /// again at once (naming no look), and the theme's look goes back on a tick that runs now.
     func onAirHomeInstalled() {
         homeLook.forget()
         homeStateDue = .distantPast
         barRetryAt = .distantPast
+        Task { await tick() }
     }
 
     /// Mac-off mode's state.json for the bar's On Air Home app, with Settings' own windows and titles.

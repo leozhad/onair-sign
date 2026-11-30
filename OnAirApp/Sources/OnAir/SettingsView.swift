@@ -720,7 +720,7 @@ struct BusyBarSettings: View {
                         KeychainCLI.write(keyService, value: newKey, label: "BUSY Bar access key")
                         newKey = ""
                         model.resetBarConnection()
-                        model.homeApp.checkNow(model: model)
+                        model.homeApp.checkNow(model)
                     }
                     .disabled(newKey.isEmpty)
                 }
@@ -752,7 +752,7 @@ struct BusyBarSettings: View {
             TourSettingsSection()
         }
         .formStyle(.grouped)
-        .onAppear { model.homeApp.checkNow(model: model) }
+        .onAppear { model.homeApp.checkNow(model) }
     }
 
     private var whenAsleep: Binding<WhenAsleep> {
@@ -804,9 +804,9 @@ struct OnAirHomeSection: View {
                 Text(statusText).foregroundStyle(.secondary)
                 if app.isInstalling { ProgressView().controlSize(.small) }
                 if case .unreachable = app.status {
-                    Button("Check Again") { app.checkNow(model: model) }
+                    Button("Check Again") { app.checkNow(model) }
                 } else {
-                    Button(buttonTitle) { Task { await app.install(model: model) } }
+                    Button(buttonTitle) { Task { await app.install(model) } }
                         .disabled(!canInstall)
                         .help(buttonHelp)
                 }
@@ -890,7 +890,7 @@ struct OnAirHomeSection: View {
         guard let bundled = app.bundled else {
             return "This copy of On Air doesn't carry On Air Home, so install it by hand: see OnAirApp/BarApp/README.md. A copy built with scripts/build-app.sh carries it."
         }
-        return "On Air carries On Air Home \(bundled.version) and installs it on the bar over your network, leaving the bar's other apps alone. Installing replaces the app's files, so On Air puts the theme's look straight back. Kept up to date, On Air updates it when it carries a newer version; it never installs it on a bar that doesn't have it. Home Assistant's package tells the app whether you're home every 10 minutes; word older than 30 minutes doesn't count."
+        return "On Air carries On Air Home \(bundled.version) and installs it on the bar over your network, leaving the bar's other apps alone. Installing replaces the app's files, so On Air puts the theme's look straight back. Kept up to date, On Air updates it when it carries a newer version, without starting it, so the bar keeps showing what it was; it never installs it on a bar that doesn't have it. Home Assistant's package tells the app whether you're home every 10 minutes; word older than 30 minutes doesn't count."
     }
 }
 
