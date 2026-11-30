@@ -149,6 +149,8 @@ While you fly, the bar at home shows your flight with no Mac needed: the departu
 and the gate before you leave; the theme's craft along the route in the air, with altitude, speed,
 plane, miles to go and landing time; and the landing time, baggage claim and gate for an hour after.
 Home Assistant follows the flight and On Air Home draws it while you're away and the Mac is off.
+It works for a trip of any length, and a flight you book or change on the road shows within 15
+minutes.
 
 1. Make a key on FlightAware's AeroAPI Personal tier ([flightaware.com/aeroapi](https://www.flightaware.com/aeroapi/portal)).
    It includes $5 of queries a month, and a flight costs about $0.40 (40 minutes in the air) to

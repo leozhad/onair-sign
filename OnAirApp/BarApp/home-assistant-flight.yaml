@@ -274,6 +274,24 @@ script:
           memo: "{{ new_memo }}"
 
 automation:
+  # Remote Calendar fetches the TripIt feed only once a day, so a flight booked, moved or rebooked
+  # after that fetch would reach the bar up to a day late. This fetches it again every 15 minutes.
+  # A fetch is one download from TripIt; it calls no AeroAPI. A different calendar name: change it
+  # here too.
+  - id: onair_home_flight_feed
+    alias: "On Air Home: refresh TripIt"
+    description: "Fetches the TripIt calendar every 15 minutes, so a new or changed flight reaches the live flight status within 15 minutes."
+    mode: single
+    max_exceeded: silent
+    triggers:
+      - trigger: time_pattern
+        minutes: "/15"
+    actions:
+      - action: homeassistant.update_entity
+        target:
+          entity_id: calendar.tripit
+        continue_on_error: true
+
   - id: onair_home_flight
     alias: "On Air Home: live flight status"
     description: "Follows the next TripIt flight with FlightAware AeroAPI and writes flight.json to the BUSY Bar's On Air Home app."

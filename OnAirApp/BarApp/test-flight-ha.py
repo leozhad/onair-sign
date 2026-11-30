@@ -239,7 +239,7 @@ class Engine:
                                               "attributes": {k: self.ha.render(t, tv) for k, t in s["attributes"].items()}}
 
     def tick(self):
-        auto = self.pkg["automation"][0]
+        auto = next(a for a in self.pkg["automation"] if a["id"] == "onair_home_flight")
         assert auto["triggers"] == [{"trigger": "time_pattern", "minutes": "/1"}]
         v = {k: self.ha.render(t, {}) for k, t in auto["variables"].items()}
         self.run(auto["actions"], v)
@@ -353,6 +353,18 @@ def the_package_loads_and_keeps_its_secrets():
     assert "tripit.com" not in raw.lower(), "the feed URL is a secret"
     assert re.search(r"\b\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\b", raw) is None, "no addresses"
     assert re.search(r"https?://(?!aeroapi\.flightaware\.com|www\.flightaware\.com|BAR_ADDRESS)", raw) is None
+
+
+@test
+def tripit_is_fetched_every_15_minutes_and_nothing_else():
+    pkg = load_package()
+    autos = {a["id"]: a for a in pkg["automation"]}
+    assert set(autos) == {"onair_home_flight_feed", "onair_home_flight"}, set(autos)
+    feed, flight = autos["onair_home_flight_feed"], autos["onair_home_flight"]
+    assert feed["triggers"] == [{"trigger": "time_pattern", "minutes": "/15"}], feed["triggers"]
+    assert feed["actions"] == [{"action": "homeassistant.update_entity",
+                                "target": {"entity_id": flight["variables"]["calendar"]},
+                                "continue_on_error": True}], feed["actions"]
 
 
 @test

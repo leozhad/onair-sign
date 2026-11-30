@@ -57,6 +57,8 @@ the flight, and the idle screen otherwise.
 While you're away and the Mac is off, the bar shows your flight as it happens, so whoever is
 home can follow it. Home Assistant's [home-assistant-flight.yaml](home-assistant-flight.yaml)
 finds your next flight in TripIt, asks FlightAware AeroAPI about it, and writes `flight.json`.
+It needs no Mac, so a trip of any length works, and it fetches TripIt every 15 minutes, so a
+flight you book or change on the road shows within 15 minutes.
 The app shows it from 3 hours before departure to an hour after landing, in the theme's look:
 
 | Phase | Line 1 | Line 2 (one item every 5 s) |

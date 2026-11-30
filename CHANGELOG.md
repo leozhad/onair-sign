@@ -3,6 +3,10 @@
 What changed in each release of On Air, newest first. Each release's notes on GitHub come from its
 section here (see Releases in the README).
 
+## [Unreleased]
+
+- **Flight changes show within 15 minutes**: Home Assistant's Remote Calendar fetches the TripIt feed only once a day, so a flight booked, moved or rebooked on the road could reach the bar a day late. `home-assistant-flight.yaml` now fetches it every 15 minutes. Copy the new file to `/config/packages/onair_flight.yaml` and reload automations.
+
 ## [1.6.4] - 2026-11-29
 
 - **Updates finish again**: Install and Relaunch, and `--update-now`, no longer leave On Air stuck while it quits. The fix takes effect from this version on: if updating to 1.6.4 from an older On Air seems stuck, force quit On Air (Option-Command-Esc) and the update finishes.
