@@ -200,7 +200,11 @@ final class Updater: ObservableObject {
         process.standardError = FileHandle.nullDevice
         try process.run()
         log.info("installing update, quitting")
-        NSApp.terminate(nil)
+        // Quit from the run loop, not from inside this task. terminate waits for
+        // applicationShouldTerminate's reply, which comes from a main-actor task, and the main
+        // queue doesn't start that task while this one is still running: On Air would never quit,
+        // and the swap would wait for ever.
+        RunLoop.main.perform { NSApp.terminate(nil) }
     }
 
     private func run(_ tool: String, _ args: [String]) throws {
