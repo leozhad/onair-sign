@@ -257,4 +257,4 @@ come from the BUSY Bar firmware and stay under GPL-2.0-or-later. Star Trek, The 
 and the other names the themes nod to belong to their owners; the themes are unofficial, and their
 pixel art and sounds were made for this project.
 
-<!-- readme-reviewed: 1.6.2 -->
+<!-- readme-reviewed: 1.6.3 -->
