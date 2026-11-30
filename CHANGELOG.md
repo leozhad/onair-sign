@@ -3,6 +3,11 @@
 What changed in each release of On Air, newest first. Each release's notes on GitHub come from its
 section here (see Releases in the README).
 
+## [Unreleased]
+
+- **On Air Home updates without taking over the bar**: when On Air updates On Air Home on its own, it no longer starts it, so the bar keeps showing what it was and runs the new version the next time it starts the app. Clicking Install, Update or Reinstall still starts it.
+- **Tests for the Mac side of the installer**: when On Air checks the bar, when it updates on its own, what a click does and what Settings says, against a fake bar.
+
 ## [1.6.2] - 2026-11-28
 
 - **Install On Air Home from On Air**: Settings > BUSY Bar > On Air Home shows whether the bar has On Air Home and which version, and installs, updates or reinstalls it with one click from the copy On Air now carries (no download). It puts the theme's look back at once and turns on handing over to On Air Home. With **Keep On Air Home up to date** (on by default), On Air updates an older copy on its own; it never installs it unasked. The section also shows what Home Assistant last told the bar.
