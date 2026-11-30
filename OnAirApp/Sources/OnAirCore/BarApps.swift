@@ -158,7 +158,7 @@ public protocol BarAppsAPI: Sendable {
 
 extension BusyBarClient: BarAppsAPI {}
 
-/// Installs or updates On Air Home: stage, install, launch, in that order.
+/// Installs or updates On Air Home: stage, install, then (unless told not to) launch.
 public enum BarAppInstaller {
     public enum Step: Equatable, Sendable {
         case stage, install, launch
@@ -191,14 +191,24 @@ public enum BarAppInstaller {
         public let version: String
         /// The version it replaced, if any.
         public let replaced: String?
-        /// Installed, but the bar didn't start it (a BUSY session is on, say): why.
+        /// Whether the bar was asked to start it.
+        public let launched: Bool
+        /// Asked to start it, but the bar didn't (a BUSY session is on, say): why.
         public let launchProblem: String?
+
+        public init(version: String, replaced: String?, launched: Bool = true, launchProblem: String? = nil) {
+            self.version = version
+            self.replaced = replaced
+            self.launched = launched
+            self.launchProblem = launchProblem
+        }
     }
 
-    /// Runs the three steps, reporting each before it starts. A failed upload or install throws
+    /// Runs the steps, reporting each before it starts. Without `launch` it stops after the
+    /// install and leaves whatever the bar shows alone. A failed upload or install throws
     /// `Failure`; a failed launch doesn't, since the app is installed and the bar's APPS menu can
     /// start it. A package that isn't `appID` is never installed.
-    public static func run(_ api: some BarAppsAPI, package: Data, appID: String = BarHome.appID,
+    public static func run(_ api: some BarAppsAPI, package: Data, appID: String = BarHome.appID, launch: Bool = true,
                            progress: @Sendable (Step) async -> Void) async throws -> Outcome {
         await progress(.stage)
         let stage: BarAppStage
@@ -208,6 +218,7 @@ public enum BarAppInstaller {
         }
         await progress(.install)
         do { try await api.installApp(key: stage.installKey) } catch { throw Failure(step: .install, reason: BarApps.reason(error)) }
+        guard launch else { return Outcome(version: stage.staged.version, replaced: stage.installed?.version, launched: false) }
         await progress(.launch)
         var launchProblem: String?
         do { try await api.launchApp(appID) } catch { launchProblem = BarApps.reason(error) }

@@ -148,8 +148,10 @@ with the bar's apps API (`POST /api/apps/stage`, `/api/apps/install`, `/api/apps
 quits or removes another app, puts the theme's look back at once, and turns on handing over to On
 Air Home. It checks `GET /api/apps/list` when it starts, every 30 minutes and when the pane opens,
 and with **Keep On Air Home up to date** on (the default) it updates an installed copy that's older
-than its own, at most once per launch. It never installs the app on a bar that doesn't have it. The
-same section shows what Home Assistant last wrote to `ha.json`.
+than its own, at most once per launch. An update on its own only stages and installs: it doesn't
+launch the app, so the bar keeps showing what it was and runs the new version the next time it
+starts the app. It never installs the app on a bar that doesn't have it. The same section shows
+what Home Assistant last wrote to `ha.json`.
 
 ### By hand
 

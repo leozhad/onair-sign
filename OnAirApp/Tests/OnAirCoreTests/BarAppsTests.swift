@@ -131,6 +131,17 @@ final class BarAppsTests: XCTestCase {
         XCTAssertEqual(outcome, BarAppInstaller.Outcome(version: "0.4.2", replaced: "0.4.1", launchProblem: nil))
     }
 
+    func testInstallWithoutLaunchLeavesTheBarAlone() async throws {
+        let bar = FakeBar()
+        let steps = StepLog()
+        let outcome = try await BarAppInstaller.run(bar, package: Data("package".utf8), launch: false) { await steps.add($0) }
+        let calls = await bar.calls
+        XCTAssertEqual(calls, ["stage 7 bytes", "install 42"], "no launch")
+        let reported = await steps.steps
+        XCTAssertEqual(reported, [.stage, .install])
+        XCTAssertEqual(outcome, BarAppInstaller.Outcome(version: "0.4.2", replaced: "0.4.1", launched: false))
+    }
+
     func testFailedUploadStopsBeforeInstalling() async {
         let bar = FakeBar(failing: "stage", error: OnAirError.http(409, #"{"error":"API version required by the application is not compatible with the firmware"}"#))
         do {
