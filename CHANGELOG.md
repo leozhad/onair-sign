@@ -3,6 +3,10 @@
 What changed in each release of On Air, newest first. Each release's notes on GitHub come from its
 section here (see Releases in the README).
 
+## [1.6.4] - 2026-11-29
+
+- **Updates finish again**: Install and Relaunch, and `--update-now`, no longer leave On Air stuck while it quits. The fix takes effect from this version on: if updating to 1.6.4 from an older On Air seems stuck, force quit On Air (Option-Command-Esc) and the update finishes.
+
 ## [1.6.3] - 2026-11-29
 
 - **On Air Home updates without taking over the bar**: when On Air updates On Air Home on its own, it no longer starts it, so the bar keeps showing what it was and runs the new version the next time it starts the app. Clicking Install, Update or Reinstall still starts it.
