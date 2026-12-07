@@ -171,7 +171,7 @@ final class BarHomeLookTests: XCTestCase {
             let t = Themes.load(slug), icons = SignIcons.set(for: t)
             let look = BarHomeLook.build(input(t), icons: icons)
             let screens = look.screens
-            XCTAssertEqual(Set(screens.keys), ["next", "soon", "now", "flight", "inFlight", "live"], slug)
+            XCTAssertEqual(Set(screens.keys), ["next", "soon", "now", "flight", "inFlight", "uber", "live"], slug)
             for (name, s) in screens where name != "live" {
                 let words = try XCTUnwrap(s["words"] as? [String], "\(slug) \(name)")
                 let x = try XCTUnwrap(s["x"] as? Int)
@@ -185,6 +185,14 @@ final class BarHomeLookTests: XCTestCase {
             }
             XCTAssertEqual(screens["next"]?["words"] as? [String], t.text.next.map { $0.uppercased().replacingOccurrences(of: "{TIME}", with: "{time}") })
             XCTAssertEqual(screens["now"]?["words"] as? [String], t.text.meeting.map { $0.uppercased() })
+            let uber = try XCTUnwrap(screens["uber"], slug)
+            XCTAssertEqual(uber["words"] as? [String], t.text.uber.map { $0.uppercased() })
+            XCTAssertEqual(uber["pickup"] as? [String], t.text.uberPickup.map { $0.uppercased().replacingOccurrences(of: "{TIME}", with: "{time}") })
+            XCTAssertEqual(uber["home"] as? [String], t.text.uberHome.map { $0.uppercased().replacingOccurrences(of: "{TIME}", with: "{time}") })
+            for w in (uber["pickup"] as? [String] ?? []) + (uber["home"] as? [String] ?? []) {
+                let shown = w.replacingOccurrences(of: "{time}", with: "12:58")
+                XCTAssertTrue(shown.allSatisfy { $0.isASCII && !$0.isLowercase }, "\(slug) uber: \(w)")
+            }
             for p in Platform.allCases { XCTAssertEqual(try file(look, "app-\(p.rawValue).png"), icons[p.rawValue]?.png()) }
         }
         func prefix(_ slug: String) -> String? { BarHomeLook.build(input(Themes.load(slug)), icons: [:]).screens["soon"]?["prefix"] as? String }
@@ -196,6 +204,10 @@ final class BarHomeLookTests: XCTestCase {
         XCTAssertEqual(plain["next"]?["icon"] as? String, "app")
         XCTAssertEqual(plain["flight"]?["icon"] as? String, "flight.png")
         XCTAssertEqual(plain["now"]?["until"] as? String, "TIL {time}")
+        XCTAssertEqual(plain["uber"]?["icon"] as? String, "app")
+        XCTAssertEqual(plain["uber"]?["words"] as? [String], ["UBER RIDE"])
+        XCTAssertEqual(plain["uber"]?["pickup"] as? [String], ["PICKUP {time}"])
+        XCTAssertEqual(plain["uber"]?["home"] as? [String], ["HOME {time}"])
     }
 
     /// The live flight screen's words, craft and alert colours travel with the look.

@@ -97,7 +97,7 @@ final class ThemeFormatTests: XCTestCase {
         let t = try theme(##"""
         {"formatVersion":1,"slug":"n","name":"N",
          "images":{"thin":{"rows":["##","##"],"palette":{"#":"#FFFFFF"}},"wide":{"rows":["################"],"palette":{"#":"#FFFFFF"}}},
-         "icons":{"next":"thin","soon":"wide","dnd":"thin","flight":"thin"}}
+         "icons":{"next":"thin","soon":"wide","dnd":"thin","flight":"thin","uber":"thin"}}
         """##)
         let next = SignPlanner.plan(input(t, next: meeting(in: 3600)))
         XCTAssertEqual([next.icon, "\(next.textX)", "\(next.line2Left)"], ["next", "4", "4"])
@@ -105,7 +105,20 @@ final class ThemeFormatTests: XCTestCase {
         XCTAssertEqual(SignPlanner.plan(input(t, focus: FocusState(isOn: true, name: "Do Not Disturb"))).icon, "dnd")
         XCTAssertEqual(SignPlanner.plan(input(t, focus: FocusState(isOn: true, name: "Work"))).icon, "focus",
                        "a named Focus keeps the focus icon")
+        XCTAssertEqual(SignPlanner.textX(t, "uber"), 4)
         XCTAssertEqual(SignIcons.set(for: t)["next"], t.images["thin"])
+        XCTAssertEqual(SignIcons.set(for: t)["uber"], t.images["thin"])
+    }
+
+    func testUberWords() throws {
+        let t = try theme(#"{"formatVersion":1,"slug":"u","name":"U","text":{"uber":["Transporting"],"uberPickup":["Transport {time}"],"uberHome":["Home {time}"]}}"#)
+        XCTAssertEqual(t.text.uber, ["Transporting"])
+        XCTAssertEqual(t.text.uberPickup, ["Transport {time}"])
+        XCTAssertEqual(t.text.uberHome, ["Home {time}"])
+        let plain = SignTheme.fallback
+        XCTAssertEqual([plain.text.uber, plain.text.uberPickup, plain.text.uberHome],
+                       [["UBER RIDE"], ["PICKUP {time}"], ["HOME {time}"]])
+        XCTAssertThrowsError(try theme(#"{"formatVersion":1,"slug":"x","name":"X","text":{"uber":["A","B","C"]}}"#))
     }
 
     func testBadgeShapeAndColours() throws {

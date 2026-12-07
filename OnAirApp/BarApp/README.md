@@ -115,12 +115,13 @@ The Uber session is encrypted by the CLI and stays in its `UBER_HOME` on the NAS
 SMS code or session key belongs in this repo. The poller only reads ride status; it never requests
 or cancels a ride.
 
-The app shows an active ride in the theme's colours, with a car badge (the theme's own app badge
-when it has a look), ahead of the landed flight. Line 1 is the pickup ETA, or the arrival home once
-the pickup ETA is gone. Line 2 takes turns with the driver, car and plate, pickup ETA, arrival
-home, the car's distance from home, PIN and fare. Data more than 15 minutes old gets the small
-stale mark; data more than 30 minutes old isn't shown. A missing or broken file keeps the last good
-one. Home, or with the Mac on, nothing changes.
+The app shows an active ride in the theme's own ride art and words, ahead of the landed flight.
+Line 1 is the theme's pickup words with the ETA, or its home words with the arrival time once
+the pickup ETA is gone. Line 2 opens with the theme's ride words, then takes turns with the
+driver, car and plate, pickup ETA, arrival home, the car's distance from home, PIN and fare. Both
+lines use the theme's text width and scroll like its other screens. Data more than 15 minutes old
+gets the small stale mark; data more than 30 minutes old isn't shown. A missing or broken file
+keeps the last good one. Home, or with the Mac on, nothing changes.
 
 `uber.json` is compact ASCII JSON, Unix seconds, `null` where Uber has nothing:
 

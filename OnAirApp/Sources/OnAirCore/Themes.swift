@@ -47,6 +47,10 @@ public struct SignTheme: Equatable, Sendable {
         /// On Air Home's live flight screen (Home Assistant's flight.json): line 1 after landing,
         /// and when the flight is cancelled or diverted.
         public var landed = ["LANDED"], cancelled = ["CANCELED"], diverted = ["DIVERTED"]
+        /// On Air Home's Uber ride screen after a LAX landing: line 2's theme word, and line 1
+        /// while the driver comes ({time} is the pickup ETA) and once you're in the car ({time}
+        /// is when you get home).
+        public var uber = ["UBER RIDE"], uberPickup = ["PICKUP {time}"], uberHome = ["HOME {time}"]
         public var idle1 = "READY", idle2 = ["{clock}"], tag = ""
         public init() {}
     }
@@ -100,7 +104,7 @@ public struct SignTheme: Equatable, Sendable {
     public struct Badges: Equatable, Sendable {
         public var background: RGB?
         public var glyph: RGB?
-        /// One badge colour per app ("zoom", "flight"), over `background`.
+        /// One badge colour per app ("zoom", "flight", "uber"), over `background`.
         public var platforms: [String: RGB] = [:]
         /// An image for the badge's outline: its white pixels take the badge's colour, other
         /// colours stay, see-through stays see-through, and the glyph is cut to it.
@@ -123,11 +127,11 @@ public struct SignTheme: Equatable, Sendable {
     public var alert = Alert()
     public var speech = Speech()
     /// Swaps a screen's icon for one of the theme's images: "focus", "dnd", "alert", "next",
-    /// "soon", "flight", or an app ("zoom", "teams", "meet", "slack", "facetime", "other").
+    /// "soon", "flight", "uber", or an app ("zoom", "teams", "meet", "slack", "facetime", "other").
     /// "craft" is the small sprite that moves along the route on the live in-flight screen.
     public var icons: [String: String] = [:]
     /// Screens whose words start beside a narrow icon (see SignPlanner.textX).
-    public static let narrowIconScreens: Set<String> = ["dnd", "next", "soon", "flight"]
+    public static let narrowIconScreens: Set<String> = ["dnd", "next", "soon", "flight", "uber"]
     public var badges = Badges()
     /// Where it was installed from, for Update.
     public var sourceURL: URL?
@@ -301,6 +305,7 @@ public enum ThemeLoader {
             try turns("dnd1", \.dnd1); try turns("dnd2", \.dnd2); try turns("focus", \.focus)
             try turns("meeting", \.meeting); try turns("flight", \.flight); try turns("inFlight", \.inFlight)
             try turns("landed", \.landed); try turns("cancelled", \.cancelled); try turns("diverted", \.diverted)
+            try turns("uber", \.uber); try turns("uberPickup", \.uberPickup); try turns("uberHome", \.uberHome)
             set("until", \.until); set("idle1", \.idle1); set("tag", \.tag)
             if let v = x["idle2"] as? String { t.text.idle2 = [v] }
             if let v = x["idle2"] as? [String], !v.isEmpty { t.text.idle2 = v }
@@ -344,7 +349,7 @@ public enum ThemeLoader {
         }
         if let app = root["app"] as? [String: Any] { t.accent = try color(app["accent"], "app.accent") }
 
-        let screens = ["focus", "dnd", "alert", "next", "soon", "flight", "craft"] + Platform.allCases.map(\.rawValue)
+        let screens = ["focus", "dnd", "alert", "next", "soon", "flight", "uber", "craft"] + Platform.allCases.map(\.rawValue)
         for (key, value) in (root["icons"] as? [String: Any]) ?? [:] {
             guard screens.contains(key) else { throw ThemeError.invalid("icons: \(key) isn't one of \(screens)") }
             guard let name = value as? String, let image = t.images[name] else { throw ThemeError.invalid("icons.\(key): no such image") }
@@ -356,7 +361,7 @@ public enum ThemeLoader {
         if let b = root["badges"] as? [String: Any] {
             t.badges.background = try color(b["background"], "badges.background")
             t.badges.glyph = try color(b["glyph"], "badges.glyph")
-            let apps = Platform.allCases.map(\.rawValue) + ["flight"]
+            let apps = Platform.allCases.map(\.rawValue) + ["flight", "uber"]
             for (key, value) in (b["platforms"] as? [String: Any]) ?? [:] {
                 guard apps.contains(key) else { throw ThemeError.invalid("badges.platforms: \(key) isn't one of \(apps)") }
                 t.badges.platforms[key] = try color(value, "badges.platforms.\(key)")

@@ -38,6 +38,7 @@ The app badges keep each app's glyph and name, so the app on a call stays recogn
 | Focus (named) | ENGAGED / the name, a PADD | PROGRAM, the pills | DUTY, a bat'leth | OPERATION, a bow tie | DIRECTIVE, an alcove |
 | A flight next | SHUTTLE / DEP 9:40, a shuttlecraft | EXIT 9:40, the payphone | LAUNCH / DEP 9:40, a Bird-of-Prey | JET 9:40, a jet | TRANSWARP / DEP 9:40, the cube |
 | Mac off: in a meeting / in flight | ON DUTY / AT WARP | HARDLINE / IN TRANSIT | IN BATTLE / CLOAKED | ON MISSION / AIRBORNE | LINKED / IN CONDUIT |
+| Uber ride home | TRANSPORT 4 MIN, a shuttlecraft | EXIT 4 MIN, a hovercraft | RETRIEVE 4 MIN, a Bird-of-Prey | PICKUP 4 MIN, a car | RETRIEVE 4 MIN, the cube |
 
 The idle screen is also the away screen: when Home Assistant says you're away, and (without the
 clock) what the bar keeps when the Mac sleeps. Pause leaves the bar blank in every theme.
@@ -141,14 +142,15 @@ the plain default.
 | `text.flight` | The next screen for a flight (default `DEP {time}`; `{time}` is when it leaves). Line 2 is the route and the flight number, taking turns. |
 | `text.meeting`, `text.inFlight` | On Air Home (Mac-off mode): line 1 while a meeting is on (default IN MEETING), and during a flight (IN FLIGHT). `inFlight` also opens line 2's turns on the live in-flight screen. |
 | `text.landed`, `text.cancelled`, `text.diverted` | On Air Home's live flight screen (Home Assistant's `flight.json`): line 1 for an hour after landing (default LANDED), and when the flight is cancelled or diverted (CANCELED, DIVERTED, in the alert colours `alert.color1` and `color2`). A string or two turns; they sit beside the `flight` icon with 3 pixels kept on the right for the stale mark, so about 8 letters. |
+| `text.uber`, `text.uberPickup`, `text.uberHome` | On Air Home's Uber ride screen (Home Assistant's `uber.json`): the theme's word opening line 2, line 1 while the driver comes (`{time}` is the pickup ETA), and line 1 once you're in the car (`{time}` is the arrival time). A string or two turns. |
 | `text.idle1` | The idle screen's words. Settings can override them. |
 | `text.idle2` | Line 2 of the idle screen. A list takes turns. `{clock}` and `{tag}` fill in. |
 | `text.tag` | What `{tag}` shows. Settings can override it. |
 | `images` | Pixel art: `rows` of characters with a `palette` (`.` is see-through), or `file` for a PNG in the theme folder. Up to 72 x 16. |
 | `tints.focus` | Recolours the built-in Focus moon |
-| `icons` | Swaps a screen's icon for one of the theme's images: `focus` (Do Not Disturb and Focus), `dnd` (Do Not Disturb only), `alert`, `next`, `soon`, `flight`, or an app (`zoom`, `teams`, `meet`, `slack`, `facetime`, `other`). For `next`, `soon`, `dnd` and `flight`, an image narrower than 16 pixels moves the words to 2 pixels from its edge, which gives them room. `craft` is the small sprite that moves along the route on On Air Home's live in-flight screen: at most 12 x 7, nose to the right (without it, a plain white airliner, 9 x 5). |
-| `badges.background`, `badges.glyph` | Recolours all the built-in badges (each app's and the flight's), keeping each glyph. A black glyph (`#000000`) is cut out of the badge. |
-| `badges.platforms` | One badge colour per app (`zoom`, ..., `flight`), over `background` |
+| `icons` | Swaps a screen's icon for one of the theme's images: `focus` (Do Not Disturb and Focus), `dnd` (Do Not Disturb only), `alert`, `next`, `soon`, `flight`, `uber`, or an app (`zoom`, `teams`, `meet`, `slack`, `facetime`, `other`). For `next`, `soon`, `dnd`, `flight` and `uber`, an image narrower than 16 pixels moves the words to 2 pixels from its edge, which gives them room. `craft` is the small sprite that moves along the route on On Air Home's live in-flight screen: at most 12 x 7, nose to the right (without it, a plain white airliner, 9 x 5). |
+| `badges.background`, `badges.glyph` | Recolours all the built-in badges (each app's, the flight's and the Uber ride's), keeping each glyph. A black glyph (`#000000`) is cut out of the badge. |
+| `badges.platforms` | One badge colour per app (`zoom`, ..., `flight`, `uber`), over `background` |
 | `badges.shape` | An image (16 x 16) for the badges' outline: its white (`#FFFFFF`) pixels take the badge's colour, other colours stay, and the glyph is cut to it |
 | `alert.line1`, `alert.line2` | The page alert's words; a list takes turns. An empty `line2` gives one line in the middle. `{level}` is the severity (SEV 2); `{label}` is the page's shortened title when Settings shows titles (a `{label}` turn is skipped otherwise). |
 | `alert.color1`, `color2`, `icon`, `cycleSeconds`, `effect` | The alert's colours (a colour, or a list that takes turns with the lines), icon, timing and motion |

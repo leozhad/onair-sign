@@ -26,6 +26,7 @@ final class BuiltInScreenTests: XCTestCase {
         add("dnd1", t.text.dnd1, x("dnd")); add("dnd2", t.text.dnd2, x("dnd")); add("focus", t.text.focus, 18)
         // On Air Home draws these beside the same icons (BarHomeLook).
         add("meeting", t.text.meeting, 18); add("inFlight", t.text.inFlight, x("flight"))
+        add("uber", t.text.uber, x("uber"))
         // The live flight screens keep 3 pixels on the right for the stale mark (main.js).
         add("landed", t.text.landed, x("flight") + 3); add("cancelled", t.text.cancelled, x("flight") + 3)
         add("diverted", t.text.diverted, x("flight") + 3); add("inFlight live", t.text.inFlight, 0)
@@ -85,7 +86,26 @@ final class BuiltInScreenTests: XCTestCase {
         }
     }
 
-    /// Light enough to read on black LEDs.
+    /// Each theme rides home in its own art and words, with the text where the theme's icon puts it.
+    func testEveryThemeHasItsOwnUberRide() {
+        let plain = SignTheme.fallback
+        let ride = UberRide(headline: "Your driver is on the way", driver: "Sam", car: "Prius", plate: "ZZ12",
+                            pickup: "4 min", arrival: now.addingTimeInterval(1800), milesToHome: 14)
+        for slug in Themes.all {
+            let t = Themes.load(slug), icons = SignIcons.set(for: t)
+            XCTAssertNotNil(t.icons["uber"], slug)
+            XCTAssertNotEqual(t.text.uber, plain.text.uber, slug)
+            XCTAssertNotEqual(t.text.uberPickup, plain.text.uberPickup, slug)
+            XCTAssertNotEqual(t.text.uberHome, plain.text.uberHome, slug)
+            XCTAssertNotNil(icons["uber"], slug)
+            let s = UberRideScreen.screen(ride, theme: t, phase: 0)
+            XCTAssertEqual(s.icon, "uber", slug)
+            XCTAssertEqual(s.textX, SignPlanner.textX(t, "uber") ?? 18, slug)
+            let look = BarHomeLook.build(input(t), icons: icons).screens["uber"]
+            XCTAssertEqual(look?["x"] as? Int, s.textX, slug)
+            XCTAssertEqual(look?["icon"] as? String, "uber.png", slug)
+        }
+    }
     func testTextColoursAreReadable() {
         func luminance(_ c: RGB) -> Double { (0.2126 * Double(c.r) + 0.7152 * Double(c.g) + 0.0722 * Double(c.b)) / 255 }
         for slug in Themes.all {

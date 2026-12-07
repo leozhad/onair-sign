@@ -559,11 +559,31 @@ public enum SignIcons {
         "", "", "",
     ]
 
-    /// Each badge's colour and glyph: the apps, and "flight" for the next screen of a flight.
+    /// A car, nose right, for the Uber ride screen.
+    static let car = [
+        "",
+        "",
+        "",
+        "",
+        ".....######.....",
+        "...##########...",
+        "..##..####..##..",
+        ".###..####..###.",
+        "################",
+        "################",
+        ".##..........##.",
+        "..##........##..",
+        "...########.....",
+        "",
+        "",
+        "",
+    ]
+
+    /// Each badge's colour and glyph: the apps, and "flight" and "uber" for their screens.
     static let apps: [(String, RGB, [String])] = [
         ("zoom", RGB(0x2D7CFF), camera), ("teams", RGB(0x6264D9), letterT), ("slack", RGB(0x611F69), headphones),
         ("meet", RGB(0x00897B), camera), ("facetime", RGB(0x34C759), camera),
-        ("other", RGB(0x6E6E73), calendar), ("flight", RGB(0x1C6FB8), plane),
+        ("other", RGB(0x6E6E73), calendar), ("flight", RGB(0x1C6FB8), plane), ("uber", RGB(0x292929), car),
     ]
 
     public static let all: [String: PixelIcon] = {

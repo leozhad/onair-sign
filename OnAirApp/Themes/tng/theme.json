@@ -78,7 +78,10 @@
     "inFlight": "At Warp",
     "landed": ["Docked", "Landed"],
     "cancelled": ["Scrubbed", "Canceled"],
-    "diverted": ["Rerouted", "Diverted"]
+    "diverted": ["Rerouted", "Diverted"],
+    "uber": ["Beaming"],
+    "uberPickup": ["Transport {time}"],
+    "uberHome": ["Home {time}"]
   },
   "images": {
     "shuttle-mini": {
@@ -293,7 +296,8 @@
     "soon": "combadge",
     "dnd": "shields",
     "flight": "shuttle",
-    "craft": "shuttle-mini"
+    "craft": "shuttle-mini",
+    "uber": "shuttle"
   },
   "alert": {
     "line1": [

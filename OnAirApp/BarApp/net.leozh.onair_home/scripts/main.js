@@ -132,7 +132,8 @@ var SCREENS = {
   soon: { icon: "app", x: 18, words: [], prefix: "IN" },
   now: { icon: "app", x: 18, words: ["IN MEETING"], until: "TIL {time}" },
   flight: { icon: "app", x: 18, words: ["DEP {time}"] },
-  inFlight: { icon: "app", x: 18, words: ["IN FLIGHT"], until: "TIL {time}" }
+  inFlight: { icon: "app", x: 18, words: ["IN FLIGHT"], until: "TIL {time}" },
+  uber: { icon: "app", x: 18, words: ["UBER RIDE"], pickup: ["PICKUP {time}"], home: ["HOME {time}"] }
 };
 // The live flight screen without a theme's: its words, and an airliner from the side, nose right
 // (SignIcons.craft in On Air). Before departure it uses the flight screen above, in the air the
@@ -271,6 +272,11 @@ function screensFrom(sc) {
   var names = ["next", "soon", "now", "flight", "inFlight"], i, j;
   if (!sc || typeof sc !== "object") return null;
   function words(w) { return typeof w === "string" && w.length <= 24 && /^[\x20-\x7E]*$/.test(w); }
+  function turnList(w) {
+    if (!Array.isArray(w) || w.length < 1 || w.length > 2) return false;
+    for (var k = 0; k < w.length; k++) if (!words(w[k])) return false;
+    return true;
+  }
   for (i = 0; i < names.length; i++) {
     var e = sc[names[i]];
     if (!e || typeof e.icon !== "string" || !/^(app|[a-z0-9-]{1,32}\.png)$/.test(e.icon)) return null;
@@ -280,6 +286,12 @@ function screensFrom(sc) {
     if (e.prefix !== undefined && !words(e.prefix)) return null;
   }
   if (!sc.next.words.length || !sc.now.words.length || !sc.flight.words.length || !sc.inFlight.words.length) return null;
+  // Added after the first On Air Home looks: an older theme's look simply has no Uber screen.
+  if (sc.uber !== undefined) {
+    if (!sc.uber || typeof sc.uber.icon !== "string" || !/^(app|[a-z0-9-]{1,32}\.png)$/.test(sc.uber.icon)) return null;
+    if (typeof sc.uber.x !== "number" || sc.uber.x < 0 || sc.uber.x > 40) return null;
+    if (!turnList(sc.uber.words) || !turnList(sc.uber.pickup) || !turnList(sc.uber.home)) return null;
+  }
   return sc;
 }
 
@@ -380,10 +392,16 @@ function screens() { return (look && look.key !== brokenLook && look.screens) ||
 function iconFor(spec, m) {
   var p = BADGES.hasOwnProperty(m.platform) ? m.platform : "other";
   if (m.kind === "flight") p = "flight";
-  if (m.kind === "uber") p = "uber";
+  if (m.kind === "uber") {
+    // The theme's own ride art, or a car badge when it has none: never the meeting badge.
+    if (look && look.key !== brokenLook && look.screens && spec.icon !== "app") {
+      return picture("icon", look.dir + spec.icon, 0, 0);
+    }
+    return image("icon", badge("uber"), 0, 0);
+  }
   if (!look || look.key === brokenLook || !look.screens) return image("icon", badge(p), 0, 0);
   if (spec.icon !== "app") return picture("icon", look.dir + spec.icon, 0, 0);
-  return picture("icon", look.dir + "app-" + (p === "flight" || p === "uber" ? "other" : p) + ".png", 0, 0);
+  return picture("icon", look.dir + "app-" + (p === "flight" ? "other" : p) + ".png", 0, 0);
 }
 
 // A screen's words now: two turns take TURN_SECONDS each, the first first, like On Air's.
@@ -584,31 +602,31 @@ function uberDistance(u) {
   return d >= 0 && d < 1000 ? d : -1;
 }
 
-// The ride after landing: pickup ETA or the way home on line 1; the driver, car, plate and
-// distance take turns on line 2, in the theme's colours. The app badge is 16 px wide, so the
-// words start where the in-meeting screen's do, not beside a theme's narrower flight icon.
+// The ride after landing: the theme's own ride icon and words. Line 1 is the pickup ETA or the
+// way home; line 2 opens with the theme's ride words, then the driver, car, plate and distance.
 function uberScreen(u, now) {
-  var c = palette(), spec = screens().now, x = spec.x, items = [];
+  var c = palette(), spec = screens().uber || SCREENS.uber, x = spec.x, items = [], i;
   var pickup = ascii(u.pickup), arrival = typeof u.arrival === "number" ? u.arrival : 0, title;
-  if (arrival > 0 && !pickup) title = "HOME " + clock(arrival);
-  else if (pickup) title = "PICKUP " + pickup;
+  if (arrival > 0 && !pickup) title = fill(turn(spec.home, now), arrival);
+  else if (pickup) title = turn(spec.pickup, now).replace("{time}", pickup);
   else if (u.headline) title = u.headline;
-  else title = "UBER";
+  else title = turn(spec.words, now);
+  for (i = 0; i < spec.words.length; i++) if (spec.words[i]) items.push(item(spec.words[i], c.next));
   if (u.headline) items.push(item(u.headline, c.next));
   if (u.detail) items.push(item(u.detail, c.next));
   if (u.driver) items.push(item("DRIVER " + u.driver, c.title));
   var car = ascii([u.car, u.plate].filter(function (v) { return typeof v === "string" && v; }).join(" "));
   if (car) items.push(item(car, c.title));
-  if (pickup) items.push(item("PICKUP " + pickup, c.soon));
-  if (arrival > 0) items.push(item("HOME " + clock(arrival), c.title));
+  if (pickup) items.push(item(turn(spec.pickup, now).replace("{time}", pickup), c.soon));
+  if (arrival > 0) items.push(item(fill(turn(spec.home, now), arrival), c.title));
   var d = uberDistance(u);
   if (d >= 0) items.push(item("CAR " + (d < 10 ? d.toFixed(1) : Math.round(d)) + " MI TO HOME", c.title));
   if (u.pin) items.push(item("PIN " + u.pin, c.soon));
   if (u.fare) items.push(item(u.fare, c.title));
   if (!items.length) items.push(item("UBER RIDE", c.title));
   var line2 = stat(items, now);
-  return compact([iconFor({ icon: "app", x: x }, { kind: "uber", platform: "uber" }),
-    text("line1", title, c.next, x, 0, 72 - MARK - x),
+  return compact([iconFor(spec, { kind: "uber", platform: "uber" }),
+    text("line1", title, c.next, x, 0, 72 - x),
     text("line2", line2.words, line2.color, x, 9, 72 - x), staleMark(u, now, c)]);
 }
 

@@ -298,6 +298,21 @@
           "default": "IN FLIGHT",
           "description": "On Air Home (Mac-off mode): line 1 during a flight from the calendar, and the first of the live in-flight screen's line-2 turns."
         },
+        "uber": {
+          "$ref": "#/$defs/turns",
+          "default": "UBER RIDE",
+          "description": "On Air Home's Uber ride screen: the theme's words opening line 2."
+        },
+        "uberPickup": {
+          "$ref": "#/$defs/turns",
+          "default": "PICKUP {time}",
+          "description": "On Air Home's Uber ride screen: line 1 while the driver comes. {time} is the pickup ETA."
+        },
+        "uberHome": {
+          "$ref": "#/$defs/turns",
+          "default": "HOME {time}",
+          "description": "On Air Home's Uber ride screen: line 1 once you're in the car. {time} is the arrival time."
+        },
         "landed": {
           "$ref": "#/$defs/turns",
           "default": "LANDED",
@@ -425,7 +440,7 @@
     },
     "icons": {
       "type": "object",
-      "description": "Swaps a screen's icon for one of this theme's images: focus (Do Not Disturb and Focus), dnd (Do Not Disturb only), alert, next, soon, flight, or an app. For next, soon, dnd and flight, an image narrower than 16 pixels moves the words to 2 pixels from its edge. craft is the small sprite (at most 12 x 7, nose to the right) that moves along the route on On Air Home's live in-flight screen.",
+      "description": "Swaps a screen's icon for one of this theme's images: focus (Do Not Disturb and Focus), dnd (Do Not Disturb only), alert, next, soon, flight, uber, or an app. For next, soon, dnd, flight and uber, an image narrower than 16 pixels moves the words to 2 pixels from its edge. craft is the small sprite (at most 12 x 7, nose to the right) that moves along the route on On Air Home's live in-flight screen.",
       "propertyNames": {
         "enum": [
           "focus",
@@ -434,6 +449,7 @@
           "next",
           "soon",
           "flight",
+          "uber",
           "craft",
           "zoom",
           "teams",
@@ -450,7 +466,7 @@
     "badges": {
       "type": "object",
       "additionalProperties": false,
-      "description": "Recolours and reshapes the built-in badges (each app's, and the flight's), keeping each glyph. A black glyph (#000000) is cut out of the badge.",
+      "description": "Recolours and reshapes the built-in badges (each app's, the flight's, and the Uber ride's), keeping each glyph. A black glyph (#000000) is cut out of the badge.",
       "properties": {
         "background": {
           "$ref": "#/$defs/color"
@@ -469,7 +485,8 @@
               "slack",
               "facetime",
               "other",
-              "flight"
+              "flight",
+              "uber"
             ]
           },
           "additionalProperties": {

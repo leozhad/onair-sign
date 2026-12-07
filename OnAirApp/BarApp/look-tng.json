@@ -88,6 +88,19 @@
         "INCOMING"
       ],
       "x" : 16
+    },
+    "uber" : {
+      "home" : [
+        "HOME {time}"
+      ],
+      "icon" : "uber.png",
+      "pickup" : [
+        "TRANSPORT {time}"
+      ],
+      "words" : [
+        "BEAMING"
+      ],
+      "x" : 18
     }
   },
   "v" : 1

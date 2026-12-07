@@ -52,7 +52,8 @@ public struct BarHomeLook {
     /// ({time} fills in). `soon` adds `prefix`, the words before the bar's own countdown; `now`
     /// and `inFlight` add `until` ("TIL {time}"). Upper-case printable ASCII only.
     /// `live` is the live flight screen's: `craft` (a file in the slot, or "") with its size `cw`
-    /// and `ch`, and the `landed`, `cancelled` and `diverted` words.
+    /// and `ch`, and the `landed`, `cancelled` and `diverted` words. `uber` is the ride home's:
+    /// `pickup` and `home` words, with {time} filled in, and the theme's `words` opening line 2.
     public let screens: [String: [String: Any]]
     /// Changes whenever anything the bar gets changes.
     public let key: String
@@ -150,7 +151,10 @@ public struct BarHomeLook {
     }
 
     /// On Air's next, soon, flight and in-meeting screens for this theme (`screens`), and the icons
-    /// they need: every app's badge as `app-<app>.png`, and the theme's own next, soon and flight art.
+    /// they need: every app's badge as `app-<app>.png`, and the theme's own next, soon, flight and
+    /// Uber art. `uber` is On Air Home's ride screen after a LAX landing: the theme's `uber` words
+    /// open line 2, `uberPickup` is line 1 while the driver comes, and `uberHome` once you're in
+    /// the car; each has {time} for the pickup ETA or the arrival time.
     static func meetingScreens(_ t: SignTheme, icons: [String: PixelIcon]) -> ([String: [String: Any]], [File]) {
         var files: [File] = []
         for p in Platform.allCases {
@@ -175,6 +179,7 @@ public struct BarHomeLook {
         let prefix = [before, before.split(separator: " ").first.map(String.init) ?? "", "IN"]
             .first { !$0.isEmpty && PixelFont.width(of: $0) <= room } ?? "IN"
         let flightIcon = icon("flight")
+        let uberIcon = icon("uber")
         // The live flight screen (Home Assistant's flight.json): the craft that moves along the
         // route, and line 1 after landing or when the flight is cancelled or diverted. Before it
         // leaves it uses `flight`, and in the air `inFlight`'s words open line 2's turns.
@@ -191,6 +196,8 @@ public struct BarHomeLook {
             "now": ["icon": "app", "x": 18, "words": words(t.text.meeting), "until": words([t.text.until])[0]],
             "flight": ["icon": flightIcon, "x": x("flight"), "words": words(t.text.flight)],
             "inFlight": ["icon": flightIcon, "x": x("flight"), "words": words(t.text.inFlight), "until": words([t.text.until])[0]],
+            "uber": ["icon": uberIcon, "x": x("uber"), "words": words(t.text.uber),
+                     "pickup": words(t.text.uberPickup), "home": words(t.text.uberHome)],
             "live": live,
         ]
         return (screens, files)

@@ -163,7 +163,7 @@ final class TourTests: XCTestCase {
     func testTheRideHomeLines() throws {
         let lines = TourScript.lines(for: .me, houseLine: houseLine)
         let ride = try line("Ride home", lines)
-        XCTAssertEqual(ride.text, "When your flight lands in Los Angeles, the display follows your Uber ride home. The driver, car, and plate, the pickup time, when you'll be home, and how far the car is from home.")
+        XCTAssertEqual(ride.text, "When your flight lands in Los Angeles, the display follows your Uber ride home in the theme's style. The driver, car, and plate, the pickup time, when you'll be home, and how far the car is from home.")
         XCTAssertEqual([ride.scene], [.ride])
         XCTAssertEqual(ride.theme, "tng")
         XCTAssertTrue(ride.effect == nil && !ride.intro && ride.house == nil && !ride.chime)
@@ -171,7 +171,7 @@ final class TourTests: XCTestCase {
         XCTAssertEqual(lines[n - 1].label, "In flight", "the ride follows the flight it lands")
         XCTAssertTrue(TourScript.flight.route?.hasSuffix("-LAX") == true, "the tour's flight lands where the ride starts")
         let guest = try line("Ride home", TourScript.lines(for: .guest(name: "Sam", owner: "Alex"), houseLine: nil))
-        XCTAssertEqual(guest.text, "When Alex's flight lands in Los Angeles, the display follows the Uber ride home. The driver, car, and plate, the pickup time, when Alex will be home, and how far the car is from home.")
+        XCTAssertEqual(guest.text, "When Alex's flight lands in Los Angeles, the display follows the Uber ride home in the theme's style. The driver, car, and plate, the pickup time, when Alex will be home, and how far the car is from home.")
         let unnamed = TourScript.lines(for: .guest(name: "", owner: ""), houseLine: nil)
         XCTAssertTrue(try line("Ride home", unnamed).text.hasPrefix("When your host's flight lands"))
         // The line holds the screen for one whole loop, so every turn shows once.
@@ -186,11 +186,14 @@ final class TourTests: XCTestCase {
         for slug in Themes.all {
             let theme = Themes.load(slug), icons = SignIcons.set(for: theme)
             let stats = UberRideScreen.stats(ride, theme: theme)
-            XCTAssertEqual(stats.map(\.text), ["DRIVER SAM", "PRIUS ZZ12", "PICKUP 4 MIN",
-                                               "HOME \(SignPlanner.clock(ride.arrival!))", "CAR 14 MI TO HOME"],
-                           "\(slug): the driver, car and plate, pickup, arrival home and distance")
-            XCTAssertEqual(stats.map(\.color), [theme.colors.title, theme.colors.title, theme.colors.soon,
-                                                theme.colors.title, theme.colors.title], slug)
+            let themeWords = theme.text.uber.map { $0.uppercased() }
+            let pickupWord = theme.text.uberPickup.first!.uppercased().replacingOccurrences(of: "{TIME}", with: "4 MIN")
+            let homeWord = theme.text.uberHome.first!.uppercased().replacingOccurrences(of: "{TIME}", with: SignPlanner.clock(ride.arrival!))
+            XCTAssertEqual(stats.map(\.text), themeWords + ["DRIVER SAM", "PRIUS ZZ12", pickupWord,
+                                               homeWord, "CAR 14 MI TO HOME"],
+                           "\(slug): the theme's word, the driver, car and plate, pickup, arrival home and distance")
+            XCTAssertEqual(stats.map(\.color), Array(repeating: theme.colors.next, count: themeWords.count) + [theme.colors.title, theme.colors.title,
+                                                theme.colors.soon, theme.colors.title, theme.colors.title], slug)
             let clip = TourScreens.clip(.ride, theme: theme, now: now)
             let turn = Int(TourScreens.rideStatSeconds) * clip.fps
             XCTAssertEqual(clip.fps, 8)
@@ -206,7 +209,7 @@ final class TourTests: XCTestCase {
         // Only the pickup and the distance are wider than line 2, and each scrolls fully into view
         // within its turn (SignRenderer holds 1.2 s, then scrolls 18 px a second).
         let wide = UberRideScreen.stats(ride, theme: Themes.tng).filter { PixelFont.width(of: $0.text) > 54 }.map(\.text)
-        XCTAssertEqual(wide, ["PICKUP 4 MIN", "CAR 14 MI TO HOME"])
+        XCTAssertEqual(wide, ["TRANSPORT 4 MIN", "CAR 14 MI TO HOME"])
         for text in wide {
             XCTAssertLessThanOrEqual(1.2 + Double(PixelFont.width(of: text) - 54) / 18, TourScreens.rideStatSeconds, text)
         }
@@ -242,7 +245,7 @@ final class TourTests: XCTestCase {
         XCTAssertFalse(lines.contains { $0.text.contains("Listen") || $0.text.contains("house") })
     }
 
-    /// The whole tour, flights included, stays under about 3.5 minutes with the built-in sounds and
+    /// The whole tour, flights included, stays under about four minutes with the built-in sounds and
     /// the narration a little slower than Piper's measured 2.9 words a second, for you and a guest.
     func testTheWholeTourStaysUnderThreeAndAHalfMinutes() {
         let kit = TourSoundKit.builtIn, pace = 2.6
@@ -252,7 +255,7 @@ final class TourTests: XCTestCase {
             let warning = lines.firstIndex { $0.house != nil }!
             let total = TourScript.runTime(lines: lines, soundSeconds: lines.map { kit.seconds(for: $0, voiceSeconds: spoken($0.text)) },
                                            houseSeconds: [warning: spoken(houseLine)], beamSeconds: kit.beamSeconds)
-            XCTAssertLessThan(total, 210, "\(audience): \(total) s")
+            XCTAssertLessThan(total, 220, "\(audience): \(total) s")
             XCTAssertGreaterThan(total, 170, "\(audience): \(total) s, more than the tour before flights")
         }
     }

@@ -5,6 +5,11 @@ section here (see Releases in the README).
 
 ## [Unreleased]
 
+## [1.7.1] - 2026-12-07
+
+- **The Uber ride screen is each theme's own**: every built-in theme now has its own ride art and words, not the meeting badge and plain words. TNG shows a shuttlecraft and BEAMING / TRANSPORT / HOME; Matrix a hovercraft and JACKED IN / EXIT / ZION; Klingon a Bird-of-Prey and WARRIOR / RETRIEVE / HOME; Bond a car and ON DUTY / PICKUP / MI6; Borg a cube and IN TRANSIT / RETRIEVE / UNIMATRIX. Line 2 opens with the theme's word before the driver, car, plate, pickup, arrival home, distance, PIN and fare.
+- **The ride screen's text now sits and scrolls like the other screens**: its words start beside the theme's ride icon, including narrow art, and use the same text width as the theme's other screens. The tour and Settings > Theme use the same screen. Needs On Air Home 0.4.5.
+
 ## [1.7.0] - 2026-12-07
 
 - **Uber ride home**: after a TripIt flight lands at LAX, the bar follows the Uber ride with no Mac: the driver, car, plate, pickup ETA, arrival home, distance from home, PIN and fare, in the theme's colours. A small NAS service runs `@crafter/uber-cli` and writes the ride status; Home Assistant starts it at landing, stops it when you're home, and writes `uber.json` to On Air Home. Set up with `OnAirApp/BarApp/home-assistant-uber.yaml` and the `onair-uber` poller. Needs On Air Home 0.4.4.

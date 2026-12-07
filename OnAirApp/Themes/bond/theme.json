@@ -75,7 +75,10 @@
     "inFlight": "Airborne",
     "landed": ["In place", "Landed"],
     "cancelled": ["Aborted", "Canceled"],
-    "diverted": ["Evasive", "Diverted"]
+    "diverted": ["Evasive", "Diverted"],
+    "uber": ["On duty"],
+    "uberPickup": ["Pickup {time}"],
+    "uberHome": ["MI6 {time}"]
   },
   "images": {
     "jet-mini": {
@@ -230,6 +233,32 @@
         "......ss........",
         "................"
       ]
+    },
+    "aston": {
+      "palette": {
+        "s": "$silver",
+        "g": "$gold",
+        "w": "$glass",
+        "d": "$leather"
+      },
+      "rows": [
+        "................",
+        "................",
+        "................",
+        "......gggg......",
+        "....gggggggg....",
+        "...ggssssssgg...",
+        "..ggsswwwwssgg..",
+        ".ggsswwwwwwssgg.",
+        "gggggggggggggggg",
+        "gggggggggggggggg",
+        ".dd..dd...dd..dd",
+        "..d..d....d..d..",
+        "................",
+        "................",
+        "................",
+        "................"
+      ]
     }
   },
   "idle": {
@@ -263,7 +292,8 @@
     "next": "briefcase",
     "soon": "ppk",
     "flight": "jet",
-    "craft": "jet-mini"
+    "craft": "jet-mini",
+    "uber": "aston"
   },
   "badges": {
     "background": "$badge",

@@ -37,34 +37,37 @@ public struct UberRide: Equatable, Sendable {
 }
 
 public enum UberRideScreen {
-    /// The icon: the app badge for "other", as main.js draws `app-other.png` from the theme's look.
-    public static let icon = Platform.other.rawValue
+    /// The icon key in SignIcons: the theme's own ride art, or a car badge.
+    public static let icon = "uber"
     /// Line 2's turns on the bar (main.js STAT_SECONDS, shared with the live flight screen).
     public static let statSeconds = LiveFlightScreen.statSeconds
 
-    /// Line 1: the pickup ETA, the time home once you're in the car, Uber's headline, or UBER.
-    public static func title(_ r: UberRide) -> String {
+    /// Line 1: the theme's pickup words while the driver comes, its home words once you're in the
+    /// car, else Uber's own words. {time} fills with the pickup ETA or the arrival time.
+    public static func title(_ r: UberRide, theme: SignTheme, alternate: Bool = false) -> String {
+        func turn(_ list: [String]) -> String { list.isEmpty ? "" : list[(alternate ? 1 : 0) % list.count] }
         let pickup = LiveFlightScreen.ascii(r.pickup ?? "")
-        if let arrival = r.arrival, pickup.isEmpty { return "HOME \(SignPlanner.clock(arrival))" }
-        if !pickup.isEmpty { return "PICKUP \(pickup)" }
+        if !pickup.isEmpty { return LiveFlightScreen.ascii(fill(turn(theme.text.uberPickup), pickup)) }
+        if let arrival = r.arrival { return LiveFlightScreen.ascii(fill(turn(theme.text.uberHome), SignPlanner.clock(arrival))) }
         if let headline = given(r.headline) { return LiveFlightScreen.ascii(headline) }
-        return "UBER"
+        return LiveFlightScreen.ascii(turn(theme.text.uber))
     }
 
-    /// Line 2's turns: Uber's words in the theme's next colour, the pickup and PIN in its soon
-    /// colour, the rest in its title colour. A turn with no value is left out (main.js uberScreen).
+    /// Line 2's turns: the theme's own ride words first, then Uber's words in the theme's colours,
+    /// the driver, car and plate, the pickup, the arrival home, the car's distance, PIN and fare.
     public static func stats(_ r: UberRide, theme: SignTheme) -> [LiveFlightScreen.Stat] {
         let c = theme.colors
         var out: [LiveFlightScreen.Stat] = []
         func add(_ text: String, _ color: RGB) { out.append(.init(text: LiveFlightScreen.ascii(text), color: color)) }
+        for word in theme.text.uber { add(word, c.next) }
         if let headline = given(r.headline) { add(headline, c.next) }
         if let detail = given(r.detail) { add(detail, c.next) }
         if let driver = given(r.driver) { add("DRIVER \(driver)", c.title) }
         let car = [r.car, r.plate].compactMap(given).joined(separator: " ")
         if !LiveFlightScreen.ascii(car).isEmpty { add(car, c.title) }
         let pickup = LiveFlightScreen.ascii(r.pickup ?? "")
-        if !pickup.isEmpty { add("PICKUP \(pickup)", c.soon) }
-        if let arrival = r.arrival { add("HOME \(SignPlanner.clock(arrival))", c.title) }
+        if !pickup.isEmpty { add(fill(theme.text.uberPickup.first ?? "PICKUP {time}", pickup), c.soon) }
+        if let arrival = r.arrival { add(fill(theme.text.uberHome.first ?? "HOME {time}", SignPlanner.clock(arrival)), c.title) }
         if let d = r.milesToHome, d >= 0, d < 1000 {
             add("CAR \(d < 10 ? String(format: "%.1f", d) : String(Int(d.rounded()))) MI TO HOME", c.title)
         }
@@ -74,11 +77,14 @@ public enum UberRideScreen {
         return out
     }
 
-    /// The screen at `phase` seconds, with line 2 on its turn of the moment.
+    /// The screen at `phase` seconds, with line 2 on its turn of the moment. Line 1 uses the same
+    /// full width as the theme's other screens; the stale mark only appears on old data.
     public static func screen(_ r: UberRide, theme: SignTheme, phase: Double, statSeconds: Double = statSeconds) -> SignScreen {
         let list = stats(r, theme: theme), turn = list[Int(max(0, phase) / statSeconds) % list.count]
-        return SignScreen(kind: .next, icon: icon, line1: title(r), color1: theme.colors.next,
-                          line2: turn.text, color2: turn.color)
+        let alternate = Int(max(0, phase) / 10) % 2 == 1
+        return SignScreen(kind: .next, icon: icon, line1: title(r, theme: theme, alternate: alternate),
+                          color1: theme.colors.next, line2: turn.text, color2: turn.color,
+                          textXOverride: SignPlanner.textX(theme, "uber"))
     }
 
     /// The screen's pixels at `phase` seconds. Line 1 stays up across line 2's turns, so it
@@ -96,5 +102,9 @@ public enum UberRideScreen {
     static func given(_ s: String?) -> String? {
         guard let s, !s.isEmpty else { return nil }
         return s
+    }
+
+    static func fill(_ words: String, _ value: String) -> String {
+        words.replacingOccurrences(of: "{time}", with: value)
     }
 }

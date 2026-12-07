@@ -71,7 +71,10 @@
     "inFlight": "In Transit",
     "landed": ["Unplugged", "Landed"],
     "cancelled": ["Glitch", "Canceled"],
-    "diverted": ["Deja vu", "Diverted"]
+    "diverted": ["Deja vu", "Diverted"],
+    "uber": ["Jacked in"],
+    "uberPickup": ["Exit {time}"],
+    "uberHome": ["Zion {time}"]
   },
   "idle": {
     "icon": null,
@@ -183,7 +186,8 @@
     "next": "spoon",
     "soon": "payphone",
     "flight": "payphone",
-    "craft": "hovercraft"
+    "craft": "hovercraft",
+    "uber": "hovercraft"
   },
   "badges": {
     "background": "$badge",

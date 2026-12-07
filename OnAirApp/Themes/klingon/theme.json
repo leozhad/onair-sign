@@ -68,7 +68,10 @@
     "inFlight": "Cloaked",
     "landed": ["Victory", "Landed"],
     "cancelled": ["Dishonor", "Canceled"],
-    "diverted": ["Retreat", "Diverted"]
+    "diverted": ["Retreat", "Diverted"],
+    "uber": ["Warrior"],
+    "uberPickup": ["Retrieve {time}"],
+    "uberHome": ["Home {time}"]
   },
   "images": {
     "bird-of-prey-mini": {
@@ -229,7 +232,8 @@
     "focus": "batleth",
     "soon": "dagger",
     "flight": "bird-of-prey",
-    "craft": "bird-of-prey-mini"
+    "craft": "bird-of-prey-mini",
+    "uber": "bird-of-prey"
   },
   "badges": {
     "background": "$deep",

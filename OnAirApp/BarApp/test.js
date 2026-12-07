@@ -815,30 +815,45 @@ test("away with an active Uber ride: it takes the screen over the landed flight"
   assert.equal(byId(d, "line1").text, "PICKUP 4 MIN");
   assert.ok(byId(d, "icon").data.includes("x c #292929"), "the car badge");
   assert.ok(app.bar.calls.some((c) => c.query.path === "/ext/data/uber.json"));
-  const seen = await line2s(app, T0, 9);
-  assert.deepEqual(seen.slice(0, 6),
-    ["YOUR DRIVER IS ON THE WAY", "HEADING TO PICKUP", "DRIVER SAM LEE", "WHITE TOYOTA PRIUS ABC123",
-      "PICKUP 4 MIN", "HOME " + clockAt(T0 + 1200)]);
-  assert.match(seen[6], /^CAR \d+(\.\d+)? MI TO HOME$/);
-  assert.deepEqual(seen.slice(7), ["PIN 1234", "$24.50"]);
+  const seen = await line2s(app, T0, 10);
+  assert.deepEqual(seen.slice(0, 7),
+    ["UBER RIDE", "YOUR DRIVER IS ON THE WAY", "HEADING TO PICKUP", "DRIVER SAM LEE",
+      "WHITE TOYOTA PRIUS ABC123", "PICKUP 4 MIN", "HOME " + clockAt(T0 + 1200)]);
+  assert.match(seen[7], /^CAR \d+(\.\d+)? MI TO HOME$/);
+  assert.deepEqual(seen.slice(8), ["PIN 1234", "$24.50"]);
 });
 
-test("the Uber screen uses the theme's colours and app badge", async () => {
+test("the Uber screen uses the theme's own ride art, words and colours", async () => {
   const app = await boot(withUber(uberFile(), { "state.json": withLook(TNG_LOOK) }));
   const d = lastDraw(app.bar);
+  assert.equal(byId(d, "line1").text, "TRANSPORT 4 MIN");
   assert.equal(byId(d, "line1").color, TNG_LOOK.colors.next);
-  assert.equal(byId(d, "icon").path, "look-a/app-other.png");
+  assert.equal(byId(d, "icon").path, "look-a/uber.png");
+  assert.deepEqual([byId(d, "line1").x, byId(d, "line2").x], [TNG_LOOK.screens.uber.x, TNG_LOOK.screens.uber.x]);
+  assert.deepEqual([byId(d, "line1").width, byId(d, "line2").width], [72 - TNG_LOOK.screens.uber.x, 72 - TNG_LOOK.screens.uber.x],
+    "the same full text width as the theme's other screens");
+  assert.equal(byId(d, "line2").text, "BEAMING");
 });
 
-// Matrix and Borg draw an 11 px flight icon, so their flight screens' words start at 13; the ride
-// screen's 16 px app badge keeps the words at 18, as On Air's preview (UberRideScreen) draws them.
-test("the Uber screen's words clear the app badge with a narrow flight icon", async () => {
-  const flight = Object.assign({}, TNG_LOOK.screens.flight, { icon: "flight.png", x: 13 });
-  const look = Object.assign({}, TNG_LOOK, { screens: Object.assign({}, TNG_LOOK.screens, { flight }) });
+// A narrow ride icon moves the words to 2 px from its edge, like the other theme screens.
+test("the Uber screen's words clear a narrow ride icon", async () => {
+  const uber = Object.assign({}, TNG_LOOK.screens.uber, { icon: "uber.png", x: 11 });
+  const look = Object.assign({}, TNG_LOOK, { screens: Object.assign({}, TNG_LOOK.screens, { uber }) });
   const app = await boot(withUber(uberFile(), { "state.json": withLook(look) }));
   const d = lastDraw(app.bar);
-  assert.equal(byId(d, "icon").path, "look-a/app-other.png");
-  assert.deepEqual([byId(d, "line1").x, byId(d, "line2").x], [18, 18]);
+  assert.equal(byId(d, "icon").path, "look-a/uber.png");
+  assert.deepEqual([byId(d, "line1").x, byId(d, "line2").x], [11, 11]);
+  assert.deepEqual([byId(d, "line1").width, byId(d, "line2").width], [61, 61]);
+});
+
+test("an old look without an Uber screen keeps the plain ride words and car badge", async () => {
+  const screens = Object.assign({}, TNG_LOOK.screens);
+  delete screens.uber;
+  const look = Object.assign({}, TNG_LOOK, { screens });
+  const app = await boot(withUber(uberFile(), { "state.json": withLook(look) }));
+  const d = lastDraw(app.bar);
+  assert.equal(byId(d, "line1").text, "PICKUP 4 MIN");
+  assert.ok(byId(d, "icon").data.includes("x c #292929"), "the car badge, not the meeting badge");
 });
 
 test("once the driver is on the way, line 1 is the arrival home", async () => {

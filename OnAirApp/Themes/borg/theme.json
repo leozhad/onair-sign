@@ -71,7 +71,10 @@
     "inFlight": "In Conduit",
     "landed": ["Complete", "Landed"],
     "cancelled": ["Futile", "Canceled"],
-    "diverted": ["Adapting", "Diverted"]
+    "diverted": ["Adapting", "Diverted"],
+    "uber": ["In transit"],
+    "uberPickup": ["Retrieve {time}"],
+    "uberHome": ["Unimatrix {time}"]
   },
   "images": {
     "cube-mini": {
@@ -196,7 +199,8 @@
     "focus": "alcove",
     "next": "cube-small",
     "flight": "cube-small",
-    "craft": "cube-mini"
+    "craft": "cube-mini",
+    "uber": "cube-small"
   },
   "badges": {
     "background": "$badge",
