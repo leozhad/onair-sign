@@ -180,7 +180,7 @@ you're home. The CLI's encrypted session stays on the NAS, and the poller only r
 2. Copy [home-assistant-uber.yaml](OnAirApp/BarApp/home-assistant-uber.yaml) to
    `/config/packages/onair_uber.yaml`. It needs the live flight package and the presence package.
 3. Add the `busybar_uber_url` secret its first lines name, then restart Home Assistant. It needs
-   On Air Home 0.4.3 or later. `input_boolean.onair_uber_track` turns on at a LAX landing and off
+   On Air Home 0.4.4 or later. `input_boolean.onair_uber_track` turns on at a LAX landing and off
    when you're home; turn it on by hand to follow a ride away from LAX.
 
 ### The tour

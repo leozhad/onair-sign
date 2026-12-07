@@ -5,11 +5,15 @@ BASE=${ONAIR_UBER_HOME:-/volume1/docker/onair-uber}
 OUT=${ONAIR_UBER_OUT:-/volume1/docker/homeassistant/config/onair_uber}
 export HOME=${ONAIR_UBER_USER_HOME:-/var/services/homes/leozh}
 export PATH=/usr/local/bin:/usr/bin:/bin
-mkdir -p "$BASE/data" "$OUT"
+PROFILE=${ONAIR_UBER_PROFILE:-$BASE/data/profiles/default/browser}
+mkdir -p "$BASE/data" "$OUT" "$PROFILE"
 
 if ! curl -fsS --max-time 2 http://127.0.0.1:9222/json/version >/dev/null 2>&1; then
   nohup "$BASE/chrome-run" --remote-debugging-port=9222 --no-first-run --no-default-browser-check \
-    --headless=new --user-data-dir="$BASE/profile" --no-sandbox about:blank \
+    --headless=new --user-data-dir="$PROFILE" --no-sandbox \
+    --disable-blink-features=AutomationControlled \
+    --user-agent="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36" \
+    about:blank \
     > /tmp/onair-uber-chrome.log 2>&1 < /dev/null &
   echo $! > "$BASE/chrome.pid"
   i=0

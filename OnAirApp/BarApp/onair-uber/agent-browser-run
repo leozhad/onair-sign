@@ -1,8 +1,10 @@
 #!/bin/sh
-# The CLI uses agent-browser only for sign-in and cookie refresh. Attach it to the Chrome that
-# start.sh opened on port 9222 instead of letting the CLI launch its own browser.
+# The CLI uses agent-browser only for sign-in and cookie refresh. Attach its session to the Chrome
+# that start.sh opened on port 9222 instead of letting agent-browser launch its own browser with
+# a different profile. The CLI supplies its own --session and --profile; --cdp wins over profile.
 BASE=${ONAIR_UBER_HOME:-/volume1/docker/onair-uber}
 export HOME=${ONAIR_UBER_USER_HOME:-/var/services/homes/leozh}
 export PATH=/usr/local/bin:/usr/bin:/bin
 export AGENT_BROWSER_DEFAULT_TIMEOUT=60000
-exec "$BASE/node_modules/.bin/agent-browser" --session "${ONAIR_UBER_BROWSER_SESSION:-uber}" "$@"
+export LD_LIBRARY_PATH=${ONAIR_UBER_LIBS:-/volume1/docker/onair-uber/chromelibs}
+exec "$BASE/node_modules/.bin/agent-browser" --cdp "${ONAIR_UBER_CDP:-9222}" "$@"
