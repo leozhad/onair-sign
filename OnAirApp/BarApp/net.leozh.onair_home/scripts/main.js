@@ -585,9 +585,10 @@ function uberDistance(u) {
 }
 
 // The ride after landing: pickup ETA or the way home on line 1; the driver, car, plate and
-// distance take turns on line 2, in the theme's colours.
+// distance take turns on line 2, in the theme's colours. The app badge is 16 px wide, so the
+// words start where the in-meeting screen's do, not beside a theme's narrower flight icon.
 function uberScreen(u, now) {
-  var c = palette(), spec = screens().flight, x = spec.x, items = [];
+  var c = palette(), spec = screens().now, x = spec.x, items = [];
   var pickup = ascii(u.pickup), arrival = typeof u.arrival === "number" ? u.arrival : 0, title;
   if (arrival > 0 && !pickup) title = "HOME " + clock(arrival);
   else if (pickup) title = "PICKUP " + pickup;

@@ -21,7 +21,7 @@ while you travel.
 | Mac-off mode | On Air Home, an app on the bar, carries on with your meetings while the Mac sleeps |
 | Live flight status | While you fly, the bar at home follows your flight, through Home Assistant and FlightAware |
 | Uber ride home | After your flight lands at LAX, the bar follows your Uber: driver, car, plate, pickup ETA, arrival home and distance |
-| The tour | A narrated, three-minute tour of every screen on the bar, for you or a guest |
+| The tour | A narrated tour of about three and a half minutes of every screen on the bar, for you or a guest |
 | Updates | From GitHub Releases, with no account |
 
 A call shows 2 seconds after its app takes the microphone (for Meet, Chrome with a Meet tab open;
@@ -145,7 +145,7 @@ power adapter from idle sleep while you're home.
 
 ### Live flight status
 
-![The live flight screen: the shuttle crosses SEA to SFO while altitude, speed, plane, miles to go and landing time take turns](docs/screenshots/live-flight.gif)
+![The live flight screen: the shuttle crosses SEA to LAX while altitude, speed, plane, miles to go and landing time take turns](docs/screenshots/live-flight.gif)
 
 While you fly, the bar at home shows your flight with no Mac needed: the departure time, any delay
 and the gate before you leave; the theme's craft along the route in the air, with altitude, speed,
@@ -168,6 +168,8 @@ AeroAPI's terms limit Personal-tier data to personal use. The screens and `fligh
 
 ### Uber ride home
 
+![The Uber ride screen: the pickup ETA on line 1 while the driver, car and plate, pickup, arrival home and distance from home take turns](docs/screenshots/uber-ride.gif)
+
 After your TripIt flight lands at LAX, the bar follows your Uber home with no Mac: the driver, car,
 plate and pickup ETA, then the arrival home and how far the car is from home. A small poller on an
 always-on NAS runs `@crafter/uber-cli`; Home Assistant starts it at landing and stops it when
@@ -186,8 +188,8 @@ you're home. The CLI's encrypted session stays on the NAS, and the poller only r
 ![The tour panel during the live flight step](docs/screenshots/tour-panel.png)
 
 **Take the Tour…** in the menu (or Settings > BUSY Bar > Tour) plays a narrated tour of about three
-minutes on the bar: each screen, every theme and its page alert, the house speakers' warning, a
-made-up flight, and a beam-out to end. It narrates for you, or for a guest by name. On Air's own
+and a half minutes on the bar: each screen, every theme and its page alert, the house speakers'
+warning, a made-up flight to LAX and the Uber ride home after it lands, and a beam-out to end. It narrates for you, or for a guest by name. On Air's own
 screens and announcements wait until it ends.
 
 ### Settings and links

@@ -49,8 +49,8 @@ ONAIR_README_PICTURES=../docs/screenshots swift test --filter ContactSheetTests 
 `snapshot.sh` writes to `build/snapshots`: copy `menu-bar-<scene>.png` to
 `docs/screenshots/menu-<scene>.png`, and the `menubar-*` and `settings-*` files as they are.
 `tour-panel.png` is the tour script's `in-flight.png`, scaled to 1400 pixels wide. The last
-command writes `themes.png`, `theme-<slug>-screens.png`, the idle and alert GIFs and
-`live-flight.gif` straight into `docs/screenshots`.
+command writes `themes.png`, `theme-<slug>-screens.png`, the idle and alert GIFs,
+`live-flight.gif` and `uber-ride.gif` straight into `docs/screenshots`.
 
 The architecture diagram is `docs/diagrams/onair-sign-architecture.drawio`. After editing it,
 export the PNG with `drawio -x -f png -s 2 -b 10 -o onair-sign-architecture.png

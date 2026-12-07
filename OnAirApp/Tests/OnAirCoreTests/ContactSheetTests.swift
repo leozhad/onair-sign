@@ -49,6 +49,8 @@ final class ContactSheetTests: XCTestCase {
         try XCTUnwrap(ReadmePictures.grid(overview)).write(to: dir.appendingPathComponent("themes.png"))
         let clip = TourScreens.inFlightClip(Themes.load("tng"), now: ContactSheet.now)
         try XCTUnwrap(ReadmePictures.gif(clip.frames, fps: clip.fps)).write(to: dir.appendingPathComponent("live-flight.gif"))
+        let ride = TourScreens.rideClip(Themes.load("tng"), now: ContactSheet.now)
+        try XCTUnwrap(ReadmePictures.gif(ride.frames, fps: ride.fps)).write(to: dir.appendingPathComponent("uber-ride.gif"))
     }
 }
 
@@ -81,7 +83,7 @@ enum ReadmePictures {
         let soon = Meeting(id: "b", start: now.addingTimeInterval(150), end: now.addingTimeInterval(1950),
                            platform: .zoom, title: "Q4 Budget Review")
         let trip = Meeting(id: "c", start: now.addingTimeInterval(9000), end: now.addingTimeInterval(16200), platform: .other,
-                           title: "SEA to SFO ZZ 123", flight: Flight(route: "SEA-SFO", number: "ZZ 123"))
+                           title: "SEA to LAX ZZ 123", flight: Flight(route: "SEA-LAX", number: "ZZ 123"))
         let q4 = CleanTitle(display: "Q4 Budget", spoken: "Q4 budget")
         let idle = SignPlanner.plan(ContactSheet.input(t))
         let alert = SignPlanner.plan(ContactSheet.input(t, alert: "Sev 2"))
@@ -89,6 +91,11 @@ enum ReadmePictures {
         let flying = [40.0, 62.0].enumerated().map { n, pct in
             LiveFlightScreen.render(TourScreens.liveFlight(percent: pct, now: now), theme: t, icons: icons,
                                     phase: 0.5 + Double(n) * LiveFlightScreen.statSeconds)
+        }
+        // The ride home: the driver, then the time home three turns later, while line 1's
+        // scroll is back at its start.
+        let riding = [0.5, 3 * UberRideScreen.statSeconds + 2].map {
+            UberRideScreen.render(TourScreens.ride(now: now), theme: t, icons: icons, phase: $0)
         }
         return [
             moving("Idle", idle, at: idle.effect?.kind == .barrel ? idle.loopSeconds * 0.66 : 0.4),
@@ -98,6 +105,7 @@ enum ReadmePictures {
             turns("Do Not Disturb") { input($0, focus: FocusState(isOn: true, name: "Do Not Disturb")) },
             turns("Next flight") { input($0, next: trip, title: q4) },
             Row(label: "In flight", cells: flying),
+            Row(label: "Uber ride home", cells: riding),
             moving("Page alert", alert, at: 0.75),
         ]
     }

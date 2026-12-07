@@ -830,6 +830,17 @@ test("the Uber screen uses the theme's colours and app badge", async () => {
   assert.equal(byId(d, "icon").path, "look-a/app-other.png");
 });
 
+// Matrix and Borg draw an 11 px flight icon, so their flight screens' words start at 13; the ride
+// screen's 16 px app badge keeps the words at 18, as On Air's preview (UberRideScreen) draws them.
+test("the Uber screen's words clear the app badge with a narrow flight icon", async () => {
+  const flight = Object.assign({}, TNG_LOOK.screens.flight, { icon: "flight.png", x: 13 });
+  const look = Object.assign({}, TNG_LOOK, { screens: Object.assign({}, TNG_LOOK.screens, { flight }) });
+  const app = await boot(withUber(uberFile(), { "state.json": withLook(look) }));
+  const d = lastDraw(app.bar);
+  assert.equal(byId(d, "icon").path, "look-a/app-other.png");
+  assert.deepEqual([byId(d, "line1").x, byId(d, "line2").x], [18, 18]);
+});
+
 test("once the driver is on the way, line 1 is the arrival home", async () => {
   const app = await boot(withUber(uberFile({ pickup: null, headline: "On the way home" })));
   assert.equal(byId(lastDraw(app.bar), "line1").text, "HOME " + clockAt(T0 + 1200));

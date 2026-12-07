@@ -214,6 +214,12 @@ The built-in themes:
 
 On Air sends these with the theme's look (`screens.live`, and `craft.png` in the look's folder).
 
+After a LAX landing, [the Uber ride](../README.md#uber-ride-home) takes the screen until you're
+home. It uses the theme's badge for `other` apps beside the words, `colors.next` for line 1 (the
+pickup ETA, or the time home once you're in the car) and Uber's own words, `colors.soon` for the
+pickup and PIN, and `colors.title` for the driver, car and plate, arrival home, distance and fare.
+Settings > Theme and the tour preview it with a made-up ride.
+
 ## How it reaches the bar
 
 Screens that hold still go to the bar as images and text, and the bar scrolls long

@@ -1058,8 +1058,8 @@ final class AppModel: ObservableObject {
     }
 
     /// Made-up screens that show a theme in Settings, moving and taking turns like the bar: idle,
-    /// the next meeting, 3 minutes before, on a call, Do Not Disturb, a page, a flight next, and
-    /// the live flight screen On Air Home shows while you travel.
+    /// the next meeting, 3 minutes before, on a call, Do Not Disturb, a page, a flight next, the
+    /// live flight screen On Air Home shows while you travel, and its Uber ride home after landing.
     func sampleScreens(for theme: SignTheme) -> [ThemeSample] {
         let now = Date()
         let soon = Meeting(id: "sample", start: now.addingTimeInterval(150), end: now.addingTimeInterval(1950),
@@ -1067,9 +1067,9 @@ final class AppModel: ObservableObject {
         let later = Meeting(id: "later", start: now.addingTimeInterval(5400), end: now.addingTimeInterval(7200),
                             platform: .zoom, title: "Q4 Budget Review")
         let flight = Meeting(id: "flight", start: now.addingTimeInterval(9000), end: now.addingTimeInterval(16_200),
-                             platform: .other, title: "SEA-SFO ZZ 123", flight: TourScript.flight)
+                             platform: .other, title: "SEA-LAX ZZ 123", flight: TourScript.flight)
         let title = CleanTitle(display: "Q4 Budget", spoken: "Q4 budget review")
-        let flightTitle = CleanTitle(display: "SEA-SFO ZZ 123", spoken: "flight")
+        let flightTitle = CleanTitle(display: "SEA-LAX ZZ 123", spoken: "flight")
         let icons = SignIcons.set(for: theme, customIdle: nil)
         func sample(_ label: String, still: Double = 0, call: Platform? = nil, next: Meeting? = nil,
                     nextTitle: CleanTitle? = nil, focus: FocusState = .off, alert: String? = nil) -> ThemeSample {
@@ -1086,11 +1086,14 @@ final class AppModel: ObservableObject {
             return LiveFlightScreen.render(TourScreens.liveFlight(percent: percent, now: now), theme: theme,
                                            icons: icons, phase: phase)
         }
+        let ride = ThemeSample(label: "Uber ride home (Mac off, after landing)", stillOffset: 0) { phase in
+            UberRideScreen.render(TourScreens.ride(now: now), theme: theme, icons: icons, phase: phase)
+        }
         return [sample("Idle", still: 13.5), sample("Next meeting", next: later), sample("3 minutes before", next: soon),
                 sample("On a call", call: .zoom),
                 sample("Do Not Disturb", focus: FocusState(isOn: true, name: "Do Not Disturb", source: "")),
                 sample("Page alert", alert: Prefs.string(Prefs.Key.alertLabel)),
-                sample("Next flight", next: flight, nextTitle: flightTitle), live]
+                sample("Next flight", next: flight, nextTitle: flightTitle), live, ride]
     }
 
     func reloadThemes() {

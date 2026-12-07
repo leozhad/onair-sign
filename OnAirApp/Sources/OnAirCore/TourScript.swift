@@ -29,9 +29,10 @@ public enum TourAudience: Equatable, Sendable {
     }
 }
 
-/// What a line puts on the bar. `flight` is the next screen for a flight in the calendar, and
-/// `inFlight` On Air Home's live flight screen while the flight is in the air.
-public enum TourScene: Sendable { case idle, next, soon, call, dnd, alert, away, flight, inFlight }
+/// What a line puts on the bar. `flight` is the next screen for a flight in the calendar,
+/// `inFlight` On Air Home's live flight screen while the flight is in the air, and `ride` its
+/// Uber ride screen on the way home after the flight lands.
+public enum TourScene: Sendable { case idle, next, soon, call, dnd, alert, away, flight, inFlight, ride }
 
 /// One line of the tour.
 public struct TourLine: Equatable, Sendable {
@@ -69,8 +70,8 @@ public enum TourScript {
     public static let energizeLabel = "Energize"
     /// The made-up meeting the tour's screens and house announcement use.
     public static let meetingTitle = CleanTitle(display: "Team Sync", spoken: "team sync")
-    /// The made-up flight the tour's flight screens show.
-    public static let flight = Flight(route: "SEA-SFO", number: "ZZ 123")
+    /// The made-up flight the tour's flight screens show. It lands at LAX, where the ride home starts.
+    public static let flight = Flight(route: "SEA-LAX", number: "ZZ 123")
 
     /// A line in both versions. `{guest}` and `{owner}` are filled in when the tour runs.
     struct Entry {
@@ -116,6 +117,10 @@ public enum TourScript {
         Entry(label: "In flight", scene: .inFlight, theme: "tng",
               me: "While you're travelling, the display follows your flight live, from FlightAware through Home Assistant. The shuttle crosses the route, with altitude, speed, aircraft, miles to go, and landing time.",
               guest: "While {owner} is travelling, the display follows the flight live, from FlightAware through Home Assistant. The shuttle crosses the route, with altitude, speed, aircraft, miles to go, and landing time."),
+        Entry(label: "Ride home", scene: .ride, theme: "tng",
+              me: "When your flight lands in Los Angeles, the display follows your Uber ride home. The driver, car, and plate, the pickup time, when you'll be home, and how far the car is from home.",
+              guest: "When {owner}'s flight lands in Los Angeles, the display follows the Uber ride home. The driver, car, and plate, the pickup time, when {owner} will be home, and how far the car is from home.",
+              minSeconds: 15),
         Entry(label: "Do not disturb", scene: .dnd, theme: "tng",
               me: "When you need time without interruptions, the display shows do not disturb.",
               guest: "When {owner} needs time without interruptions, the display shows do not disturb."),

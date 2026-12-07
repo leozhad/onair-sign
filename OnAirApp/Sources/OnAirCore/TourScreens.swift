@@ -30,7 +30,8 @@ public enum TourScreens {
     /// What the bar shows for a scene, in a theme: a Zoom meeting about an hour and a half away
     /// (or two and a half minutes away, or already on), a flight leaving about as soon, a Focus,
     /// a page, or the away screen. `alternate` is the second turn of words that take turns.
-    /// `.inFlight` is no planner screen (`inFlightClip` draws it): it gives the idle screen.
+    /// `.inFlight` and `.ride` are no planner screens (`inFlightClip` and `rideClip` draw them):
+    /// they give the idle screen.
     public static func screen(_ scene: TourScene, _ theme: SignTheme, now: Date, alternate: Bool = false) -> SignScreen {
         let later = Date(timeIntervalSince1970: ((now.timeIntervalSince1970 + 5400) / 900).rounded(.down) * 900)
         let start = scene == .soon ? now.addingTimeInterval(150) : scene == .call ? now.addingTimeInterval(-300) : later
@@ -55,8 +56,8 @@ public enum TourScreens {
     /// How long each stat shows on the tour's live flight screen: quicker than the bar's 5 s
     /// (LiveFlightScreen.statSeconds), so one line shows them all.
     public static let flightStatSeconds = 2.0
-    /// The made-up flight's length, in statute miles.
-    static let flightMiles = 679.0
+    /// The made-up flight's length, SEA to LAX, in statute miles.
+    static let flightMiles = 954.0
 
     /// The made-up flight in the air, `percent` of the way, landing in about an hour.
     public static func liveFlight(percent: Double, now: Date) -> LiveFlight {
@@ -84,6 +85,27 @@ public enum TourScreens {
         return TourClip(frames: frames, fps: fps)
     }
 
+    /// How long each turn shows on the tour's ride screen: the meeting screens' 3 s, long enough
+    /// for the widest turn, the car's distance from home, to scroll fully into view.
+    public static let rideStatSeconds = turnSeconds
+
+    /// The made-up Uber ride home after the flight lands at LAX: the driver is on the way to the
+    /// pickup, and the ride reaches home in about half an hour.
+    public static func ride(now: Date) -> UberRide {
+        let home = Date(timeIntervalSince1970: ((now.timeIntervalSince1970 + 1800) / 300).rounded(.down) * 300)
+        return UberRide(driver: "Sam", car: "Prius", plate: "ZZ12", pickup: "4 min", arrival: home, milesToHome: 14)
+    }
+
+    /// On Air Home's Uber ride screen as a loop: each turn of line 2 once, `rideStatSeconds` each.
+    static func rideClip(_ theme: SignTheme, now: Date) -> TourClip {
+        let fps = 8, icons = SignIcons.set(for: theme), ride = ride(now: now)
+        let count = Int(Double(UberRideScreen.stats(ride, theme: theme).count) * rideStatSeconds * Double(fps))
+        let frames = (0..<count).map {
+            UberRideScreen.render(ride, theme: theme, icons: icons, phase: Double($0) / Double(fps), statSeconds: rideStatSeconds)
+        }
+        return TourClip(frames: frames, fps: fps)
+    }
+
     /// A line's screen as a loop: 12 frames a second for alerts, 8 for the rest.
     public static func clip(_ line: TourLine, theme: SignTheme, now: Date) -> TourClip {
         clip(line.scene, theme: theme, now: now)
@@ -91,6 +113,7 @@ public enum TourScreens {
 
     public static func clip(_ scene: TourScene, theme: SignTheme, now: Date) -> TourClip {
         if scene == .inFlight { return inFlightClip(theme, now: now) }
+        if scene == .ride { return rideClip(theme, now: now) }
         let s = screen(scene, theme, now: now)
         let fps = s.kind == .alert ? 12 : 8
         let icons = SignIcons.set(for: theme)

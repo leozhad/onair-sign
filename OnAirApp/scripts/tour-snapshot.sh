@@ -28,10 +28,11 @@ shot warning --snapshot-step 3
 shot house-speakers --snapshot-step 4 -tourAudience guest -tourGuestName Sam -tourOwnerName Alex
 shot next-flight --snapshot-step 6
 shot in-flight --snapshot-step 7 -tourAudience guest -tourGuestName Sam -tourOwnerName Alex
-shot red-alert --snapshot-step 9
-shot bond-jet --snapshot-step 17
-shot borg --snapshot-step 18
-shot energize --snapshot-step 22
+shot ride-home --snapshot-step 8
+shot red-alert --snapshot-step 10
+shot bond-jet --snapshot-step 18
+shot borg --snapshot-step 19
+shot energize --snapshot-step 23
 shot no-house-speakers -speakers ""
 shot full-screen --snapshot-size 1728x1117
 ls "$OUT"

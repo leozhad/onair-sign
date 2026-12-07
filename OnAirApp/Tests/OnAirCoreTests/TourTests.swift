@@ -50,7 +50,7 @@ final class TourTests: XCTestCase {
                                     "Green", "Theme", "Then", "Resistance", "We", "Each", "In", "The", "Listen",
                                     "Please", "Beginning", "Tour", "Returning", "Energizing", "Thank", "When", "Three",
                                     "If", "Welcome", "You", "Visitors", "A", "Here", "While", "FlightAware", "Home",
-                                    "Assistant", "And"]
+                                    "Assistant", "And", "Los", "Angeles", "Uber"]
         for e in TourScript.entries {
             for text in [e.me, e.guest, e.meWithoutHouse, e.guestWithoutHouse] {
                 let words = text.split(whereSeparator: { " ,.'".contains($0) }).map(String.init)
@@ -99,19 +99,19 @@ final class TourTests: XCTestCase {
         let unnamed = TourScript.lines(for: .guest(name: "", owner: ""), houseLine: nil)
         XCTAssertTrue(try line("In flight", unnamed).text.hasPrefix("While your host is travelling"))
         XCTAssertTrue(try line("Bond jet", unnamed).text.contains("when your host travels"))
-        for e in TourScript.entries where [.flight, .inFlight].contains(e.scene) {
+        for e in TourScript.entries where [.flight, .inFlight, .ride].contains(e.scene) {
             XCTAssertTrue(e.guest.contains("{owner}") && !e.guest.contains("{guest}"), "the guest hears of the owner: \(e.guest)")
             XCTAssertFalse(e.me.contains("{"), e.me)
         }
     }
 
-    /// The flight comes after the meeting screens, the live flight right after it, Bond's jet
-    /// after Bond's alert, and the away screen still near the end.
+    /// The flight comes after the meeting screens, the live flight right after it, then the ride
+    /// home, Bond's jet after Bond's alert, and the away screen still near the end.
     func testTheStepList() {
         let steps = TourScript.steps(TourScript.lines(for: .me, houseLine: houseLine))
         XCTAssertEqual(steps.map(\.label), [
             "Welcome", "Standby", "Next meeting", "Warning", TourScript.houseLabel, "On air", "Next flight", "In flight",
-            "Do not disturb", "Red alert", "Themes", "The Matrix", "Matrix alert", "Klingon", "Klingon alert",
+            "Ride home", "Do not disturb", "Red alert", "Themes", "The Matrix", "Matrix alert", "Klingon", "Klingon alert",
             "James Bond", "Bond alert", "Bond jet", "Borg", "Borg alert", "Away", "Complete", TourScript.energizeLabel,
         ])
         XCTAssertEqual(TourScript.steps(TourScript.lines(for: .me, houseLine: nil)).count, steps.count - 1)
@@ -121,7 +121,7 @@ final class TourTests: XCTestCase {
         let now = Date(timeIntervalSince1970: 1_800_000_000), tng = Themes.tng
         let first = TourScreens.screen(.flight, tng, now: now), second = TourScreens.screen(.flight, tng, now: now, alternate: true)
         XCTAssertEqual(first.icon, "flight")
-        XCTAssertEqual([first.line1, first.line2], ["SHUTTLE", "SEA-SFO"])
+        XCTAssertEqual([first.line1, first.line2], ["SHUTTLE", "SEA-LAX"])
         XCTAssertTrue(second.line1.hasPrefix("DEP "), second.line1)
         XCTAssertEqual(second.line2, "ZZ 123")
         XCTAssertEqual(TourScreens.clip(.flight, theme: tng, now: now).frames.count, 2 * Int(TourScreens.turnSeconds) * 8)
@@ -153,9 +153,64 @@ final class TourTests: XCTestCase {
             XCTAssertTrue(clip.frames.allSatisfy { $0.count == 72 * 16 })
         }
         let lands = TourScreens.liveFlight(percent: 50, now: now)
-        XCTAssertEqual([lands.from, lands.to, lands.aircraft], ["SEA", "SFO", "737-800"])
-        XCTAssertEqual(lands.milesToGo, 340)
+        XCTAssertEqual([lands.from, lands.to, lands.aircraft], ["SEA", "LAX", "737-800"])
+        XCTAssertEqual(lands.milesToGo, 477)
         XCTAssertEqual(try XCTUnwrap(lands.lands).timeIntervalSince(now), 3900, accuracy: 300)
+    }
+
+    // MARK: The ride home
+
+    func testTheRideHomeLines() throws {
+        let lines = TourScript.lines(for: .me, houseLine: houseLine)
+        let ride = try line("Ride home", lines)
+        XCTAssertEqual(ride.text, "When your flight lands in Los Angeles, the display follows your Uber ride home. The driver, car, and plate, the pickup time, when you'll be home, and how far the car is from home.")
+        XCTAssertEqual([ride.scene], [.ride])
+        XCTAssertEqual(ride.theme, "tng")
+        XCTAssertTrue(ride.effect == nil && !ride.intro && ride.house == nil && !ride.chime)
+        let n = try XCTUnwrap(lines.firstIndex { $0.label == "Ride home" })
+        XCTAssertEqual(lines[n - 1].label, "In flight", "the ride follows the flight it lands")
+        XCTAssertTrue(TourScript.flight.route?.hasSuffix("-LAX") == true, "the tour's flight lands where the ride starts")
+        let guest = try line("Ride home", TourScript.lines(for: .guest(name: "Sam", owner: "Alex"), houseLine: nil))
+        XCTAssertEqual(guest.text, "When Alex's flight lands in Los Angeles, the display follows the Uber ride home. The driver, car, and plate, the pickup time, when Alex will be home, and how far the car is from home.")
+        let unnamed = TourScript.lines(for: .guest(name: "", owner: ""), houseLine: nil)
+        XCTAssertTrue(try line("Ride home", unnamed).text.hasPrefix("When your host's flight lands"))
+        // The line holds the screen for one whole loop, so every turn shows once.
+        let clip = TourScreens.clip(.ride, theme: Themes.tng, now: Date(timeIntervalSince1970: 1_800_000_000))
+        XCTAssertEqual(ride.minSeconds, Double(clip.frames.count) / Double(clip.fps), accuracy: 1e-9)
+    }
+
+    func testTheRideClip() throws {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let ride = TourScreens.ride(now: now)
+        XCTAssertEqual(try XCTUnwrap(ride.arrival).timeIntervalSince(now), 1800, accuracy: 300)
+        for slug in Themes.all {
+            let theme = Themes.load(slug), icons = SignIcons.set(for: theme)
+            let stats = UberRideScreen.stats(ride, theme: theme)
+            XCTAssertEqual(stats.map(\.text), ["DRIVER SAM", "PRIUS ZZ12", "PICKUP 4 MIN",
+                                               "HOME \(SignPlanner.clock(ride.arrival!))", "CAR 14 MI TO HOME"],
+                           "\(slug): the driver, car and plate, pickup, arrival home and distance")
+            XCTAssertEqual(stats.map(\.color), [theme.colors.title, theme.colors.title, theme.colors.soon,
+                                                theme.colors.title, theme.colors.title], slug)
+            let clip = TourScreens.clip(.ride, theme: theme, now: now)
+            let turn = Int(TourScreens.rideStatSeconds) * clip.fps
+            XCTAssertEqual(clip.fps, 8)
+            XCTAssertEqual(clip.frames.count, stats.count * turn, "\(slug): every turn once a loop")
+            XCTAssertTrue(clip.loops)
+            XCTAssertTrue(clip.frames.allSatisfy { $0.count == 72 * 16 })
+            XCTAssertEqual(clip.frames[0], UberRideScreen.render(ride, theme: theme, icons: icons, phase: 0,
+                                                                 statSeconds: TourScreens.rideStatSeconds))
+            let line2 = { (n: Int) in Array(clip.frames[n][(9 * 72)...]) }
+            XCTAssertEqual(Set((0..<stats.count).map { line2($0 * turn) }).count, stats.count, "\(slug): a new turn each 3 s")
+            XCTAssertNotEqual(clip.frames[0], TourScreens.clip(.idle, theme: theme, now: now).frames[0], "\(slug): not the idle screen")
+        }
+        // Only the pickup and the distance are wider than line 2, and each scrolls fully into view
+        // within its turn (SignRenderer holds 1.2 s, then scrolls 18 px a second).
+        let wide = UberRideScreen.stats(ride, theme: Themes.tng).filter { PixelFont.width(of: $0.text) > 54 }.map(\.text)
+        XCTAssertEqual(wide, ["PICKUP 4 MIN", "CAR 14 MI TO HOME"])
+        for text in wide {
+            XCTAssertLessThanOrEqual(1.2 + Double(PixelFont.width(of: text) - 54) / 18, TourScreens.rideStatSeconds, text)
+        }
+        XCTAssertTrue(UberRideScreen.stats(ride, theme: Themes.tng).allSatisfy { $0.text.unicodeScalars.allSatisfy { (0x20...0x7E).contains($0.value) } })
     }
 
     func testTheHouseLineIsTheThemesOwnWarning() {
