@@ -84,6 +84,32 @@
     "uberHome": ["Home {time}"]
   },
   "images": {
+    "transporter": {
+      "palette": {
+        "w": "$white",
+        "a": "$anakiwa",
+        "o": "$neonCarrot",
+        "g": "$gold"
+      },
+      "rows": [
+        "......w..w......",
+        ".....a.aa.a.....",
+        "....a.waaw.a....",
+        "......aaaa......",
+        "....w.aaaa.w....",
+        "......aaaa......",
+        ".....waaaaw.....",
+        "......aaaa......",
+        "....a.aaaa.a....",
+        "......aaaa......",
+        ".....waaaaw.....",
+        "......aaaa......",
+        "....g.aaaa.g....",
+        "......aaaa......",
+        ".....oooooo.....",
+        "....oooooooo...."
+      ]
+    },
     "shuttle-mini": {
       "palette": {
         "h": "$hull",
@@ -297,7 +323,7 @@
     "dnd": "shields",
     "flight": "shuttle",
     "craft": "shuttle-mini",
-    "uber": "shuttle"
+    "uber": "transporter"
   },
   "alert": {
     "line1": [

@@ -38,7 +38,7 @@ The app badges keep each app's glyph and name, so the app on a call stays recogn
 | Focus (named) | ENGAGED / the name, a PADD | PROGRAM, the pills | DUTY, a bat'leth | OPERATION, a bow tie | DIRECTIVE, an alcove |
 | A flight next | SHUTTLE / DEP 9:40, a shuttlecraft | EXIT 9:40, the payphone | LAUNCH / DEP 9:40, a Bird-of-Prey | JET 9:40, a jet | TRANSWARP / DEP 9:40, the cube |
 | Mac off: in a meeting / in flight | ON DUTY / AT WARP | HARDLINE / IN TRANSIT | IN BATTLE / CLOAKED | ON MISSION / AIRBORNE | LINKED / IN CONDUIT |
-| Uber ride home | TRANSPORT 4 MIN, a shuttlecraft | EXIT 4 MIN, a hovercraft | RETRIEVE 4 MIN, a Bird-of-Prey | PICKUP 4 MIN, a car | RETRIEVE 4 MIN, the cube |
+| Uber ride home | TRANSPORT 4 MIN, a transporter beam | EXIT 4 MIN, the Nebuchadnezzar hovercraft | RETRIEVE 4 MIN, a red transporter beam | PICKUP 4 MIN, an Aston Martin | RETRIEVE 4 MIN, a Borg sphere |
 
 The idle screen is also the away screen: when Home Assistant says you're away, and (without the
 clock) what the bar keeps when the Mac sleeps. Pause leaves the bar blank in every theme.

@@ -73,7 +73,8 @@ network only.
 ### Home Assistant
 
 Settings > Home Assistant: the address, a long-lived token (your profile > Security) and your person
-entity. On Air speaks warnings only when you're home, keeps `sensor.onair_call`, `_next_meeting`,
+entity. On Air speaks warnings only when you're home, and not while you're using the Mac
+(Settings > Sounds > Stay quiet while I'm using this Mac, on by default). It keeps `sensor.onair_call`, `_next_meeting`,
 `_focus` and `_sign` current, and fires `onair_meeting_soon` before a meeting.
 [`homeassistant/`](homeassistant/) has Piper's `docker-compose` file (add it with the Wyoming
 integration) and an On Air dashboard.
@@ -280,4 +281,4 @@ come from the BUSY Bar firmware and stay under GPL-2.0-or-later. Star Trek, The 
 and the other names the themes nod to belong to their owners; the themes are unofficial, and their
 pixel art and sounds were made for this project.
 
-<!-- readme-reviewed: 1.7.1 -->
+<!-- readme-reviewed: 1.7.2 -->

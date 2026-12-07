@@ -5,6 +5,11 @@ section here (see Releases in the README).
 
 ## [Unreleased]
 
+## [1.7.2] - 2026-12-07
+
+- **Quiet while you're at the Mac**: at home, a meeting warning isn't spoken while you're using the Mac (a key, the mouse or the trackpad in the last 2 minutes, screen unlocked). The bar and Home Assistant still show it, and `onair_meeting_soon` still fires. Page alerts are always spoken. Settings > Sounds > Stay quiet while I'm using this Mac, on by default.
+- **The Uber ride no longer looks like the flight**: each theme's ride has its own art. TNG and Klingon show a transporter beam, Matrix the full-size Nebuchadnezzar, Bond an Aston Martin from the side, and Borg a sphere. The flight keeps the shuttle, payphone, Bird-of-Prey, jet and cube.
+
 ## [1.7.1] - 2026-12-07
 
 - **The Uber ride screen is each theme's own**: every built-in theme now has its own ride art and words, not the meeting badge and plain words. TNG shows a shuttlecraft and BEAMING / TRANSPORT / HOME; Matrix a hovercraft and JACKED IN / EXIT / ZION; Klingon a Bird-of-Prey and WARRIOR / RETRIEVE / HOME; Bond a car and ON DUTY / PICKUP / MI6; Borg a cube and IN TRANSIT / RETRIEVE / UNIMATRIX. Line 2 opens with the theme's word before the driver, car, plate, pickup, arrival home, distance, PIN and fare.

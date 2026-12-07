@@ -74,6 +74,31 @@
     "uberHome": ["Home {time}"]
   },
   "images": {
+    "transporter": {
+      "palette": {
+        "R": "$red",
+        "a": "$amber",
+        "o": "$orange"
+      },
+      "rows": [
+        "......a..a......",
+        ".....R.RR.R.....",
+        "....R.aRRa.R....",
+        "......RRRR......",
+        "....a.RRRR.a....",
+        "......RRRR......",
+        ".....aRRRRa.....",
+        "......RRRR......",
+        "....R.RRRR.R....",
+        "......RRRR......",
+        ".....aRRRRa.....",
+        "......RRRR......",
+        "....a.RRRR.a....",
+        "......RRRR......",
+        ".....oooooo.....",
+        "....oooooooo...."
+      ]
+    },
     "bird-of-prey-mini": {
       "palette": {
         "a": "$amber",
@@ -233,7 +258,7 @@
     "soon": "dagger",
     "flight": "bird-of-prey",
     "craft": "bird-of-prey-mini",
-    "uber": "bird-of-prey"
+    "uber": "transporter"
   },
   "badges": {
     "background": "$deep",

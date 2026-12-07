@@ -98,6 +98,10 @@ final class BuiltInScreenTests: XCTestCase {
             XCTAssertNotEqual(t.text.uberPickup, plain.text.uberPickup, slug)
             XCTAssertNotEqual(t.text.uberHome, plain.text.uberHome, slug)
             XCTAssertNotNil(icons["uber"], slug)
+            // The ride home has its own art, so it never looks like the flight.
+            XCTAssertNotEqual(t.icons["uber"], t.icons["flight"], slug)
+            XCTAssertNotEqual(icons["uber"], icons["flight"], slug)
+            XCTAssertNotEqual(icons["uber"], icons["craft"], slug)
             let s = UberRideScreen.screen(ride, theme: t, phase: 0)
             XCTAssertEqual(s.icon, "uber", slug)
             XCTAssertEqual(s.textX, SignPlanner.textX(t, "uber") ?? 18, slug)

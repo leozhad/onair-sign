@@ -77,6 +77,31 @@
     "uberHome": ["Unimatrix {time}"]
   },
   "images": {
+    "sphere": {
+      "palette": {
+        "t": "$hullTop",
+        "f": "$hullLeft",
+        "r": "$hullRight",
+        "g": "$mid",
+        "G": "$alcove"
+      },
+      "rows": [
+        ".....tttt.....",
+        "...tttttttt...",
+        "..ttgttgttrr..",
+        ".tttttttttrrr.",
+        ".ffgffgffgrrr.",
+        "ffffffffffrrrr",
+        "ggggggggggrgrr",
+        "ffgffGffgfrrrr",
+        "ffffffffffrrrr",
+        ".ffgffgffgrrr.",
+        ".ffffffffrrrr.",
+        "..ggggggggrr..",
+        "...ffffffrr...",
+        ".....ffff....."
+      ]
+    },
     "cube-mini": {
       "palette": {
         "t": "$hullTop",
@@ -200,7 +225,7 @@
     "next": "cube-small",
     "flight": "cube-small",
     "craft": "cube-mini",
-    "uber": "cube-small"
+    "uber": "sphere"
   },
   "badges": {
     "background": "$badge",

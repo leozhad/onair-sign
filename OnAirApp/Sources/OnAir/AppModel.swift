@@ -678,7 +678,11 @@ final class AppModel: ObservableObject {
         guard call == nil else { log.info("meeting soon, already on a call: not announcing"); return }
         guard atHome, withinHours(now), pausedUntil == nil else { return }
         let minutes = max(1, Int((left / 60).rounded(.up)))
-        await speak(phrase(for: next, minutes: minutes), as: .warning)
+        if MacActivity.speaksWarning(quietWhenActive: Prefs.bool(Prefs.Key.quietWhenActive), inUse: MacActivity.inUse()) {
+            await speak(phrase(for: next, minutes: minutes), as: .warning)
+        } else {
+            log.info("meeting soon, Mac in use: warning on the screens only")
+        }
         if let ha = homeAssistant() {
             var data: [String: Any] = ["platform": next.platform.rawValue, "minutes": minutes]
             if Prefs.bool(Prefs.Key.shareTitlesWithHA) { data["title"] = titles.best(next.title).display }

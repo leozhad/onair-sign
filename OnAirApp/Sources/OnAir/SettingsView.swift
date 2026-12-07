@@ -328,6 +328,7 @@ struct SoundSettings: View {
     @AppStorage(Prefs.Key.alertSpeak) private var alertSpeak = true
     @AppStorage(Prefs.Key.alertsEnabled) private var alertsEnabled = true
     @AppStorage(Prefs.Key.announceMinutes) private var minutes = 3
+    @AppStorage(Prefs.Key.quietWhenActive) private var quietWhenActive = true
     @AppStorage(Prefs.Key.quietStart) private var start = 6
     @AppStorage(Prefs.Key.quietEnd) private var end = 21
     @AppStorage(Prefs.Key.speakers) private var speakers = ""
@@ -409,10 +410,12 @@ struct SoundSettings: View {
                 Stepper("Warn \(minutes) minute\(minutes == 1 ? "" : "s") before a meeting", value: $minutes, in: 1...15)
                 Stepper("Speak from \(start):00", value: $start, in: 0...23)
                 Stepper("Until \(end):00", value: $end, in: 1...24)
+                Toggle("Stay quiet while I'm using this Mac", isOn: $quietWhenActive)
+                    .help("At home, a meeting warning isn't spoken if this Mac was used in the last 2 minutes")
             } header: {
                 Text("When")
             } footer: {
-                Footer("The BUSY Bar's countdown starts at the same time as the warning, and Home Assistant gets the onair_meeting_soon event with it. Outside these hours the sign still changes, but nothing is spoken. Whether warnings say the meeting's title is in Settings > Calendar.")
+                Footer("The BUSY Bar's countdown starts at the same time as the warning, and Home Assistant gets the onair_meeting_soon event with it. Outside these hours the sign still changes, but nothing is spoken. With Stay quiet on, a warning isn't spoken while you're using this Mac (a key, the mouse or the trackpad in the last 2 minutes, screen unlocked); the screens still show it. Page alerts are always spoken. Whether warnings say the meeting's title is in Settings > Calendar.")
             }
             Section {
                 MultiPicker(title: "Speakers", none: "None", choices: haSpeakerChoices, selected: haSpeakerBinding)

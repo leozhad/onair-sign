@@ -8,6 +8,8 @@ enum Prefs {
         static let speakers = "speakers", ttsEngine = "ttsEngine", volume = "volume"
         static let quietStart = "quietStart", quietEnd = "quietEnd", announceMinutes = "announceMinutes"
         static let announce = "announce", speakTitles = "speakTitles", shareTitlesWithHA = "shareTitlesWithHA"
+        /// At home, don't speak meeting warnings while someone is using this Mac.
+        static let quietWhenActive = "quietWhenActive"
         static let calendarEnabled = "calendarEnabled", calendarCommand = "calendarCommand", calendarTool = "calendarTool"
         static let aiTitles = "aiTitles", awsConfigDir = "awsConfigDir", signingHelper = "signingHelper"
         static let barEnabled = "barEnabled", barHost = "barHost", barKeyService = "barKeyService"
@@ -74,6 +76,7 @@ enum Prefs {
         Key.quietEnd: 21,
         Key.announceMinutes: 3,
         Key.announce: true,
+        Key.quietWhenActive: true,
         Key.speakTitles: true,
         Key.shareTitlesWithHA: true,
         Key.calendarEnabled: false,
