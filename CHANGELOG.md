@@ -5,6 +5,11 @@ section here (see Releases in the README).
 
 ## [Unreleased]
 
+## [1.7.3] - 2026-12-07
+
+- **Quiet time is adjustable**: Settings > Sounds > Stay quiet while I'm using this Mac now has a "Last used within" stepper, 1 to 15 minutes (default 1). The warning stays silent for that long after your last key, mouse or trackpad use at home.
+- **Bond's ride is a silver DB5**: the Uber icon is a new 16 x 16 side profile with the fastback roof, chrome waistline, round headlamp, front grille and wire wheels. The art is original pixel art.
+
 ## [1.7.2] - 2026-12-07
 
 - **Quiet while you're at the Mac**: at home, a meeting warning isn't spoken while you're using the Mac (a key, the mouse or the trackpad in the last 2 minutes, screen unlocked). The bar and Home Assistant still show it, and `onair_meeting_soon` still fires. Page alerts are always spoken. Settings > Sounds > Stay quiet while I'm using this Mac, on by default.

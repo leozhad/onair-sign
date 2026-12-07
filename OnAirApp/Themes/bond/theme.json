@@ -239,22 +239,26 @@
         "s": "$silver",
         "g": "$gold",
         "w": "$glass",
-        "d": "$leather"
+        "d": "$leather",
+        "h": "$pure",
+        "l": "$leather"
       },
       "rows": [
         "................",
         "................",
         "................",
         "................",
-        ".....ssssss.....",
-        "...sswwwswwws...",
-        "..sswwwwswwwwss.",
-        ".ssssssssssssss.",
-        "ssssssssssssssss",
-        "gggggggggggggggg",
-        "ssddsssssssddsss",
-        ".dssd......dssd.",
-        "..dd........dd..",
+        ".....hhhhh......",
+        "....hwwwwss.....",
+        "...hwwwwwwws....",
+        "..swwwwswwwsssh.",
+        ".sdddhhhhhhdddsd",
+        "ldddddlllldddddd",
+        ".ddsddssssddsddl",
+        ".dddddllllddddd.",
+        "..ddd......ddd..",
+        "................",
+        "................",
         "................"
       ]
     }

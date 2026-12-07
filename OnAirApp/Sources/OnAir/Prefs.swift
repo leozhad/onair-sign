@@ -10,6 +10,8 @@ enum Prefs {
         static let announce = "announce", speakTitles = "speakTitles", shareTitlesWithHA = "shareTitlesWithHA"
         /// At home, don't speak meeting warnings while someone is using this Mac.
         static let quietWhenActive = "quietWhenActive"
+        /// Minutes after the last input that still count as using this Mac (1 to 15).
+        static let quietActiveMinutes = "quietActiveMinutes"
         static let calendarEnabled = "calendarEnabled", calendarCommand = "calendarCommand", calendarTool = "calendarTool"
         static let aiTitles = "aiTitles", awsConfigDir = "awsConfigDir", signingHelper = "signingHelper"
         static let barEnabled = "barEnabled", barHost = "barHost", barKeyService = "barKeyService"
@@ -77,6 +79,7 @@ enum Prefs {
         Key.announceMinutes: 3,
         Key.announce: true,
         Key.quietWhenActive: true,
+        Key.quietActiveMinutes: 1,
         Key.speakTitles: true,
         Key.shareTitlesWithHA: true,
         Key.calendarEnabled: false,

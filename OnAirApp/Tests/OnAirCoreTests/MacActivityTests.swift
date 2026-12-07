@@ -3,11 +3,18 @@ import XCTest
 
 /// "Stay quiet while I'm using this Mac": who counts as using it, and when a warning is spoken.
 final class MacActivityTests: XCTestCase {
-    func testInputInTheLastTwoMinutesWithTheScreenUnlockedIsInUse() {
+    func testInputWithinOneMinuteWithTheScreenUnlockedIsInUse() {
         XCTAssertTrue(MacActivity.inUse(idle: 0, locked: false))
-        XCTAssertTrue(MacActivity.inUse(idle: 119, locked: false))
-        XCTAssertFalse(MacActivity.inUse(idle: 120, locked: false))
+        XCTAssertTrue(MacActivity.inUse(idle: 59, locked: false))
+        XCTAssertFalse(MacActivity.inUse(idle: 60, locked: false))
+        XCTAssertFalse(MacActivity.inUse(idle: 119, locked: false))
         XCTAssertFalse(MacActivity.inUse(idle: 3600, locked: false))
+    }
+
+    func testTheWindowIsAdjustable() {
+        XCTAssertTrue(MacActivity.inUse(idle: 299, locked: false, window: 5 * 60))
+        XCTAssertFalse(MacActivity.inUse(idle: 300, locked: false, window: 5 * 60))
+        XCTAssertFalse(MacActivity.inUse(idle: 60, locked: false, window: 1 * 60))
     }
 
     func testALockedScreenIsNeverInUse() {

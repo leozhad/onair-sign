@@ -678,7 +678,8 @@ final class AppModel: ObservableObject {
         guard call == nil else { log.info("meeting soon, already on a call: not announcing"); return }
         guard atHome, withinHours(now), pausedUntil == nil else { return }
         let minutes = max(1, Int((left / 60).rounded(.up)))
-        if MacActivity.speaksWarning(quietWhenActive: Prefs.bool(Prefs.Key.quietWhenActive), inUse: MacActivity.inUse()) {
+        if MacActivity.speaksWarning(quietWhenActive: Prefs.bool(Prefs.Key.quietWhenActive),
+                                     inUse: MacActivity.inUse(activeMinutes: Prefs.int(Prefs.Key.quietActiveMinutes))) {
             await speak(phrase(for: next, minutes: minutes), as: .warning)
         } else {
             log.info("meeting soon, Mac in use: warning on the screens only")
