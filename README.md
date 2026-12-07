@@ -20,6 +20,7 @@ while you travel.
 | Themes | Star Trek TNG, The Matrix, Klingon, James Bond and Borg, or your own from GitHub or any link |
 | Mac-off mode | On Air Home, an app on the bar, carries on with your meetings while the Mac sleeps |
 | Live flight status | While you fly, the bar at home follows your flight, through Home Assistant and FlightAware |
+| Uber ride home | After your flight lands at LAX, the bar follows your Uber: driver, car, plate, pickup ETA, arrival home and distance |
 | The tour | A narrated, three-minute tour of every screen on the bar, for you or a guest |
 | Updates | From GitHub Releases, with no account |
 
@@ -46,6 +47,7 @@ Settings.
   - **Amazon Bedrock** in an AWS account, to shorten titles for the sign.
   - **A paging service** that emails each page.
   - **A FlightAware AeroAPI key** and a **TripIt** calendar feed, for live flight status.
+  - **An always-on machine** running `@crafter/uber-cli`, for Uber ride status after a LAX landing.
 
 ## Install
 
@@ -125,8 +127,8 @@ theme in the Themes folder. [docs/themes.md](docs/themes.md) has each theme's sc
 
 Every minute, On Air sends On Air Home, the bar's own app, a heartbeat, the next 12 hours of meetings
 and the theme's look, and Home Assistant tells it whether you're home. When the Mac sleeps, the bar
-shows your meetings while you're home, your flight while you're away and flying, and otherwise the
-theme's idle screen with a live clock.
+shows your meetings while you're home, your flight while you're away and flying, your Uber after a
+LAX landing, and otherwise the theme's idle screen with a live clock.
 
 1. Settings > BUSY Bar > On Air Home > **Install**. On Air carries the matching On Air Home,
    installs it on the bar over your network and starts it, and sets When the Mac sleeps or quits to
@@ -163,6 +165,21 @@ minutes.
 
 AeroAPI's terms limit Personal-tier data to personal use. The screens and `flight.json` are in
 [OnAirApp/BarApp/README.md](OnAirApp/BarApp/README.md#live-flight-status).
+
+### Uber ride home
+
+After your TripIt flight lands at LAX, the bar follows your Uber home with no Mac: the driver, car,
+plate and pickup ETA, then the arrival home and how far the car is from home. A small poller on an
+always-on NAS runs `@crafter/uber-cli`; Home Assistant starts it at landing and stops it when
+you're home. The CLI's encrypted session stays on the NAS, and the poller only reads ride status.
+
+1. Set up the NAS poller in [OnAirApp/BarApp/onair-uber/](OnAirApp/BarApp/onair-uber/README.md)
+   and sign in once with your phone and Uber's SMS code.
+2. Copy [home-assistant-uber.yaml](OnAirApp/BarApp/home-assistant-uber.yaml) to
+   `/config/packages/onair_uber.yaml`. It needs the live flight package and the presence package.
+3. Add the `busybar_uber_url` secret its first lines name, then restart Home Assistant. It needs
+   On Air Home 0.4.3 or later. `input_boolean.onair_uber_track` turns on at a LAX landing and off
+   when you're home; turn it on by hand to follow a ride away from LAX.
 
 ### The tour
 
@@ -210,6 +227,8 @@ in [preview-url.txt](docs/diagrams/preview-url.txt).
   on. A page sends only its severity unless you turn on page titles.
 - Home Assistant keeps the bar's key and the AeroAPI key in its `secrets.yaml`; the bar holds no
   Home Assistant token.
+- Uber ride status comes from an unofficial CLI on your NAS. Its encrypted session and key stay
+  there, and the poller only reads ride status; it never requests or cancels a ride.
 - The updater installs only builds signed by the same developer. Themes are data (JSON, PNG and
   text, over https, 8 MB at most).
 - The screenshots and pictures here use made-up data.
@@ -259,4 +278,4 @@ come from the BUSY Bar firmware and stay under GPL-2.0-or-later. Star Trek, The 
 and the other names the themes nod to belong to their owners; the themes are unofficial, and their
 pixel art and sounds were made for this project.
 
-<!-- readme-reviewed: 1.6.4 -->
+<!-- readme-reviewed: 1.7.0 -->

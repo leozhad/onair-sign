@@ -1,0 +1,159 @@
+# Home Assistant side of On Air Home's Uber ride screen. After the flight package sees a landing
+# at LAX, this asks the NAS's uber-cli poller to start, reads its ride status, and writes a compact
+# uber.json to the BUSY Bar. It stops when you're home. No Mac is involved.
+#
+# You need:
+#   1. home-assistant-flight.yaml: sensor.on_air_home_flight, whose memo.flight has `to` and `st`.
+#   2. home-assistant.yaml: the bar's key secret, and person.leo_zhadanovsky. Change the person
+#      entity below if yours differs.
+#   3. The NAS poller from this repo's onair-uber folder (poll.sh), which shares
+#      /config/onair_uber with this Home Assistant and writes the CLI's raw JSON there.
+#   4. In secrets.yaml, the same busybar_key as the other packages, plus:
+#        busybar_uber_url: "http://BAR_ADDRESS/api/storage/write?path=/ext/apps_data/js_apps/net.leozh.onair_home/uber.json"
+#   5. homeassistant:
+#        packages: !include_dir_named packages
+#      in configuration.yaml. Save this as /config/packages/onair_uber.yaml and restart Home Assistant.
+#
+# input_boolean.onair_uber_track latches from a LAX landing until you're home, so a new or cleared
+# flight sensor doesn't stop polling on the way. Turn it on by hand to test a ride away from LAX.
+
+input_boolean:
+  onair_uber_track:
+    name: "On Air Home Uber tracking"
+    icon: mdi:car
+
+shell_command:
+  onair_uber_enable: "touch /config/onair_uber/enabled"
+  onair_uber_disable: "rm -f /config/onair_uber/enabled"
+
+command_line:
+  - sensor:
+      name: "On Air Home Uber raw"
+      unique_id: onair_home_uber_raw
+      command: >-
+        cat /config/onair_uber/uber.json 2>/dev/null ||
+        echo '{"ok":true,"result":{"state":"idle","trip":null}}'
+      value_template: >-
+        {{ value_json.result.state if value_json is mapping and value_json.result is mapping
+           else 'unavailable' }}
+      json_attributes:
+        - ok
+        - result
+        - error
+      scan_interval: 15
+
+rest_command:
+  onair_uber_write:
+    url: !secret busybar_uber_url
+    method: post
+    headers:
+      X-API-Token: !secret busybar_key
+    content_type: "application/octet-stream"
+    payload: "{{ uber | to_json(ensure_ascii=True) }}"
+    timeout: 10
+
+automation:
+  - id: onair_uber_track
+    alias: "On Air Home: follow Uber after LAX"
+    description: "Starts the NAS ride poller when the TripIt flight lands at LAX, stops it at home."
+    mode: queued
+    max_exceeded: silent
+    triggers:
+      - trigger: time_pattern
+        minutes: "/1"
+      - trigger: state
+        entity_id: sensor.on_air_home_flight
+      - trigger: state
+        entity_id: person.leo_zhadanovsky
+      - trigger: homeassistant
+        event: start
+    actions:
+      - variables:
+          memo: "{{ state_attr('sensor.on_air_home_flight', 'memo') or {} }}"
+          flight: "{{ memo.get('flight') if memo is mapping else none }}"
+          home: "{{ is_state('person.leo_zhadanovsky', 'home') }}"
+          landed_lax: >-
+            {{ flight is mapping and flight.get('to') == 'LAX'
+               and flight.get('st') in ['landed', 'arrived'] }}
+          was_on: "{{ is_state('input_boolean.onair_uber_track', 'on') }}"
+          track: "{{ not home and (was_on or landed_lax) }}"
+      - if:
+          - condition: template
+            value_template: "{{ home }}"
+        then:
+          - action: input_boolean.turn_off
+            target:
+              entity_id: input_boolean.onair_uber_track
+        else:
+          - if:
+              - condition: template
+                value_template: "{{ landed_lax }}"
+            then:
+              - action: input_boolean.turn_on
+                target:
+                  entity_id: input_boolean.onair_uber_track
+      - choose:
+          - conditions:
+              - condition: template
+                value_template: "{{ track }}"
+            sequence:
+              - action: shell_command.onair_uber_enable
+        default:
+          - action: shell_command.onair_uber_disable
+
+  - id: onair_uber_publish
+    alias: "On Air Home: write Uber ride to the BUSY Bar"
+    description: "Turns the NAS CLI's raw ride status into the compact uber.json the bar app reads."
+    mode: queued
+    max_exceeded: silent
+    triggers:
+      - trigger: state
+        entity_id: sensor.on_air_home_uber_raw
+      - trigger: time_pattern
+        minutes: "/1"
+      - trigger: homeassistant
+        event: start
+    conditions:
+      - condition: state
+        entity_id: input_boolean.onair_uber_track
+        state: "on"
+      - condition: template
+        value_template: "{{ not is_state('person.leo_zhadanovsky', 'home') }}"
+    actions:
+      - variables:
+          raw: "{{ state_attr('sensor.on_air_home_uber_raw', 'result') }}"
+          trip: "{{ raw.get('trip') if raw is mapping and raw.get('trip') is mapping else none }}"
+          vehicle: "{{ trip.get('vehicle') if trip is mapping and trip.get('vehicle') is mapping else {} }}"
+          stops: >-
+            {{ trip.get('stops') if trip is mapping and trip.get('stops') is iterable
+               and trip.get('stops') is not string else [] }}
+          arrival: >-
+            {% set a = trip.get('arrivalEta') if trip is mapping else none %}
+            {{ as_timestamp(a, 0) | int(0) if a else 0 }}
+          uber: >-
+            {{ {
+              'v': 1,
+              't': now().timestamp() | int,
+              'active': trip is mapping,
+              'stale': false,
+              'state': raw.get('state') if raw is mapping else '',
+              'status': trip.get('status') if trip is mapping else '',
+              'headline': trip.get('headline') if trip is mapping else none,
+              'detail': trip.get('detail') if trip is mapping else none,
+              'driver': (trip.get('driver') or {}).get('name') if trip is mapping else none,
+              'car': vehicle.get('description'),
+              'plate': vehicle.get('plate'),
+              'pin': trip.get('pin') if trip is mapping else none,
+              'pickup': trip.get('pickupEta') if trip is mapping else none,
+              'arrival': arrival | int(0),
+              'fare': trip.get('fare') if trip is mapping else none,
+              'lat': (vehicle.get('location') or {}).get('latitude'),
+              'lon': (vehicle.get('location') or {}).get('longitude'),
+              'home_lat': state_attr('zone.home', 'latitude'),
+              'home_lon': state_attr('zone.home', 'longitude'),
+              'stops': stops
+            } }}
+      - action: rest_command.onair_uber_write
+        data:
+          uber: "{{ uber }}"
+        continue_on_error: true

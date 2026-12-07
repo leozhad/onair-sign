@@ -7,7 +7,7 @@ asleep or off. It's the bar half of On Air's **Mac-off mode** (Settings > BUSY B
 |---|---|---|
 | On (heartbeat under 180 s old) | any | whatever On Air draws; under it, the app keeps the idle screen up as a stand-in for any gap (Pause, a mode switch) |
 | Off | home | the theme's meeting screens (IN MEETING / TIL 10:30, the warning with the bar's own countdown, NEXT 2:30 + title), a flight's screens (DEP 9:40 + route, then IN FLIGHT), or the idle screen |
-| Off | away, or no word from Home Assistant | the live flight screen while a flight from Home Assistant's `flight.json` is in its window, otherwise the idle screen |
+| Off | away, or no word from Home Assistant | an active Uber ride after a LAX landing (`uber.json`), the live flight while a flight from Home Assistant's `flight.json` is in its window, otherwise the idle screen |
 
 The idle screen is the one of the theme On Air last used, with a live clock, once On Air has
 put that theme's files on the bar. Until then, or if the bar refuses them, it's the app's own
@@ -22,6 +22,7 @@ a look they're On Air's plain ones. Everything on screen is printable ASCII.
 | `/ext/apps_data/js_apps/net.leozh.onair_home/state.json` (the app reads `/ext/data/state.json`) | On Air, every 60 s while it drives the bar | `{v, hb, online, theme, soon, next, meetings: [{label, start, end, platform, kind}], look}`: the next 12 hours, at most 12 meetings, Unix seconds. A flight has `kind: "flight"` and its route or flight number as `label` (FLIGHT with titles off) |
 | `/ext/apps_data/js_apps/net.leozh.onair_home/ha.json` (`/ext/data/ha.json`) | Home Assistant ([home-assistant.yaml](home-assistant.yaml)) every 10 minutes and when you come or go | `{"home": true, "t": 1800000000}` |
 | `/ext/apps_data/js_apps/net.leozh.onair_home/flight.json` (`/ext/data/flight.json`) | Home Assistant ([home-assistant-flight.yaml](home-assistant-flight.yaml)) every 3 to 15 minutes around a TripIt flight | the flight's live status from FlightAware; see [Live flight status](#live-flight-status). The app reads it every 30 s, only while you're away and the Mac is off |
+| `/ext/apps_data/js_apps/net.leozh.onair_home/uber.json` (`/ext/data/uber.json`) | Home Assistant ([home-assistant-uber.yaml](home-assistant-uber.yaml)) while an Uber ride is active after a LAX landing | the driver, car, plate, pickup ETA, arrival home, car position and fare; see [Uber ride status](#uber-ride-status). The app reads it every 15 s, only while you're away and the Mac is off |
 | `/ext/user_assets/net.leozh.onair_home/look-a/` or `look-b/` (the app's own folder, drawn by relative path) | On Air, when the theme, idle words, tag or icon change (`HomeLookSync.swift`) | the theme's idle screen, taken apart (`BarHomeLook.swift`), and `look.json` with its key |
 
 `look` in state.json says which folder holds the current theme and how to put the clock in:
@@ -100,6 +101,49 @@ printf '{"v":1,"t":%d,"id":"ZZ123","from":"SEA","to":"SFO","route":"SEA-SFO","st
   "$BAR/api/storage/write?path=/ext/apps_data/js_apps/net.leozh.onair_home/flight.json"
 ```
 
+## Uber ride status
+
+After a TripIt flight lands at LAX, the bar follows the Uber ride home with no Mac. A small poller on
+the always-on NAS runs [`@crafter/uber-cli`](https://github.com/crafter-station/uber-cli) every
+minute and writes the CLI's raw JSON to Home Assistant's `/config/onair_uber/uber.json`.
+[home-assistant-uber.yaml](home-assistant-uber.yaml) starts that poller when
+`sensor.on_air_home_flight` says the flight landed or arrived at LAX, stops it when
+`person.leo_zhadanovsky` is home, and writes the compact `uber.json` below to the bar. Turning
+`input_boolean.onair_uber_track` on by hand works for a ride away from LAX.
+
+The Uber session is encrypted by the CLI and stays in its `UBER_HOME` on the NAS. No Uber password,
+SMS code or session key belongs in this repo. The poller only reads ride status; it never requests
+or cancels a ride.
+
+The app shows an active ride in the theme's colours, with a car badge (the theme's own app badge
+when it has a look), ahead of the landed flight. Line 1 is the pickup ETA, or the arrival home once
+the pickup ETA is gone. Line 2 takes turns with the driver, car and plate, pickup ETA, arrival
+home, the car's distance from home, PIN and fare. Data more than 15 minutes old gets the small
+stale mark; data more than 30 minutes old isn't shown. A missing or broken file keeps the last good
+one. Home, or with the Mac on, nothing changes.
+
+`uber.json` is compact ASCII JSON, Unix seconds, `null` where Uber has nothing:
+
+| Field | What it is |
+|---|---|
+| `v`, `t`, `stale`, `active` | format 1; when Home Assistant read the ride; `true` when the latest poll failed; whether there is a ride to show |
+| `state`, `status`, `headline`, `detail` | Uber's ride state and its own words |
+| `driver`, `car`, `plate`, `pin`, `fare` | who is coming, what they drive, and the pickup PIN |
+| `pickup` | Uber's short pickup ETA, such as `4 min` |
+| `arrival` | when Uber expects to reach the destination, Unix seconds, 0 when unknown |
+| `lat`, `lon` | the car's position |
+| `home_lat`, `home_lon` | `zone.home`, so the bar can say how far the car is from home |
+| `stops` | Uber's waypoints, for future screens |
+
+To try it without a ride, write a made-up active `uber.json` (Mac off, `ha.json` saying away):
+
+```sh
+now=$(date +%s)
+printf '{"v":1,"t":%d,"active":true,"stale":false,"status":"DRIVER_ASSIGNED","headline":"DRIVER ON THE WAY","driver":"Sam","car":"White Prius","plate":"ABC123","pin":"1234","pickup":"4 min","arrival":%d,"lat":37.618,"lon":-122.375,"home_lat":37.7749,"home_lon":-122.4194}' \
+  "$now" "$((now+1200))" | curl -sS -X POST -H "X-API-Token: $BAR_KEY" --data-binary @- \
+  "$BAR/api/storage/write?path=/ext/apps_data/js_apps/net.leozh.onair_home/uber.json"
+```
+
 ## How it draws
 
 - Priority 20 under its own name; On Air draws at 50, so On Air always wins. On Air's screens
@@ -129,6 +173,7 @@ reopening On Air does it at once (30 s after it starts).
 ```
 node OnAirApp/BarApp/test.js                # the app's logic against a fake bar
 python3 OnAirApp/BarApp/test-flight-ha.py   # home-assistant-flight.yaml, offline (PyYAML, Jinja2)
+python3 OnAirApp/BarApp/test-uber-ha.py     # home-assistant-uber.yaml, offline
 OnAirApp/BarApp/pack.sh                     # OnAirApp/build/net.leozh.onair_home.tgz (ustar, no AppleDouble files)
 ```
 
@@ -137,6 +182,10 @@ sandbox with Home Assistant's template functions, a made-up TripIt calendar and 
 answers (`fixtures/aeroapi/`, shaped like real ones): finding the flight, the poll cadence, every
 phase of `flight.json`, a failed poll, a connection, and the aircraft table matching
 `AircraftTypes.swift`.
+
+`test-uber-ha.py` checks the LAX latch and renders `home-assistant-uber.yaml` with the made-up
+Uber CLI answer in `fixtures/uber-status.json`: driver, car, plate, PIN, pickup ETA, arrival and
+home coordinates, no ride, and a CLI error.
 
 `look-tng.json` is On Air's own `look` for TNG, which `test.js` feeds the app.
 `BarHomeLookTests` fails when it goes out of date; refresh it with

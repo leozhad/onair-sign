@@ -1,0 +1,5 @@
+#!/bin/sh
+# Chrome for Testing on the NAS, with the libraries that Synology doesn't ship.
+# Set ONAIR_UBER_CHROME to a newer Chrome for Testing path when agent-browser updates it.
+export LD_LIBRARY_PATH=${ONAIR_UBER_LIBS:-/volume1/docker/onair-uber/chromelibs}
+exec "${ONAIR_UBER_CHROME:-/var/services/homes/leozh/.agent-browser/browsers/chrome-158.0.8127.107/chrome}" "$@"

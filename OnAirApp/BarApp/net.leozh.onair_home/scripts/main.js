@@ -6,6 +6,8 @@
 //   /ext/data/ha.json     from Home Assistant every 10 minutes and when you come or go: {home, t}
 //   /ext/data/flight.json from Home Assistant every 2 to 5 minutes around a TripIt flight
 //     (home-assistant-flight.yaml, FlightAware AeroAPI): {v, t, stale, id, from, to, st, so..ai, ...}
+//   /ext/data/uber.json from Home Assistant while an Uber ride is active after landing at LAX
+//     (home-assistant-uber.yaml): {v, t, active, status, driver, car, plate, pickup, arrival, ...}
 // While On Air's heartbeat is fresh, the app keeps a stand-in up, the idle screen, at priority 20.
 // On Air draws at 50 and always wins, so the stand-in shows only in gaps in On Air's own screen
 // (Pause, a mode switch) instead of the launcher's "Loading...". When On Air refuses it (409),
@@ -14,8 +16,9 @@
 // the idle screen. When you're away, or Home Assistant hasn't said, it shows the idle screen, or
 // the live flight screen from 3 hours before departure to an hour after landing: the departure
 // time, delay and gate; then the craft moving along the route with altitude, speed, plane type,
-// miles to go and landing time taking turns; then the landing time and baggage claim. Data older
-// than 15 minutes stays up with a small stale mark in the top right corner.
+// miles to go and landing time taking turns; then the landing time and baggage claim. An active
+// Uber ride takes the screen until you're home: the driver, car, plate, pickup ETA and the way
+// home. Data older than 15 minutes stays up with a small stale mark in the top right corner.
 //
 // The idle screen is the one of the theme On Air last used, when state.json has its `look`
 // (BarHomeLook.swift): On Air puts the files in this app's own folder (look-a/ or look-b/), and
@@ -60,6 +63,8 @@ var FLIGHT_STALE_AFTER = 900;   // data older than this shows with the stale mar
 var FLIGHT_GIVE_UP = 6 * 3600;  // and older than this isn't shown at all
 var STAT_SECONDS = 5;           // the live flight screen's line 2 turns this often
 var MARK = 3;                   // px kept on the right of line 1 for the stale mark
+var READ_UBER_EVERY = 15;       // s: uber.json, while away and the Mac is off
+var UBER_GIVE_UP = 30 * 60;     // an active ride's data older than this isn't shown
 
 // Star Trek TNG colours and pixel art, from On Air's Themes/tng/theme.json and SignIcons.
 var C = {
@@ -99,7 +104,7 @@ var LCARS_RIGHT = xpm([
 var BADGES = {
   zoom: ["#2D7CFF", "camera"], teams: ["#6264D9", "letterT"], slack: ["#611F69", "headphones"],
   meet: ["#00897B", "camera"], facetime: ["#34C759", "camera"],
-  other: ["#6E6E73", "calendar"], flight: ["#1C6FB8", "plane"]
+  other: ["#6E6E73", "calendar"], flight: ["#1C6FB8", "plane"], uber: ["#292929", "car"]
 };
 // Each glyph: its first row, then its rows.
 var GLYPHS = {
@@ -115,7 +120,10 @@ var GLYPHS = {
     "..############.."],
   plane: [2, ".......##.......", "......####......", "......####......", ".....######.....", "...##########...",
     ".##############.", ".###..####..###.", "......####......", "......####......", ".....######.....",
-    "....###..###...."]
+    "....###..###...."],
+  car: [2, "................", ".....######.....", "...##########...", "..##..####..##..",
+    ".###..####..###.", "################", "################", ".##..........##.",
+    "..##........##..", "...########.....", "................", "................"]
 };
 
 // The meeting and flight screens without a theme's (On Air's own defaults, SignTheme.Text).
@@ -158,6 +166,8 @@ var flipSeq = 0;                // the number of the minute's redraw that counts
 var standInAfter = 0;           // no stand-in draw before this (s): On Air's screen refused the last
 var flightData = null;          // the last good flight.json
 var flightReadAt = -Infinity;
+var uberData = null;            // the last good uber.json
+var uberReadAt = -Infinity;
 
 function nowSec() { return Math.floor(Date.now() / 1000); }
 
@@ -370,9 +380,10 @@ function screens() { return (look && look.key !== brokenLook && look.screens) ||
 function iconFor(spec, m) {
   var p = BADGES.hasOwnProperty(m.platform) ? m.platform : "other";
   if (m.kind === "flight") p = "flight";
+  if (m.kind === "uber") p = "uber";
   if (!look || look.key === brokenLook || !look.screens) return image("icon", badge(p), 0, 0);
   if (spec.icon !== "app") return picture("icon", look.dir + spec.icon, 0, 0);
-  return picture("icon", look.dir + "app-" + (p === "flight" ? "other" : p) + ".png", 0, 0);
+  return picture("icon", look.dir + "app-" + (p === "flight" || p === "uber" ? "other" : p) + ".png", 0, 0);
 }
 
 // A screen's words now: two turns take TURN_SECONDS each, the first first, like On Air's.
@@ -544,6 +555,62 @@ function flightScreen(f, now) {
   return flightCard(f, now, words, c.next, items, c);
 }
 
+// ---- The Uber ride screen (uber.json from Home Assistant) ----
+
+// uber.json, checked: null unless it has a version, a time and the active flag.
+function uberFrom(u) {
+  if (!u || typeof u !== "object" || u.v !== 1 || typeof u.t !== "number" || typeof u.active !== "boolean") return null;
+  return u;
+}
+
+// An active ride's data, while it's fresh enough to trust.
+function liveUber(u, now) {
+  if (!u || !u.active || now - u.t > UBER_GIVE_UP) return null;
+  return u;
+}
+
+// Great-circle miles, or -1 when a coordinate is missing.
+function milesBetween(lat1, lon1, lat2, lon2) {
+  var v = [lat1, lon1, lat2, lon2], i;
+  for (i = 0; i < v.length; i++) if (typeof v[i] !== "number" || !isFinite(v[i])) return -1;
+  var rad = Math.PI / 180, dLat = (lat2 - lat1) * rad, dLon = (lon2 - lon1) * rad;
+  var h = Math.sin(dLat / 2) * Math.sin(dLat / 2)
+    + Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+  return 2 * 3958.7613 * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+
+function uberDistance(u) {
+  var d = milesBetween(u.lat, u.lon, u.home_lat, u.home_lon);
+  return d >= 0 && d < 1000 ? d : -1;
+}
+
+// The ride after landing: pickup ETA or the way home on line 1; the driver, car, plate and
+// distance take turns on line 2, in the theme's colours.
+function uberScreen(u, now) {
+  var c = palette(), spec = screens().flight, x = spec.x, items = [];
+  var pickup = ascii(u.pickup), arrival = typeof u.arrival === "number" ? u.arrival : 0, title;
+  if (arrival > 0 && !pickup) title = "HOME " + clock(arrival);
+  else if (pickup) title = "PICKUP " + pickup;
+  else if (u.headline) title = u.headline;
+  else title = "UBER";
+  if (u.headline) items.push(item(u.headline, c.next));
+  if (u.detail) items.push(item(u.detail, c.next));
+  if (u.driver) items.push(item("DRIVER " + u.driver, c.title));
+  var car = ascii([u.car, u.plate].filter(function (v) { return typeof v === "string" && v; }).join(" "));
+  if (car) items.push(item(car, c.title));
+  if (pickup) items.push(item("PICKUP " + pickup, c.soon));
+  if (arrival > 0) items.push(item("HOME " + clock(arrival), c.title));
+  var d = uberDistance(u);
+  if (d >= 0) items.push(item("CAR " + (d < 10 ? d.toFixed(1) : Math.round(d)) + " MI TO HOME", c.title));
+  if (u.pin) items.push(item("PIN " + u.pin, c.soon));
+  if (u.fare) items.push(item(u.fare, c.title));
+  if (!items.length) items.push(item("UBER RIDE", c.title));
+  var line2 = stat(items, now);
+  return compact([iconFor({ icon: "app", x: x }, { kind: "uber", platform: "uber" }),
+    text("line1", title, c.next, x, 0, 72 - MARK - x),
+    text("line2", line2.words, line2.color, x, 9, 72 - x), staleMark(u, now, c)]);
+}
+
 function moving(elements) {
   if (!elements) return false;
   for (var i = 0; i < elements.length; i++) if (elements[i].type === "animation") return true;
@@ -565,7 +632,7 @@ function homeFrom(ha, now, last) {
 }
 
 // The screen's elements. The Mac on: the stand-in under On Air's screen.
-// Away: the live flight in its window > the clock.
+// Away: an active Uber ride > the live flight in its window > the clock.
 // Home: a meeting now > one starting within `soon` > the next within `next` > the clock.
 function plan(s, atHome, now) {
   if (macOnline(s, now)) {
@@ -574,6 +641,8 @@ function plan(s, atHome, now) {
     return standIn;
   }
   if (!atHome) {
+    var u = liveUber(uberData, now);
+    if (u) return uberScreen(u, now);
     var f = liveFlight(flightData, now);
     return f ? flightScreen(f, now) : idleScreen(now);
   }
@@ -721,13 +790,24 @@ function step(now) {
     p = p.then(function () { return readJSON("ha.json"); })
       .then(function (h) { haReadAt = now; home = homeFrom(h, now, home); });
   }
-  p = p.then(function () {   // only the away screen uses it
-    if (home || macOnline(state, now) || now - flightReadAt < READ_FLIGHT_EVERY) return null;
-    return readJSON("flight.json").then(function (f) {
-      flightReadAt = now;
-      var checked = flightFrom(f);
-      if (checked) flightData = checked;   // a missing or broken file keeps the last good one
-    });
+  p = p.then(function () {   // only the away screens use them
+    if (home || macOnline(state, now)) return null;
+    var read = Promise.resolve();
+    if (now - flightReadAt >= READ_FLIGHT_EVERY) {
+      read = read.then(function () { return readJSON("flight.json"); }).then(function (f) {
+        flightReadAt = now;
+        var checked = flightFrom(f);
+        if (checked) flightData = checked;   // a missing or broken file keeps the last good one
+      });
+    }
+    if (now - uberReadAt >= READ_UBER_EVERY) {
+      read = read.then(function () { return readJSON("uber.json"); }).then(function (u) {
+        uberReadAt = now;
+        var checked = uberFrom(u);
+        if (checked) uberData = checked;   // a missing or broken file keeps the last good one
+      });
+    }
+    return read;
   });
   return p.then(function () {
     // A Mac screen with no timeout (older On Air) can hold the bar after the Mac is gone. Never

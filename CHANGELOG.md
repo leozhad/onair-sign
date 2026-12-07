@@ -5,6 +5,9 @@ section here (see Releases in the README).
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-07
+
+- **Uber ride home**: after a TripIt flight lands at LAX, the bar follows the Uber ride with no Mac: the driver, car, plate, pickup ETA, arrival home, distance from home, PIN and fare, in the theme's colours. A small NAS service runs `@crafter/uber-cli` and writes the ride status; Home Assistant starts it at landing, stops it when you're home, and writes `uber.json` to On Air Home. Set up with `OnAirApp/BarApp/home-assistant-uber.yaml` and the `onair-uber` poller. Needs On Air Home 0.4.3.
 - **Flight changes show within 15 minutes**: Home Assistant's Remote Calendar fetches the TripIt feed only once a day, so a flight booked, moved or rebooked on the road could reach the bar a day late. `home-assistant-flight.yaml` now fetches it every 15 minutes. Copy the new file to `/config/packages/onair_flight.yaml` and reload automations.
 
 ## [1.6.4] - 2026-11-29

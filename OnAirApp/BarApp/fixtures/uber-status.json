@@ -1,0 +1,34 @@
+{
+  "version": "1",
+  "command": "rides status",
+  "timestamp": "2027-01-15T08:00:00.000Z",
+  "ok": true,
+  "profile": "default",
+  "result": {
+    "state": "DRIVER_ASSIGNED",
+    "trip": {
+      "uuid": "made-up-trip",
+      "status": "DRIVER_ASSIGNED",
+      "headline": "Your driver is on the way",
+      "detail": "Heading to pickup",
+      "fare": "$24.50",
+      "pickupEta": "4 min",
+      "arrivalEta": "2027-01-15T08:20:00.000Z",
+      "cancelable": true,
+      "pin": "1234",
+      "driver": { "name": "Sam Lee", "rating": "4.9", "photo": null },
+      "vehicle": {
+        "description": "White Toyota Prius",
+        "plate": "ABC123",
+        "location": { "latitude": 37.618, "longitude": -122.375 }
+      },
+      "stops": [
+        { "title": "LAX", "type": "Pickup", "location": { "latitude": 37.621, "longitude": -122.379 } },
+        { "title": "Home", "type": "Dropoff", "location": { "latitude": 37.7749, "longitude": -122.4194 } }
+      ],
+      "route": null
+    },
+    "lastRequest": null
+  },
+  "nextSteps": []
+}

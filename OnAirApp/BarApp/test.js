@@ -799,6 +799,75 @@ test("a flight from 3 hours out to an hour after landing: one request at a time,
   assert.ok(draws(app.bar).length <= (5 * 3600) / 5 + 60, "at most a draw a tick: " + draws(app.bar).length);
 });
 
+// ---- The Uber ride screen: uber.json from Home Assistant (a made-up ride) ----
+
+const uberFile = (extra) => Object.assign({ v: 1, t: T0 - 30, stale: false, active: true,
+  state: "DRIVER_ASSIGNED", status: "DRIVER_ASSIGNED", headline: "Your driver is on the way",
+  detail: "Heading to pickup", driver: "Sam Lee", car: "White Toyota Prius", plate: "ABC123", pin: "1234",
+  pickup: "4 min", arrival: T0 + 1200, fare: "$24.50", lat: 37.618, lon: -122.375,
+  home_lat: 37.7749, home_lon: -122.4194, stops: [] }, extra);
+const withUber = (uber, extra) => away(flightFile({ st: "arrived", an: T0 - 600, ai: T0 - 300,
+  sn: T0 - 900, si: T0 - 900 }), Object.assign({ "uber.json": uber }, extra));
+
+test("away with an active Uber ride: it takes the screen over the landed flight", async () => {
+  const app = await boot(withUber(uberFile()));
+  const d = lastDraw(app.bar);
+  assert.equal(byId(d, "line1").text, "PICKUP 4 MIN");
+  assert.ok(byId(d, "icon").data.includes("x c #292929"), "the car badge");
+  assert.ok(app.bar.calls.some((c) => c.query.path === "/ext/data/uber.json"));
+  const seen = await line2s(app, T0, 9);
+  assert.deepEqual(seen.slice(0, 6),
+    ["YOUR DRIVER IS ON THE WAY", "HEADING TO PICKUP", "DRIVER SAM LEE", "WHITE TOYOTA PRIUS ABC123",
+      "PICKUP 4 MIN", "HOME " + clockAt(T0 + 1200)]);
+  assert.match(seen[6], /^CAR \d+(\.\d+)? MI TO HOME$/);
+  assert.deepEqual(seen.slice(7), ["PIN 1234", "$24.50"]);
+});
+
+test("the Uber screen uses the theme's colours and app badge", async () => {
+  const app = await boot(withUber(uberFile(), { "state.json": withLook(TNG_LOOK) }));
+  const d = lastDraw(app.bar);
+  assert.equal(byId(d, "line1").color, TNG_LOOK.colors.next);
+  assert.equal(byId(d, "icon").path, "look-a/app-other.png");
+});
+
+test("once the driver is on the way, line 1 is the arrival home", async () => {
+  const app = await boot(withUber(uberFile({ pickup: null, headline: "On the way home" })));
+  assert.equal(byId(lastDraw(app.bar), "line1").text, "HOME " + clockAt(T0 + 1200));
+});
+
+test("stale Uber data stays with a mark; inactive, old and broken data give the flight back", async () => {
+  let app = await boot(withUber(uberFile({ t: T0 - 901 })));
+  assert.ok(byId(lastDraw(app.bar), "stale"), "the stale mark");
+  for (const u of [uberFile({ active: false }), uberFile({ t: T0 - 1801 }), { v: 2 }, "not json"]) {
+    app = await boot(withUber(u));
+    assert.equal(byId(lastDraw(app.bar), "line1").text, "LANDED");
+  }
+});
+
+test("a broken or missing uber.json keeps the last good ride", async () => {
+  const app = await boot(withUber(uberFile()));
+  app.bar.files["uber.json"] = "{";
+  await at(app, T0 + 15);
+  assert.equal(byId(lastDraw(app.bar), "line1").text, "PICKUP 4 MIN");
+  delete app.bar.files["uber.json"];
+  await at(app, T0 + 30);
+  assert.equal(byId(lastDraw(app.bar), "line1").text, "PICKUP 4 MIN");
+});
+
+test("home, or the Mac on: no Uber ride, and uber.json isn't read", async () => {
+  let app = await boot(withUber(uberFile(), { "ha.json": homeFile(true) }));
+  assert.ok(!app.bar.calls.some((c) => c.query.path === "/ext/data/uber.json"));
+  app = await boot(withUber(uberFile(), { "state.json": offline({ hb: T0 - 30 }) }));
+  assert.ok(!app.bar.calls.some((c) => c.query.path === "/ext/data/uber.json"));
+});
+
+test("Uber distances are miles, and missing coordinates are -1", async () => {
+  const app = await boot(withUber(uberFile()));
+  const miles = app.ctx.milesBetween(0, 0, 0, 1);
+  assert.ok(miles > 68 && miles < 70, String(miles));
+  assert.equal(app.ctx.milesBetween(0, 0, 0, "x"), -1);
+});
+
 // The bar's JerryScript leaves out ECMAScript's optional Annex B methods: calling one throws
 // "TypeError: Expected a function" on the device only (Node has them), which stopped every tick.
 test("uses no Annex B string methods, which the bar's engine lacks", () => {
