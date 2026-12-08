@@ -5,6 +5,12 @@ section here (see Releases in the README).
 
 ## [Unreleased]
 
+## [1.7.4] - 2026-12-07
+
+- **Preferences follows macOS better**: six panes instead of eight (Home has Home Assistant and Focus; Sound & Alerts has the sound routing and page alerts), so the toolbar stays put and every tab fits. The toolbar's icons no longer animate, Settings reopens the last pane, and the window is wide enough for the controls.
+- **Every adjustable number is editable**: warning minutes, quiet hours, last-used time, next-meeting hours, alert clear time and volumes have a text field beside a stepper, with units and range checks. Sliders show the same exact value.
+- **Calmer previews**: Settings > Theme stops its animated previews when Reduce Motion is on.
+
 ## [1.7.3] - 2026-12-07
 
 - **Quiet time is adjustable**: Settings > Sounds > Stay quiet while I'm using this Mac now has a "Last used within" stepper, 1 to 15 minutes (default 1). The warning stays silent for that long after your last key, mouse or trackpad use at home.

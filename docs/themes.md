@@ -235,7 +235,7 @@ readable.
 
 ## Page alerts
 
-Settings > Page Alerts turns them on or off, and Settings > Sounds picks where they're spoken.
+Settings > Sound & Alerts > Page alerts turns them on or off, and Settings > Sound & Alerts picks where they're spoken.
 Before the spoken line, each of those outputs plays the theme's alert sound (see
 [Sounds](sounds.md#page-alert-sound)). An alert takes over the sign (it
 still goes blank when you're away) until it's cleared in the menu, from the switch, or after
@@ -245,10 +245,10 @@ the time limit. It's raised by:
 |---|---|
 | Home Assistant | Pick a switch. `input_boolean.on_air_alert` ("On Air alert") is made for this; the On Air dashboard has a toggle for it. Clearing the alert in the app turns the switch off. |
 | A link | `onair://alert?level=SEV2` and `onair://alert/off` |
-| Test | Settings > Page Alerts > **Test Alert** |
+| Test | Settings > Sound & Alerts > **Test Alert** |
 
 Real pages, automatically: if your paging service can email each page to your work address,
-turn that on there, then enter its sender in Settings > Page Alerts > From Outlook email >
+turn that on there, then enter its sender in Settings > Sound & Alerts > From Outlook email >
 **Sender contains**: the address, or a part of it such as the domain, so all of the service's
 addresses count (for example `alerts.example.com` for `pager@alerts.example.com` and
 `pager-prod@alerts.example.com`). If the MCP server lists only the sender's name, fill in
@@ -259,7 +259,7 @@ Only the severity (SEV 2, SEV-2.5 or severity 1, found in the subject or preview
 label in Settings) goes to the sign; Home Assistant's sensors get just on or off.
 The Mac has to be awake.
 
-Settings > Page Alerts > Page titles > **Show on the sign** can add the page's own title, shortened
+Settings > Sound & Alerts > Page titles > **Show on the sign** can add the page's own title, shortened
 to about 12 letters: by rules, or by Claude on Bedrock when that's on (cached once per title,
 like meeting titles). A page title can name a security issue, so this is off by default.
 Home Assistant's sensors never get a page title. **Say the page's title** (on by default) adds

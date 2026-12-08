@@ -96,7 +96,7 @@ final class TourRunner: ObservableObject {
         }
     }
 
-    /// The house speakers the tour's demo warning plays on (the Tour row in Settings > Sounds):
+    /// The house speakers the tour's demo warning plays on (the Tour row in Settings > Sound & Alerts):
     /// Home Assistant's media players and this Mac's outputs.
     var houseSpeakerCount: Int {
         let routing = Prefs.routing
@@ -113,7 +113,7 @@ final class TourRunner: ObservableObject {
     func refresh(rereadSetup: Bool = true) {
         guard !isBusy else { return }
         if rereadSetup { haReady = demo ? !Prefs.string(Prefs.Key.haURL).isEmpty : model.homeAssistant() != nil }
-        // Settings > Sounds can change the tour's volume too.
+        // Settings > Sound & Alerts can change the tour's volume too.
         let saved = UserDefaults.standard.object(forKey: TourPrefs.volume) as? Int
         tourVolume = min(100, max(0, saved ?? TourPrefs.defaultVolume))
         audience = TourPrefs.current
@@ -375,7 +375,7 @@ final class TourRunner: ObservableObject {
 
     // MARK: Voices
 
-    /// Whether On Air speaks on the bar in Home Assistant's Piper voice (Settings > Sounds >
+    /// Whether On Air speaks on the bar in Home Assistant's Piper voice (Settings > Sound & Alerts >
     /// BUSY Bar speaker), which needs Home Assistant set up. Otherwise it's this Mac's voice.
     private var usesPiper: Bool {
         !demo && Prefs.string(Prefs.Key.barVoice) != "mac" && haReady

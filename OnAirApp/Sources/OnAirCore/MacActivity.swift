@@ -3,7 +3,7 @@ import Foundation
 
 /// Whether someone is using this Mac right now: a key, the mouse or the trackpad touched within
 /// `activeWindow`, with the screen unlocked. At home, a meeting warning then stays on the screens
-/// and isn't spoken (Settings > Sounds > "Stay quiet while I'm using this Mac").
+/// and isn't spoken (Settings > Sound & Alerts > "Quiet at the Mac while I'm using it").
 public enum MacActivity {
     /// Default time after the last key, click or trackpad touch that still counts as using the Mac.
     public static let activeWindow: TimeInterval = 60

@@ -30,7 +30,7 @@ public protocol SoundSettingsStore: AnyObject {
 
 extension UserDefaults: SoundSettingsStore {}
 
-/// Where each kind of sound plays (Settings > Sounds): one switch per kind and output, in
+/// Where each kind of sound plays (Settings > Sound & Alerts): one switch per kind and output, in
 /// UserDefaults. Which speakers an output means (the Home Assistant players, the Mac's outputs)
 /// is set once per output, not per kind.
 public struct SoundRouting {

@@ -846,7 +846,7 @@ final class AppModel: ObservableObject {
         }
     }
 
-    /// Test Page Alert (Settings > Page Alerts, and the Page alerts row in Settings > Sounds): the
+    /// Test Page Alert (Settings > Sound & Alerts > Page alerts, and the Page alerts row in Settings > Sound & Alerts): the
     /// theme's alert sound when that's on, then its line, where the row says, without putting an
     /// alert on the sign (Test Alert does that).
     func testPageAlert() {
@@ -856,7 +856,7 @@ final class AppModel: ObservableObject {
         }
     }
 
-    /// The Test buttons in Settings > Sounds, one per output.
+    /// The Test buttons in Settings > Sound & Alerts, one per output.
     func testOutput(_ output: SoundOutput) {
         let place: String
         switch output {
@@ -877,11 +877,11 @@ final class AppModel: ObservableObject {
         return set
     }
 
-    /// Speaks `text` where Settings > Sounds sends this kind of sound, after `alert`'s sound when given.
+    /// Speaks `text` where Settings > Sound & Alerts sends this kind of sound, after `alert`'s sound when given.
     func speak(_ text: String, as kind: SoundKind, alert: AlertClip? = nil) async {
         let outputs = Prefs.routing.outputs(for: kind, available: soundOutputsSetUp)
         guard !outputs.isEmpty else {
-            notice = "Nothing is set to play \(kind.label.lowercased()). Choose where in Settings > Sounds."
+            notice = "Nothing is set to play \(kind.label.lowercased()). Choose where in Settings > Sound & Alerts."
             return
         }
         await speak(text, on: outputs, alert: alert)

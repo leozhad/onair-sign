@@ -1,7 +1,7 @@
 import XCTest
 @testable import OnAirCore
 
-/// "Stay quiet while I'm using this Mac": who counts as using it, and when a warning is spoken.
+/// "Quiet at the Mac while I'm using it": who counts as using it, and when a warning is spoken.
 final class MacActivityTests: XCTestCase {
     func testInputWithinOneMinuteWithTheScreenUnlockedIsInUse() {
         XCTAssertTrue(MacActivity.inUse(idle: 0, locked: false))

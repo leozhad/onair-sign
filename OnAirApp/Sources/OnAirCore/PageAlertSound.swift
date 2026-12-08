@@ -1,8 +1,8 @@
 import CryptoKit
 import Foundation
 
-/// A page alert's sound, played before its spoken line (Settings > Page Alerts > Play the theme's
-/// alert sound first). The same sound the tour plays for the theme: your file in
+/// A page alert's sound, played before its spoken line (Settings > Sound & Alerts >
+/// Page alert sound). The same sound the tour plays for the theme: your file in
 /// Sounds/<theme>/alert.*, else a built-in theme's synthesized one.
 public struct AlertClip: Sendable {
     /// The setting's key, and its default: on.

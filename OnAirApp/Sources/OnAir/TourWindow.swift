@@ -123,7 +123,7 @@ struct TourSettingsSection: View {
         } header: {
             Text("Tour")
         } footer: {
-            Footer("The tour shows each screen on the BUSY Bar and explains it, in the voice On Air uses for the bar's speaker. For someone else, it welcomes them by name and speaks of you by yours. Its volume, and where its house-speaker demo plays, are in Settings > Sounds.")
+            Footer("The tour shows each screen on the BUSY Bar and explains it, in the voice On Air uses for the bar's speaker. For someone else, it welcomes them by name and speaks of you by yours. Its volume, and where its house-speaker demo plays, are in Settings > Sound & Alerts.")
         }
     }
 

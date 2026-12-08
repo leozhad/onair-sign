@@ -35,7 +35,7 @@ enum Prefs {
         /// Update On Air Home on the bar when this On Air carries a newer version (default on).
         static let barAppAutoUpdate = "barAppAutoUpdate"
         /// Announcements on the BUSY Bar's own speaker: on or off, whose voice ("ha" or "mac"), volume.
-        /// `barSpeaker` is the old single switch; since Settings > Sounds, SoundRouting's switches
+        /// `barSpeaker` is the old single switch; since Settings > Sound & Alerts, SoundRouting's switches
         /// decide (it's kept so an older On Air still finds it).
         static let barSpeaker = "barSpeaker", barVoice = "barVoice", barVolume = "barVolume"
         /// Announcements on this Mac's outputs: 5 to 100, where 100 is the voice's full level.
@@ -165,7 +165,7 @@ enum Prefs {
         UserDefaults.standard.register(defaults: all)
     }
 
-    /// Where each kind of sound plays (Settings > Sounds).
+    /// Where each kind of sound plays (Settings > Sound & Alerts).
     static var routing: SoundRouting { SoundRouting(d) }
 
     /// Once: the old BUSY Bar speaker switch becomes the bar's switch for warnings and page alerts.
@@ -226,7 +226,7 @@ enum Prefs {
     }
 }
 
-/// Names for Settings > Sounds and its messages.
+/// Names for Settings > Sound & Alerts and its messages.
 extension SoundKind {
     var label: String {
         switch self {

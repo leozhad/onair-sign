@@ -4,22 +4,39 @@ import SwiftUI
 
 struct SettingsView: View {
     @ObservedObject var model: AppModel
+    /// The last pane people used, so Settings opens where they left off.
+    @AppStorage("settingsPane") private var pane = "general"
 
     var body: some View {
-        // Set-up order: the two devices, then what drives the sign, then what it sounds and looks like.
-        TabView {
-            GeneralSettings(model: model).tabItem { Label("General", systemImage: "gearshape") }
-            BusyBarSettings(model: model).tabItem { Label("BUSY Bar", systemImage: "rectangle.and.text.magnifyingglass") }
-            HomeAssistantSettings(model: model).tabItem { Label("Home Assistant", systemImage: "house") }
-            CalendarSettings(model: model).tabItem { Label("Calendar", systemImage: "calendar") }
-            FocusSettings(model: model).tabItem { Label("Focus", systemImage: "moon") }
-            PageAlertSettings(model: model).tabItem { Label("Page Alerts", systemImage: "exclamationmark.triangle") }
-            SoundSettings(model: model).tabItem { Label("Sounds", systemImage: "speaker.wave.2") }
-            ThemeSettings(model: model).tabItem { Label("Theme", systemImage: "paintpalette") }
+        // Six panes, so the toolbar has room for all of them. Home is Home Assistant and Focus;
+        // Sound & Alerts is sound routing, warning times and page alerts.
+        TabView(selection: $pane) {
+            GeneralSettings(model: model)
+                .tabItem { tab("General", "gearshape") }.tag("general")
+            BusyBarSettings(model: model)
+                .tabItem { tab("BUSY Bar", "rectangle.and.text.magnifyingglass") }.tag("bar")
+            HomeSettings(model: model)
+                .tabItem { tab("Home", "house") }.tag("home")
+            CalendarSettings(model: model)
+                .tabItem { tab("Calendar", "calendar") }.tag("calendar")
+            SoundAndAlertsSettings(model: model)
+                .tabItem { tab("Sound & Alerts", "speaker.wave.2") }.tag("sound")
+            ThemeSettings(model: model)
+                .tabItem { tab("Theme", "paintpalette") }.tag("theme")
         }
-        .frame(width: 680, height: 620)
+        .frame(width: 760, height: 680)
         .tint(model.theme.accentColor)
         .task { await model.loadHomeAssistantLists() }
+    }
+
+    /// The tabs are a stable toolbar, not a place for animation: no symbol effects, and the
+    /// system's own tab style with at most six panes.
+    private func tab(_ title: String, _ symbol: String) -> some View {
+        Label {
+            Text(title)
+        } icon: {
+            Image(systemName: symbol).symbolEffectsRemoved()
+        }
     }
 }
 
@@ -346,7 +363,13 @@ struct SoundSettings: View {
     @AppStorage(Prefs.Key.barHost) private var barHost = ""
 
     var body: some View {
-        Form {
+        Form { sections }
+            .formStyle(.grouped)
+            .onAppear { model.loadOutputs() }
+    }
+
+    @ViewBuilder
+    var sections: some View {
             Section {
                 Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 10) {
                     GridRow {
@@ -370,7 +393,7 @@ struct SoundSettings: View {
                     GridRow {
                         Toggle("Page alerts", isOn: $alertSpeak).toggleStyle(.checkbox)
                             .disabled(!alertsEnabled)
-                            .help(alertsEnabled ? "Say page alerts out loud" : "Page alerts are off in Settings > Page Alerts")
+                            .help(alertsEnabled ? "Say page alerts out loud" : "Page alerts are off in Settings > Sound & Alerts > Page alerts")
                         routeBoxes(.alert, rowOn: alertSpeak && alertsEnabled)
                         PlayButton(help: "Test page alert: the theme's alert sound, then its line, where this row says") {
                             model.testPageAlert()
@@ -385,9 +408,10 @@ struct SoundSettings: View {
                     Divider().gridCellUnsizedAxes(.horizontal)
                     GridRow {
                         Text("Volume")
-                        VolumeSlider(value: $haVolume, label: "House speakers volume").disabled(!isSetUp(.homeAssistant))
-                        VolumeSlider(value: $macVolume, label: "This Mac's volume").disabled(!isSetUp(.mac))
-                        VolumeSlider(value: $barVolume, label: "BUSY Bar volume").disabled(!isSetUp(.bar))
+                        VolumeSlider(value: $haVolume, label: "House speakers volume", width: 60)
+                            .disabled(!isSetUp(.homeAssistant))
+                        VolumeSlider(value: $macVolume, label: "This Mac's volume", width: 60).disabled(!isSetUp(.mac))
+                        VolumeSlider(value: $barVolume, label: "BUSY Bar volume", width: 60).disabled(!isSetUp(.bar))
                         Text("")
                     }
                     GridRow {
@@ -408,18 +432,23 @@ struct SoundSettings: View {
                 Footer("Tick where each kind of sound plays. Warnings and page alerts play only when you're home, not on a call, and between the hours below. The tour's narration always plays on the BUSY Bar, at the tour volume below; its row picks where the house-speaker demo plays.")
             }
             Section {
-                Stepper("Warn \(minutes) minute\(minutes == 1 ? "" : "s") before a meeting", value: $minutes, in: 1...15)
-                Stepper("Speak from \(start):00", value: $start, in: 0...23)
-                Stepper("Until \(end):00", value: $end, in: 1...24)
-                Toggle("Stay quiet while I'm using this Mac", isOn: $quietWhenActive)
-                Stepper("Last used within \(quietActiveMinutes) minute\(quietActiveMinutes == 1 ? "" : "s")",
-                        value: $quietActiveMinutes, in: 1...15)
+                NumberSetting(title: "Warn before a meeting", value: $minutes, range: 1...15,
+                              unit: { $0 == 1 ? "minute" : "minutes" })
+                NumberSetting(title: "Speak from", value: $start, range: 0...23,
+                              format: { String(format: "%02d:00", $0) }, width: 64,
+                              parse: { Int($0.split(separator: ":").first ?? "") })
+                NumberSetting(title: "Until", value: $end, range: 1...24,
+                              format: { String(format: "%02d:00", $0) }, width: 64,
+                              parse: { Int($0.split(separator: ":").first ?? "") })
+                Toggle("Quiet at the Mac while I'm using it", isOn: $quietWhenActive)
+                NumberSetting(title: "Last used within", value: $quietActiveMinutes, range: 1...15,
+                              unit: { $0 == 1 ? "minute" : "minutes" })
                     .padding(.leading, 20)
                     .disabled(!quietWhenActive)
             } header: {
-                Text("When")
+                Text("When sounds play")
             } footer: {
-                Footer("The BUSY Bar's countdown starts at the same time as the warning, and Home Assistant gets the onair_meeting_soon event with it. Outside these hours the sign still changes, but nothing is spoken. With Stay quiet on, a warning isn't spoken while you're using this Mac (a key, the mouse or the trackpad within the time you set, screen unlocked); the screens still show it. Page alerts are always spoken. Whether warnings say the meeting's title is in Settings > Calendar.")
+                Footer("Meeting warnings and page alerts speak only during these hours. Outside them the sign still changes, but stays silent. Quiet at the Mac skips spoken meeting warnings; page alerts always speak and the screens still show the warning. The bar's countdown and the Home Assistant event start with the warning. Whether warnings say the meeting's title is in Settings > Calendar.")
             }
             Section {
                 MultiPicker(title: "Speakers", none: "None", choices: haSpeakerChoices, selected: haSpeakerBinding)
@@ -470,9 +499,6 @@ struct SoundSettings: View {
                     ? "On Air sets the bar's volume for each warning or alert. The tour plays at its own volume and puts the bar's volume back when it ends. The tour's narration uses this voice too."
                     : "Turn on Drive my BUSY Bar in Settings > BUSY Bar first.")
             }
-        }
-        .formStyle(.grouped)
-        .onAppear { model.loadOutputs() }
     }
 
     /// Same as the bar client's own check, without reading the Keychain on every redraw.
@@ -544,7 +570,7 @@ struct SoundSettings: View {
     }
 }
 
-/// One box in Settings > Sounds: whether `kind` plays on `output`.
+/// One box in Settings > Sound & Alerts: whether `kind` plays on `output`.
 struct RouteBox: View {
     let kind: SoundKind
     let output: SoundOutput
@@ -565,7 +591,7 @@ struct RouteBox: View {
     }
 }
 
-/// A row of Settings > Sounds in words, such as "House speakers, BUSY Bar". Redraws when a box changes.
+/// A row of Settings > Sound & Alerts in words, such as "House speakers, BUSY Bar". Redraws when a box changes.
 struct RouteSummary: View {
     let kind: SoundKind
     @AppStorage private var ha: Bool
@@ -590,7 +616,7 @@ struct RouteSummary: View {
     }
 }
 
-/// A small play button at the end of a row in Settings > Sounds.
+/// A small play button at the end of a row in Settings > Sound & Alerts.
 struct PlayButton: View {
     let help: String
     let action: () -> Void
@@ -600,25 +626,6 @@ struct PlayButton: View {
             .buttonStyle(.borderless)
             .help(help)
             .accessibilityLabel(help)
-    }
-}
-
-/// A volume from 5 to 100 in steps of 5, with its number.
-struct VolumeSlider: View {
-    @Binding var value: Int
-    let label: String
-    /// A Grid cell only offers a slider its narrow ideal width, so it gets one here.
-    var width: CGFloat = 90
-
-    var body: some View {
-        HStack(spacing: 4) {
-            Slider(value: Binding(get: { Double(value) }, set: { value = Int(($0 / 5).rounded()) * 5 }), in: 5...100)
-                .controlSize(.small)
-                .labelsHidden()   // a grouped Form otherwise keeps room for a label
-                .frame(width: width)
-                .accessibilityLabel(label)
-            Text("\(value)").font(.caption).monospacedDigit().frame(width: 24, alignment: .trailing)
-        }
     }
 }
 
@@ -737,7 +744,10 @@ struct BusyBarSettings: View {
             }
             Section("Screens") {
                 Toggle("Show the next meeting", isOn: $showNext)
-                Stepper("Up to \(nextHours) hours ahead", value: $nextHours, in: 1...48).disabled(!showNext)
+                NumberSetting(title: "Up to", value: $nextHours, range: 1...48,
+                              unit: { _ in "hours ahead" })
+                    .padding(.leading, 20)
+                    .disabled(!showNext)
                 Picker("Brightness", selection: $brightness) {
                     Text("Automatic").tag(-1)
                     ForEach([10, 25, 50, 75, 100], id: \.self) { Text("\($0)%").tag($0) }
@@ -1044,11 +1054,12 @@ struct ThemeGallery: View {
     let theme: SignTheme
     /// When the pane opened: every preview starts at the top of its loop.
     @State private var start = Date()
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let samples = model.sampleScreens(for: theme)
-        TimelineView(.animation(minimumInterval: 0.12)) { timeline in
-            let live = timeline.date.timeIntervalSince(start)
+        TimelineView(.animation(minimumInterval: 0.12, paused: reduceMotion)) { timeline in
+            let live = reduceMotion ? 0 : timeline.date.timeIntervalSince(start)
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 8) {
                 ForEach(Array(samples.enumerated()), id: \.offset) { _, item in
                     VStack(spacing: 3) {
@@ -1080,14 +1091,25 @@ struct FocusSettings: View {
     private let offURL = "onair://focus/off"
 
     var body: some View {
-        Form {
+        Form { sections }
+            .formStyle(.grouped)
+    }
+
+    @ViewBuilder
+    var sections: some View {
             Section {
                 Toggle("Show Focus on the BUSY Bar", isOn: $showFocus)
                 LabeledContent("Now", value: model.focusText)
                 LabeledContent("Last word from Shortcuts", value: reportedAt > 0
                     ? Date(timeIntervalSince1970: reportedAt).formatted(date: .abbreviated, time: .shortened) : "Never")
+            } header: {
+                Text("Focus")
             } footer: {
                 Footer("A call or a meeting about to start still takes priority.")
+            }
+            .onAppear {
+                model.refreshFocusAccess()
+                showSteps = reportedAt == 0
             }
             if model.focusAccess != .unavailable {
                 Section {
@@ -1141,12 +1163,6 @@ struct FocusSettings: View {
             } footer: {
                 Footer("Works when Focus is shared across devices. Can lag by a minute or more.")
             }
-        }
-        .formStyle(.grouped)
-        .onAppear {
-            model.refreshFocusAccess()
-            showSteps = reportedAt == 0
-        }
     }
 
     private var focusSensors: [HAEntity] {
@@ -1175,7 +1191,20 @@ struct CopyableLink: View {
     }
 }
 
-// MARK: Home Assistant
+// MARK: Home
+
+/// Home Assistant and Focus together: both say where you are and what the sign should do.
+struct HomeSettings: View {
+    @ObservedObject var model: AppModel
+
+    var body: some View {
+        Form {
+            HomeAssistantSettings(model: model).sections
+            FocusSettings(model: model).sections
+        }
+        .formStyle(.grouped)
+    }
+}
 
 struct HomeAssistantSettings: View {
     @ObservedObject var model: AppModel
@@ -1185,7 +1214,12 @@ struct HomeAssistantSettings: View {
     @State private var newToken = ""
 
     var body: some View {
-        Form {
+        Form { sections }
+            .formStyle(.grouped)
+    }
+
+    @ViewBuilder
+    var sections: some View {
             Section {
                 TextField("Address", text: $url, prompt: Text("http://homeassistant.local:8123"))
                 LabeledContent("Token") {
@@ -1200,8 +1234,10 @@ struct HomeAssistantSettings: View {
                 }
                 LabeledContent("Keychain item", value: tokenService)
                 LabeledContent("Status", value: status)
+            } header: {
+                Text("Home Assistant")
             } footer: {
-                Footer("Make a token in Home Assistant under your profile, Security. Revoke it there if this Mac is lost. Home Assistant's speakers are chosen in Settings > Sounds.")
+                Footer("Make a token in Home Assistant under your profile, Security. Revoke it there if this Mac is lost. Home Assistant's speakers are chosen in Settings > Sound & Alerts.")
             }
             Section {
                 EntityPicker(title: "Person", none: "Nobody (always treat as home)",
@@ -1213,8 +1249,6 @@ struct HomeAssistantSettings: View {
                 Text("sensor.onair_call, sensor.onair_next_meeting, sensor.onair_focus and sensor.onair_sign, plus an onair_meeting_soon event before each meeting.")
                     .font(.callout).foregroundStyle(.secondary)
             }
-        }
-        .formStyle(.grouped)
     }
 
     private var status: String {
@@ -1240,7 +1274,21 @@ struct Footer: View {
 
 // MARK: Page Alerts
 
-/// Page alerts (a Sev 2, say): each theme draws and says its own. Where they're spoken is in Sounds.
+/// Sound and page alerts: where they play, when they speak, and what raises them.
+struct SoundAndAlertsSettings: View {
+    @ObservedObject var model: AppModel
+
+    var body: some View {
+        Form {
+            SoundSettings(model: model).sections
+            PageAlertSettings(model: model).sections
+        }
+        .formStyle(.grouped)
+        .onAppear { model.loadOutputs() }
+    }
+}
+
+/// Page alerts (a Sev 2, say): each theme draws and says its own.
 struct PageAlertSettings: View {
     @ObservedObject var model: AppModel
     @AppStorage(Prefs.Key.alertsEnabled) private var enabled = true
@@ -1257,12 +1305,18 @@ struct PageAlertSettings: View {
     @AppStorage(Prefs.Key.alertSoundFirst) private var soundFirst = true
 
     var body: some View {
-        Form {
+        Form { sections }
+            .formStyle(.grouped)
+    }
+
+    @ViewBuilder
+    var sections: some View {
             Section {
                 Toggle("Show page alerts on the BUSY Bar", isOn: $enabled)
                 Group {
                     TextField("Label", text: $label, prompt: Text("SEV 2"))
-                    Stepper("Clear after \(minutes) minutes", value: $minutes, in: 5...240, step: 5)
+                    NumberSetting(title: "Clear after", value: $minutes, range: 5...240, step: 5,
+                                  unit: { $0 == 1 ? "minute" : "minutes" })
                     HStack {
                         if let text = model.alertText { Text(text).font(.callout).foregroundStyle(.red) }
                         Spacer()
@@ -1271,6 +1325,8 @@ struct PageAlertSettings: View {
                     }
                 }
                 .disabled(!enabled)
+            } header: {
+                Text("Page alerts")
             } footer: {
                 Footer("An alert takes over the sign until it's cleared here, from its switch, or after the time above. The label shows when an alert doesn't carry its own severity. Test Alert puts one on the sign, and it's spoken as a real one would be.")
             }
@@ -1284,12 +1340,12 @@ struct PageAlertSettings: View {
                 HStack {
                     Spacer()
                     Button("Test Page Alert") { model.testPageAlert() }
-                        .help("Plays the alert sound and line now, where Settings > Sounds sends page alerts")
+                        .help("Plays the alert sound and line now, where Settings > Sound & Alerts sends page alerts")
                 }
             } header: {
-                Text("Sound")
+                Text("Page alert sound")
             } footer: {
-                Footer("The sound plays, then the alert line, on each output Settings > Sounds sends page alerts to, and only when the line is spoken: you're home, not on a call or paused, within the hours, and not during the tour. Sounds/<theme>/alert.wav (or .mp3, .m4a, .aiff) plays instead of the theme's own; the tour uses it too. For the house speakers, On Air puts the sound in Home Assistant's media once, in its onair folder if you've made one, which needs an administrator's token. Test Page Alert plays the sound and the line now, without putting an alert on the sign.")
+                Footer("The sound plays before the alert line on every output that plays page alerts, whenever the line is spoken. Put Sounds/<theme>/alert.wav (or .mp3, .m4a, .aiff) in the theme's folder to use your own. Test Page Alert plays both now, without putting an alert on the sign.")
             }
             .disabled(!enabled)
             Section {
@@ -1343,8 +1399,6 @@ struct PageAlertSettings: View {
                 Footer("The switch turning on raises an alert; Clear Alert turns a helper switch off again. Shortcuts and scripts can open the links.")
             }
             .disabled(!enabled)
-        }
-        .formStyle(.grouped)
     }
 
     private var switches: [HAEntity] {

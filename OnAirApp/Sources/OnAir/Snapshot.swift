@@ -30,15 +30,13 @@ enum Snapshot {
         let tabs: [(String, AnyView, CGFloat)] = [
             ("general", AnyView(GeneralSettings(model: model)), 640),
             ("busybar", AnyView(BusyBarSettings(model: model)), 1160),
-            ("homeassistant", AnyView(HomeAssistantSettings(model: model)), 640),
+            ("home", AnyView(HomeSettings(model: model)), 1500),
             ("calendar", AnyView(CalendarSettings(model: model)), 1240),
-            ("focus", AnyView(FocusSettings(model: model)), 820),
-            ("pagealerts", AnyView(PageAlertSettings(model: model)), 1400),
-            ("sounds", AnyView(SoundSettings(model: model)), 1240),
+            ("sound-alerts", AnyView(SoundAndAlertsSettings(model: model)), 2600),
             ("theme", AnyView(ThemeSettings(model: model)), 1000),
         ]
         for (name, view, height) in tabs {
-            render(view.frame(width: 680, height: height), size: NSSize(width: 680, height: height),
+            render(view.frame(width: 760, height: height), size: NSSize(width: 760, height: height),
                    to: dir.appendingPathComponent("settings-\(name).png"))
         }
         // The IAM Roles Anywhere sheets (Settings > Calendar > Amazon Bedrock).

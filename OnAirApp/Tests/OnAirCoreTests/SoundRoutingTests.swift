@@ -1,7 +1,7 @@
 import XCTest
 @testable import OnAirCore
 
-/// Settings > Sounds: which outputs each kind of sound plays on, and the one-time move from the
+/// Settings > Sound & Alerts: which outputs each kind of sound plays on, and the one-time move from the
 /// old single BUSY Bar switch.
 final class SoundRoutingTests: XCTestCase {
     /// Saved settings in memory, with UserDefaults' registered-defaults layer.

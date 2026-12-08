@@ -72,9 +72,9 @@ network only.
 
 ### Home Assistant
 
-Settings > Home Assistant: the address, a long-lived token (your profile > Security) and your person
+Settings > Home > Home Assistant: the address, a long-lived token (your profile > Security) and your person
 entity. On Air speaks warnings only when you're home, and not while you're using the Mac
-(Settings > Sounds > Stay quiet while I'm using this Mac, on by default). It keeps `sensor.onair_call`, `_next_meeting`,
+(Settings > Sound & Alerts > Quiet at the Mac, on by default). It keeps `sensor.onair_call`, `_next_meeting`,
 `_focus` and `_sign` current, and fires `onair_meeting_soon` before a meeting.
 [`homeassistant/`](homeassistant/) has Piper's `docker-compose` file (add it with the Wyoming
 integration) and an On Air dashboard.
@@ -97,26 +97,27 @@ Assistant and to the spoken warnings.
 
 ### Focus
 
-Settings > Focus > **Read Focus from macOS** shows DO NOT DISTURB for any Focus. For its name, add a
+Settings > Home > Focus > **Read Focus from macOS** shows DO NOT DISTURB for any Focus. For its name, add a
 Shortcuts automation: Do Not Disturb > Is Turned On > Run Immediately > Open URLs
 `onair://focus/on?name=Do%20Not%20Disturb`, and another for Is Turned Off with `onair://focus/off`.
 The iPhone's Focus through Home Assistant is a slower fallback.
 
 ### Page alerts
 
-Settings > Page Alerts. An alert holds the sign until it's cleared in the menu, from its switch or
+Settings > Sound & Alerts > Page alerts. An alert holds the sign until it's cleared in the menu, from its switch or
 after the time you set. It comes from your paging service's emails (enter the sender, or its domain,
 in **Sender contains**; On Air checks Outlook every minute through the MCP server), a Home Assistant
 switch such as `input_boolean.on_air_alert`, or `onair://alert?level=SEV2` (`onair://alert/off`).
 Only the severity goes to the sign and Home Assistant unless you turn on **Show on the sign** for the
 page's title. See [docs/themes.md](docs/themes.md#page-alerts).
 
-### Sounds
+### Sound & Alerts
 
-Settings > Sounds sets where meeting warnings, page alerts and the tour's demo play: the house
-speakers, this Mac or the bar's speaker, each with a volume and a Test button. It also sets how long
-before a meeting the warning comes and the hours On Air speaks. Page alerts play the theme's alert
-sound first. [docs/sounds.md](docs/sounds.md) has the details and how to add your own sounds.
+Settings > Sound & Alerts sets where meeting warnings, page alerts and the tour's demo play: the house
+speakers, this Mac or the bar's speaker, each with a volume and a Test button. Its values are fields
+with steppers. It also sets how long before a meeting the warning comes and the hours On Air speaks.
+Page alerts play the theme's alert sound first. [docs/sounds.md](docs/sounds.md) has the details and
+how to add your own sounds.
 
 ### Themes
 
@@ -195,16 +196,18 @@ screens and announcements wait until it ends.
 
 ### Settings and links
 
+Settings has six panes, and every adjustable number has its own field and stepper.
+
 <details>
 <summary>Every Settings tab</summary>
 
-| General | BUSY Bar | Home Assistant | Calendar |
-|---|---|---|---|
-| ![General settings](docs/screenshots/settings-general.png) | ![BUSY Bar settings](docs/screenshots/settings-busybar.png) | ![Home Assistant settings](docs/screenshots/settings-homeassistant.png) | ![Calendar settings](docs/screenshots/settings-calendar.png) |
+| General | BUSY Bar | Home |
+|---|---|---|
+| ![General settings](docs/screenshots/settings-general.png) | ![BUSY Bar settings](docs/screenshots/settings-busybar.png) | ![Home settings](docs/screenshots/settings-home.png) |
 
-| Focus | Page Alerts | Sounds | Theme |
-|---|---|---|---|
-| ![Focus settings](docs/screenshots/settings-focus.png) | ![Page alert settings](docs/screenshots/settings-pagealerts.png) | ![Sound settings](docs/screenshots/settings-sounds.png) | ![Theme settings](docs/screenshots/settings-theme.png) |
+| Calendar | Sound & Alerts | Theme |
+|---|---|---|
+| ![Calendar settings](docs/screenshots/settings-calendar.png) | ![Sound and alerts settings](docs/screenshots/settings-sound-alerts.png) | ![Theme settings](docs/screenshots/settings-theme.png) |
 
 </details>
 
@@ -281,4 +284,4 @@ come from the BUSY Bar firmware and stay under GPL-2.0-or-later. Star Trek, The 
 and the other names the themes nod to belong to their owners; the themes are unofficial, and their
 pixel art and sounds were made for this project.
 
-<!-- readme-reviewed: 1.7.3 -->
+<!-- readme-reviewed: 1.7.4 -->
