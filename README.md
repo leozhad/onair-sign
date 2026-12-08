@@ -21,13 +21,16 @@ while you travel.
 | Mac-off mode | On Air Home, an app on the bar, carries on with your meetings while the Mac sleeps |
 | Live flight status | While you fly, the bar at home follows your flight, through Home Assistant and FlightAware |
 | Uber ride home | After your flight lands at LAX, the bar follows your Uber: driver, car, plate, pickup ETA, arrival home and distance |
-| The tour | A narrated tour of about three and a half minutes of every screen on the bar, for you or a guest |
+| Guest room | While a guest stays, the bar shows their name and a room screen in your theme's style, with meeting and travel screens set aside |
+| The tour | A narrated tour of about four minutes of every screen on the bar, for you or a guest |
 | Updates | From GitHub Releases, with no account |
 
 A call shows 2 seconds after its app takes the microphone (for Meet, Chrome with a Meet tab open;
 Zoom also by its meeting process, so joining muted counts) and clears 15 seconds after it ends. The menu bar icon copies the sign; click it
 for a live view of the bar, Pause, the Page Alerts switch, a test announcement, the tour and
-Settings.
+Settings. Guest room mode is in the menu and in Settings > BUSY Bar: type the guest's name and
+the bar shows it instead of meetings, flights and Uber rides. Urgent page alerts still show, and
+meeting warnings stay quiet. On Air Home keeps the guest screen on the bar when the Mac is off.
 
 | Next meeting | On a call | Page alert |
 |---|---|---|
@@ -189,10 +192,11 @@ you're home. The CLI's encrypted session stays on the NAS, and the poller only r
 
 ![The tour panel during the live flight step](docs/screenshots/tour-panel.png)
 
-**Take the Tour…** in the menu (or Settings > BUSY Bar > Tour) plays a narrated tour of about three
-and a half minutes on the bar: each screen, every theme and its page alert, the house speakers'
-warning, a made-up flight to LAX and the Uber ride home after it lands, and a beam-out to end. It narrates for you, or for a guest by name. On Air's own
-screens and announcements wait until it ends.
+**Take the Tour…** in the menu (or Settings > BUSY Bar > Tour) plays a narrated tour of about four
+minutes on the bar: each screen, every theme and its page alert, guest room mode, the house
+speakers' warning, a made-up flight to LAX and the Uber ride home after it lands, and a beam-out
+to end. It narrates for you, or for a guest by name. On Air's own screens and announcements wait
+until it ends.
 
 ### Settings and links
 
@@ -284,4 +288,4 @@ come from the BUSY Bar firmware and stay under GPL-2.0-or-later. Star Trek, The 
 and the other names the themes nod to belong to their owners; the themes are unofficial, and their
 pixel art and sounds were made for this project.
 
-<!-- readme-reviewed: 1.7.5 -->
+<!-- readme-reviewed: 1.8.0 -->

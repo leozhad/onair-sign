@@ -30,9 +30,9 @@ public enum TourScreens {
     /// What the bar shows for a scene, in a theme: a Zoom meeting about an hour and a half away
     /// (or two and a half minutes away, or already on), a flight leaving about as soon, a Focus,
     /// a page, or the away screen. `alternate` is the second turn of words that take turns.
-    /// `.inFlight` and `.ride` are no planner screens (`inFlightClip` and `rideClip` draw them):
-    /// they give the idle screen.
+    /// `.inFlight`, `.ride` and `.guest` are not planner screens: they give the idle screen.
     public static func screen(_ scene: TourScene, _ theme: SignTheme, now: Date, alternate: Bool = false) -> SignScreen {
+        if scene == .guest { return GuestRoom.screen(theme, name: TourScript.guestName) }
         let later = Date(timeIntervalSince1970: ((now.timeIntervalSince1970 + 5400) / 900).rounded(.down) * 900)
         let start = scene == .soon ? now.addingTimeInterval(150) : scene == .call ? now.addingTimeInterval(-300) : later
         let meeting = Meeting(id: "tour", start: start, end: start.addingTimeInterval(1800), platform: .zoom,
@@ -115,8 +115,9 @@ public enum TourScreens {
         if scene == .inFlight { return inFlightClip(theme, now: now) }
         if scene == .ride { return rideClip(theme, now: now) }
         let s = screen(scene, theme, now: now)
-        let fps = s.kind == .alert ? 12 : 8
-        let icons = SignIcons.set(for: theme)
+        let fps = s.animationFPS ?? (s.kind == .alert ? 12 : 8)
+        var icons = SignIcons.set(for: theme)
+        GuestRoom.addIcons(theme, to: &icons)
         // Words that take turns (BRIEFING, then NEXT 9:45) take them as on the sign.
         let second = screen(scene, theme, now: now, alternate: true)
         guard second != s, !s.isAnimated, !second.isAnimated else {

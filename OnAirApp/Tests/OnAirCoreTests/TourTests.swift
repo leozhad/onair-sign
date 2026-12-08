@@ -50,7 +50,7 @@ final class TourTests: XCTestCase {
                                     "Green", "Theme", "Then", "Resistance", "We", "Each", "In", "The", "Listen",
                                     "Please", "Beginning", "Tour", "Returning", "Energizing", "Thank", "When", "Three",
                                     "If", "Welcome", "You", "Visitors", "A", "Here", "While", "FlightAware", "Home",
-                                    "Assistant", "And", "Los", "Angeles", "Uber"]
+                                    "Assistant", "And", "Los", "Angeles", "Uber", "Guest", "Page"]
         for e in TourScript.entries {
             for text in [e.me, e.guest, e.meWithoutHouse, e.guestWithoutHouse] {
                 let words = text.split(whereSeparator: { " ,.'".contains($0) }).map(String.init)
@@ -111,7 +111,7 @@ final class TourTests: XCTestCase {
         let steps = TourScript.steps(TourScript.lines(for: .me, houseLine: houseLine))
         XCTAssertEqual(steps.map(\.label), [
             "Welcome", "Standby", "Next meeting", "Warning", TourScript.houseLabel, "On air", "Next flight", "In flight",
-            "Ride home", "Do not disturb", "Red alert", "Themes", "The Matrix", "Matrix alert", "Klingon", "Klingon alert",
+            "Ride home", "Do not disturb", "Guest room", "Red alert", "Themes", "The Matrix", "Matrix alert", "Klingon", "Klingon alert",
             "James Bond", "Bond alert", "Bond jet", "Borg", "Borg alert", "Away", "Complete", TourScript.energizeLabel,
         ])
         XCTAssertEqual(TourScript.steps(TourScript.lines(for: .me, houseLine: nil)).count, steps.count - 1)

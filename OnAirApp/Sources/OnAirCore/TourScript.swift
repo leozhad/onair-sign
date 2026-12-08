@@ -30,9 +30,9 @@ public enum TourAudience: Equatable, Sendable {
 }
 
 /// What a line puts on the bar. `flight` is the next screen for a flight in the calendar,
-/// `inFlight` On Air Home's live flight screen while the flight is in the air, and `ride` its
-/// Uber ride screen on the way home after the flight lands.
-public enum TourScene: Sendable { case idle, next, soon, call, dnd, alert, away, flight, inFlight, ride }
+/// `inFlight` On Air Home's live flight screen while the flight is in the air, `ride` its
+/// Uber ride screen on the way home after the flight lands, and `guest` Guest room mode.
+public enum TourScene: Sendable { case idle, next, soon, call, dnd, alert, away, flight, inFlight, ride, guest }
 
 /// One line of the tour.
 public struct TourLine: Equatable, Sendable {
@@ -70,6 +70,8 @@ public enum TourScript {
     public static let energizeLabel = "Energize"
     /// The made-up meeting the tour's screens and house announcement use.
     public static let meetingTitle = CleanTitle(display: "Team Sync", spoken: "team sync")
+    /// The made-up guest for Guest mode's tour screen.
+    public static let guestName = "Maya"
     /// The made-up flight the tour's flight screens show. It lands at LAX, where the ride home starts.
     public static let flight = Flight(route: "SEA-LAX", number: "ZZ 123")
 
@@ -124,6 +126,10 @@ public enum TourScript {
         Entry(label: "Do not disturb", scene: .dnd, theme: "tng",
               me: "When you need time without interruptions, the display shows do not disturb.",
               guest: "When {owner} needs time without interruptions, the display shows do not disturb."),
+        Entry(label: "Guest room", scene: .guest, theme: "tng",
+              me: "When a guest stays, turn on Guest room and type their name. The bar shows it like this, in the theme's style. Page alerts still come through.",
+              guest: "When {owner} has a guest, the bar shows the guest's name in the theme's style. Page alerts still come through.",
+              minSeconds: 9),
         Entry(label: "Red alert", scene: .alert, theme: "tng",
               me: "If you're paged about an urgent problem at work, the display goes to red alert, and you may need to respond right away.",
               guest: "If {owner} is paged about an urgent problem at work, the display goes to red alert, and {owner} may need to respond right away.",

@@ -17,6 +17,8 @@ enum Prefs {
         static let barEnabled = "barEnabled", barHost = "barHost", barKeyService = "barKeyService"
         static let showFocus = "showFocus", showNext = "showNext", showTitles = "showTitles", nextWindowHours = "nextWindowHours"
         static let idleText = "idleText", idleIconPath = "idleIconPath", brightness = "brightness"
+        /// Guest mode: a temporary sign for the guest room, with the guest's name.
+        static let guestMode = "guestMode", guestName = "guestName"
         static let focusFromPhone = "focusFromPhone", focusEntity = "focusEntity"
         static let pausedUntil = "pausedUntil"
         static let macCalendars = "macCalendars", macCalendarIDs = "macCalendarIDs"
@@ -98,6 +100,8 @@ enum Prefs {
         Key.idleText: "",
         Key.idleIconPath: "",
         Key.brightness: -1,
+        Key.guestMode: false,
+        Key.guestName: "",
         Key.focusFromPhone: false,
         Key.focusEntity: "",
         Key.pausedUntil: 0.0,

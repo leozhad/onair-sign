@@ -27,6 +27,8 @@
 // the glyph exactly when and how the real screen shows the clock. The app draws them all in one
 // request at each minute, so they start together and stay in step. Without a look, or if the bar
 // refuses it, the app draws its own Star Trek TNG screens. Meeting screens use the theme's colours.
+// Guest mode adds look.guest, a loop of the guest room screen, which takes the screen while the
+// Mac is off and serves as the stand-in while the Mac is on.
 //
 // Firmware 1.5.1 rules this follows: one interval, never cleared (the app ends without one, and
 // clearInterval then fetch in one callback reboots the bar); one request at a time; every
@@ -297,10 +299,15 @@ function screensFrom(sc) {
 
 // state.look, checked: null unless every part the app uses is there and the right type. Its
 // screens go on their own when they don't check out.
+// The guest room's looping screen, an .anim in the look's slot.
+function guestFrom(g) {
+  return g && typeof g === "object" && typeof g.anim === "string" &&
+    /^look-[ab]\/[a-z0-9-]{1,32}\.anim$/.test(g.anim);
+}
+
 // look.screens.live, checked: null unless the craft and every list of words are the right types.
 function liveFrom(l) {
   var keys = ["landed", "cancelled", "diverted"], i, j;
-  if (!l || typeof l !== "object" || typeof l.craft !== "string") return null;
   if (l.craft !== "" && !/^[a-z0-9-]{1,32}\.png$/.test(l.craft)) return null;
   if (l.craft !== "" && !(l.cw >= 1 && l.cw <= 12 && l.ch >= 1 && l.ch <= 7)) return null;
   for (i = 0; i < keys.length; i++) {
@@ -313,6 +320,7 @@ function liveFrom(l) {
 
 function lookFrom(s) {
   var l = s && s.look, i;
+  if (l && l.guest !== undefined && !guestFrom(l.guest)) delete l.guest;
   if (l && l.screens !== undefined && !screensFrom(l.screens)) delete l.screens;
   if (l && l.screens && l.screens.live !== undefined && !liveFrom(l.screens.live)) delete l.screens.live;
   if (!l || l.v !== 1 || typeof l.key !== "string" || typeof l.dir !== "string" || !/^look-[ab]\/$/.test(l.dir)) {
@@ -376,7 +384,10 @@ function themeIdle(l, now) {
 }
 
 function idleScreen(now) {
-  if (look && look.key !== brokenLook) return themeIdle(look, now);
+  if (look && look.key !== brokenLook) {
+    if (look.guest) return guestScreen();
+    return themeIdle(look, now);
+  }
   return compact([
     image("icon", COMBADGE, 0, 0),
     text("line1", "Ready Room", C.idle1, 16, 0, 56),
@@ -384,6 +395,13 @@ function idleScreen(now) {
     text("line2", clock(now), C.idle2, 24, 9, 29),
     image("art2", LCARS_RIGHT, 55, 9)
   ]);
+}
+
+// The guest room's own looping screen, when guest mode is on.
+function guestScreen() {
+  var out = [animation("guest", look.guest.anim, 0, 0, 0)];
+  out.look = look.key;   // not sent: tells show() this is the theme's screen
+  return out;
 }
 
 // The theme's screens (look.screens, else the defaults above), and the icon one of them uses.
@@ -659,6 +677,8 @@ function plan(s, atHome, now) {
     standIn.standIn = true;   // not sent, like `look`
     return standIn;
   }
+  // Guest mode is a room sign: while the Mac is off it replaces meetings, flights and rides.
+  if (look && look.key !== brokenLook && look.guest) return guestScreen();
   if (!atHome) {
     var u = liveUber(uberData, now);
     if (u) return uberScreen(u, now);

@@ -19,7 +19,7 @@ public struct RGB: Equatable, Hashable, Sendable {
 
 /// What the 72 x 16 front screen should show.
 public struct SignScreen: Equatable, Sendable {
-    public enum Kind: String, Sendable { case off, alert, onAir, soon, focus, next, idle }
+    public enum Kind: String, Sendable { case off, alert, onAir, soon, focus, next, idle, guest }
     public var kind: Kind
     public var icon: String?
     public var line1: String
@@ -44,6 +44,10 @@ public struct SignScreen: Equatable, Sendable {
     /// One line, centred top to bottom; line 2 is not drawn.
     public var singleLine = false
     public var cycleSeconds: Double = 3
+    /// Frames per second for `sprites`; nil uses `cycleSeconds`, as theme idle art does.
+    public var spriteFPS: Double? = nil
+    /// The frame rate the bar should use for this screen's loop; nil picks the usual rate.
+    public var animationFPS: Int? = nil
     /// A moving background (idle screen).
     public var effect: SignEffect? = nil
 
@@ -64,9 +68,12 @@ public struct SignScreen: Equatable, Sendable {
     /// Seconds before an animated screen repeats exactly.
     public var loopSeconds: Double {
         var loop = effect?.loopSeconds ?? 0
-        let turns = max(line1Cycle.count, line2Cycle.count, color1Cycle.count, color2Cycle.count,
-                        sprites.map(\.frames.count).max() ?? 1)
-        loop = max(loop, cycleSeconds * Double(turns))
+        let textTurns = max(line1Cycle.count, line2Cycle.count, color1Cycle.count, color2Cycle.count)
+        let spriteTurns = spriteFPS == nil ? (sprites.map(\.frames.count).max() ?? 1) : 1
+        loop = max(loop, cycleSeconds * Double(max(textTurns, spriteTurns)))
+        if let spriteFPS, let frames = sprites.map(\.frames.count).max(), frames > 1 {
+            loop = max(loop, Double(frames) / spriteFPS)
+        }
         return min(20, max(1, loop))
     }
 
@@ -735,7 +742,8 @@ public enum SignRenderer {
         if let name = s.icon, let icon = icons[name] { paste(icon, at: 0, 0) }
         let step = Int(max(0, phase) / s.cycleSeconds)
         for sprite in s.sprites where !sprite.frames.isEmpty {
-            if let image = icons[sprite.frames[step % sprite.frames.count]] { paste(image, at: sprite.x, sprite.y) }
+            let frame = s.spriteFPS.map { Int(max(0, phase) * $0) } ?? step
+            if let image = icons[sprite.frames[frame % sprite.frames.count]] { paste(image, at: sprite.x, sprite.y) }
         }
         func drawLine(_ text: String, x left: Int, width: Int, y: Int, color: RGB, scroll: Bool) {
             let clip = left...(left + width - 1)

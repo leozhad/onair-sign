@@ -8,6 +8,8 @@ struct MenuBarView: View {
     @ObservedObject var model: AppModel
     @AppStorage(Prefs.Key.showFocus) private var showFocus = true
     @AppStorage(Prefs.Key.alertsEnabled) private var alertsOn = true
+    @AppStorage(Prefs.Key.guestMode) private var guestMode = false
+    @AppStorage(Prefs.Key.guestName) private var guestName = ""
     @Environment(\.openSettings) private var openSettings
 
     var body: some View {
@@ -58,6 +60,18 @@ struct MenuBarView: View {
                     .controlSize(.small)
             }
             .help("Shows the theme's page screen and speaks the page")
+
+            HStack {
+                Text(guestMode && !guestName.isEmpty ? "Guest room: \(guestName)" : "Guest room")
+                    .lineLimit(1).truncationMode(.tail)
+                Spacer()
+                Toggle("Guest room", isOn: $guestMode)
+                    .labelsHidden()
+                    .toggleStyle(.switch)
+                    .controlSize(.small)
+                    .onChange(of: guestMode) { _, _ in Task { await model.tick() } }
+            }
+            .help("Shows the guest's name and the theme's room screen. Set the name in Settings > BUSY Bar.")
 
             HStack(spacing: 8) {
                 Menu {

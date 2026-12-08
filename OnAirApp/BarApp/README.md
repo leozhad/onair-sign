@@ -6,6 +6,7 @@ asleep or off. It's the bar half of On Air's **Mac-off mode** (Settings > BUSY B
 | Mac | You | The bar shows |
 |---|---|---|
 | On (heartbeat under 180 s old) | any | whatever On Air draws; under it, the app keeps the idle screen up as a stand-in for any gap (Pause, a mode switch) |
+| Off | guest mode on | the guest's name and the theme's guest room screen, with its animation |
 | Off | home | the theme's meeting screens (IN MEETING / TIL 10:30, the warning with the bar's own countdown, NEXT 2:30 + title), a flight's screens (DEP 9:40 + route, then IN FLIGHT), or the idle screen |
 | Off | away, or no word from Home Assistant | an active Uber ride after a LAX landing (`uber.json`), the live flight while a flight from Home Assistant's `flight.json` is in its window, otherwise the idle screen |
 
@@ -23,7 +24,7 @@ a look they're On Air's plain ones. Everything on screen is printable ASCII.
 | `/ext/apps_data/js_apps/net.leozh.onair_home/ha.json` (`/ext/data/ha.json`) | Home Assistant ([home-assistant.yaml](home-assistant.yaml)) every 10 minutes and when you come or go | `{"home": true, "t": 1800000000}` |
 | `/ext/apps_data/js_apps/net.leozh.onair_home/flight.json` (`/ext/data/flight.json`) | Home Assistant ([home-assistant-flight.yaml](home-assistant-flight.yaml)) every 3 to 15 minutes around a TripIt flight | the flight's live status from FlightAware; see [Live flight status](#live-flight-status). The app reads it every 30 s, only while you're away and the Mac is off |
 | `/ext/apps_data/js_apps/net.leozh.onair_home/uber.json` (`/ext/data/uber.json`) | Home Assistant ([home-assistant-uber.yaml](home-assistant-uber.yaml)) while an Uber ride is active after a LAX landing | the driver, car, plate, pickup ETA, arrival home, car position and fare; see [Uber ride status](#uber-ride-status). The app reads it every 15 s, only while you're away and the Mac is off |
-| `/ext/user_assets/net.leozh.onair_home/look-a/` or `look-b/` (the app's own folder, drawn by relative path) | On Air, when the theme, idle words, tag or icon change (`HomeLookSync.swift`) | the theme's idle screen, taken apart (`BarHomeLook.swift`), and `look.json` with its key |
+| `/ext/user_assets/net.leozh.onair_home/look-a/` or `look-b/` (the app's own folder, drawn by relative path) | On Air, when the theme, idle words, tag, icon or guest room changes (`HomeLookSync.swift`) | the theme's idle screen, taken apart (`BarHomeLook.swift`), the guest room loop when guest mode is on, and `look.json` with its key |
 
 `look` in state.json says which folder holds the current theme and how to put the clock in:
 
@@ -47,6 +48,9 @@ a look they're On Air's plain ones. Everything on screen is printable ASCII.
   `cw` x `ch`, at most 12 x 7) and its `landed`, `cancelled` and `diverted` words. `colors` adds
   `alert1` and `alert2`, the theme's alert colours. Without `live` the app flies its own plain
   airliner and says LANDED, CANCELED and DIVERTED.
+- `guest`: the guest room screen, `{anim: "look-a/guest.anim"}`. It is there only while guest mode
+  is on. The app shows it instead of meetings, flights and the Uber ride when the Mac is off, and
+  as the stand-in under On Air's screen while the Mac is on.
 
 A flight in the calendar keeps its flight screen until it leaves (never the countdown), then
 shows the theme's in-flight words with the route and the landing time taking turns, while Home

@@ -55,8 +55,16 @@ public struct BarHomeLook {
     /// and `ch`, and the `landed`, `cancelled` and `diverted` words. `uber` is the ride home's:
     /// `pickup` and `home` words, with {time} filled in, and the theme's `words` opening line 2.
     public let screens: [String: [String: Any]]
+    /// The guest room's looping screen, in the slot; nil when guest mode is off.
+    public let guest: String?
     /// Changes whenever anything the bar gets changes.
     public let key: String
+
+    public init(kind: Kind, files: [File], clock: Clock?, elements: [[String: Any]], colors: [String: String],
+                screens: [String: [String: Any]], guest: String? = nil, key: String) {
+        self.kind = kind; self.files = files; self.clock = clock; self.elements = elements
+        self.colors = colors; self.screens = screens; self.guest = guest; self.key = key
+    }
 
     public static let fps = 8
     /// On Air's clock is "h:mm", 12-hour, without AM or PM (SignPlanner.clock).
@@ -79,6 +87,7 @@ public struct BarHomeLook {
             out["clock"] = ["tpl": clock.template, "x": clock.x, "w": clock.width, "y": clock.y,
                             "g": Dictionary(uniqueKeysWithValues: clock.widths.map { (String($0.key), $0.value) })]
         }
+        if let guest { out["guest"] = ["anim": dir + guest] }
         if kind == .elements {
             out["elements"] = elements.map { e -> [String: Any] in
                 var e = e
@@ -90,7 +99,7 @@ public struct BarHomeLook {
     }
 
     /// The idle screen On Air would show for `input` (its theme, idle words, tag and icon), taken apart.
-    public static func build(_ input: SignInput, icons: [String: PixelIcon]) -> BarHomeLook {
+    public static func build(_ input: SignInput, icons: [String: PixelIcon], guestName: String? = nil) -> BarHomeLook {
         let marked = SignPlanner.idle(input, clock: mark)
         let turns = marked.line2Cycle.isEmpty ? [marked.line2] : marked.line2Cycle
         let clockTurns = Set(turns.filter { $0.contains(mark) })
@@ -139,15 +148,24 @@ public struct BarHomeLook {
 
         let (screens, screenFiles) = meetingScreens(input.theme, icons: icons)
         files += screenFiles.filter { f in !files.contains { $0.name == f.name } }
+        var guestFile: String?
+        if let guestName {
+            var guestIcons = icons
+            GuestRoom.addIcons(input.theme, to: &guestIcons)
+            let frames = SignRenderer.frames(GuestRoom.screen(input.theme, name: guestName),
+                                             icons: guestIcons, fps: fps)
+            guestFile = "guest.anim"
+            files.append(File(name: guestFile!, data: BusyAnim.encode(frames: frames, fps: fps)))
+        }
 
         var hash = SHA256()
         let layout = BarHomeLook(kind: kind, files: [], clock: clock, elements: elements, colors: colors, screens: screens,
-                                 key: "").state(dir: "")
+                                 guest: guestFile, key: "").state(dir: "")
         hash.update(data: (try? JSONSerialization.data(withJSONObject: layout, options: [.sortedKeys])) ?? Data())
         for f in files { hash.update(data: Data(f.name.utf8)); hash.update(data: f.data) }
         let key = hash.finalize().prefix(8).map { String(format: "%02x", $0) }.joined()
         return BarHomeLook(kind: kind, files: files, clock: clock, elements: elements, colors: colors, screens: screens,
-                           key: key)
+                           guest: guestFile, key: key)
     }
 
     /// On Air's next, soon, flight and in-meeting screens for this theme (`screens`), and the icons

@@ -119,14 +119,17 @@ extension AppModel {
     func syncHomeLook(_ bar: BusyBarClient, _ now: Date) async -> Bool {
         let idleText = Prefs.string(Prefs.Key.idleText), idleTag = Prefs.string(Prefs.Key.idleTag)
         let iconPath = Prefs.string(Prefs.Key.idleIconPath)
+        let guestOn = Prefs.bool(Prefs.Key.guestMode)
+        let guestName = Prefs.string(Prefs.Key.guestName)
         let theme = self.theme, icons = self.icons
-        let key = [theme.slug, "\(themes.themes.count)", idleText, idleTag, iconPath].joined(separator: "|")
+        let key = [theme.slug, "\(themes.themes.count)", idleText, idleTag, iconPath,
+                   guestOn ? "guest:\(guestName)" : ""].joined(separator: "|")
         return await homeLook.sync(bar, inputKey: key, build: {
             BarHomeLook.build(SignInput(
                 now: now, call: nil, callUntil: nil, next: nil, nextTitle: nil, focus: .off, showFocus: false,
                 showNext: false, showTitles: false, soonWindow: 0, nextWindow: 0, isHome: true, paused: false,
                 alternate: false, theme: theme, idleText: idleText, idleTag: idleTag, customIdleIcon: !iconPath.isEmpty),
-                icons: icons)
+                icons: icons, guestName: guestOn ? guestName : nil)
         }, now: now)
     }
 }

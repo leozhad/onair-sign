@@ -753,6 +753,7 @@ struct BusyBarSettings: View {
                     ForEach([10, 25, 50, 75, 100], id: \.self) { Text("\($0)%").tag($0) }
                 }
             }
+            GuestRoomSettings(model: model)
             Section {
                 Toggle("Keep the sign current when the Mac is locked at home", isOn: $stayAwake)
                 Picker("When the Mac sleeps or quits", selection: whenAsleep) {
@@ -803,6 +804,52 @@ struct BusyBarSettings: View {
         }
     }
 
+}
+
+// MARK: Guest room
+
+/// Guest mode belongs with the other screen choices: it replaces meetings, flights and rides
+/// while a guest stays, and the name is the only thing to set. The preview uses the current
+/// theme's own art, so what's here is what the bar shows.
+struct GuestRoomSettings: View {
+    @ObservedObject var model: AppModel
+    @AppStorage(Prefs.Key.guestMode) private var on = false
+    @AppStorage(Prefs.Key.guestName) private var name = ""
+
+    var body: some View {
+        Section {
+            Toggle("Guest room mode", isOn: $on)
+                .onChange(of: on) { _, _ in Task { await model.tick() } }
+            TextField("Guest's name", text: $name, prompt: Text("Maya"))
+                .onChange(of: name) { _, _ in Task { await model.tick() } }
+            GuestRoomPreview(theme: model.theme, icons: model.icons, name: name)
+        } header: {
+            Text("Guest room")
+        } footer: {
+            Footer("While a guest stays, the bar shows their name with the theme's guest screen instead of meetings, flights and Uber rides. Page alerts still appear, and meeting warnings stay quiet. Long names scroll. With Mac-off mode, the bar keeps this screen too.")
+        }
+    }
+}
+
+struct GuestRoomPreview: View {
+    let theme: SignTheme
+    let icons: [String: PixelIcon]
+    let name: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            TimelineView(.animation(minimumInterval: 1.0 / 12)) { timeline in
+                LEDGrid(pixels: SignRenderer.render(
+                    GuestRoom.screen(theme, name: name), icons: icons,
+                    phase: timeline.date.timeIntervalSinceReferenceDate))
+            }
+            .frame(height: 58)
+            Text("Preview in \(theme.name)")
+                .font(.caption).foregroundStyle(.secondary)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Guest room preview for \(GuestRoom.name(name)) in \(theme.name)")
+    }
 }
 
 /// On Air Home, the bar's own app for Mac-off mode: whether it's on the bar, one button to install

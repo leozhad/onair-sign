@@ -13,6 +13,7 @@ rm -rf "$OUT"
   -focusFromPhone YES -focusEntity binary_sensor.iphone_focus -focusReportedAt "$(($(date +%s) - 600))" \
   -speakers "media_player.office, media_player.kitchen" -haVoice en_US-lessac-medium \
   -macOutputs builtin -macCalendars YES -macCalendarIDs "" \
+  -guestMode '<false/>' -guestName Maya \
   -calendarEnabled YES -calendarCommand /usr/local/bin/calendar-mcp-server \
   -pageSender alerts.example.com -pageSenderName "" \
   -awsSource cliProfile -awsProfile default \

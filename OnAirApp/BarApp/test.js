@@ -379,6 +379,21 @@ test("the minute's redraw waits for a read still in flight, then goes", async ()
   assert.equal(draws(app.bar).length, 3, "one redraw a minute, never two");
 });
 
+test("guest mode: the guest screen wins while the Mac is off", async () => {
+  const look = Object.assign({}, TNG_LOOK, { guest: { anim: "look-a/guest.anim" } });
+  const app = await boot({ "state.json": withLook(look, { meetings: [meeting(T0 - 60, T0 + 600)] }),
+    "ha.json": homeFile(true) });
+  const d = lastDraw(app.bar);
+  assert.deepEqual(anims(d).map((e) => e.path), ["look-a/guest.anim"]);
+  assert.equal(byId(d, "line1"), undefined, "the guest screen is one loop, not the meeting");
+});
+
+test("a bad guest screen is dropped and the rest of the look still works", async () => {
+  const look = Object.assign({}, STILL_LOOK, { guest: { anim: "../evil.anim" } });
+  const { bar } = await boot({ "state.json": withLook(look), "ha.json": homeFile(false) });
+  assert.equal(byId(lastDraw(bar), "line1").text, "HOME");
+});
+
 test("a theme without a clock is still redrawn at each minute, so its loop restarts there", async () => {
   const look = Object.assign({}, TNG_LOOK);
   delete look.clock;

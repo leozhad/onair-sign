@@ -172,12 +172,16 @@ final class AppModel: ObservableObject {
         // Set directly, not through the title cache, so demo data never lands on disk.
         nextTitle = next.map { _ in CleanTitle(display: "Q4 Budget", spoken: "Q4 budget review") }
         focus = scene == .doNotDisturb ? FocusState(isOn: true, name: "Do Not Disturb", source: "Shortcuts") : .off
-        screen = SignPlanner.plan(SignInput(
-            now: now, call: call, callUntil: current?.end, next: next, nextTitle: nextTitle, focus: focus,
-            showFocus: true, showNext: true, showTitles: true, soonWindow: 180, nextWindow: 12 * 3600,
-            isHome: true, paused: false, alternate: false, theme: theme,
-            idleText: Prefs.string(Prefs.Key.idleText), idleTag: Prefs.string(Prefs.Key.idleTag),
-            customIdleIcon: !Prefs.string(Prefs.Key.idleIconPath).isEmpty, alert: scene == .alert ? "SEV 2" : nil))
+        if Prefs.bool(Prefs.Key.guestMode) {
+            screen = GuestRoom.screen(theme, name: Prefs.string(Prefs.Key.guestName))
+        } else {
+            screen = SignPlanner.plan(SignInput(
+                now: now, call: call, callUntil: current?.end, next: next, nextTitle: nextTitle, focus: focus,
+                showFocus: true, showNext: true, showTitles: true, soonWindow: 180, nextWindow: 12 * 3600,
+                isHome: true, paused: false, alternate: false, theme: theme,
+                idleText: Prefs.string(Prefs.Key.idleText), idleTag: Prefs.string(Prefs.Key.idleTag),
+                customIdleIcon: !Prefs.string(Prefs.Key.idleIconPath).isEmpty, alert: scene == .alert ? "SEV 2" : nil))
+        }
         screenSince = now
     }
 
@@ -224,7 +228,7 @@ final class AppModel: ObservableObject {
         focus = urlFocus.isOn ? urlFocus : macFocus.isOn ? macFocus : phoneFocus
 
         // 3. Pick the screen
-        let planned = SignPlanner.plan(SignInput(
+        let normal = SignPlanner.plan(SignInput(
             now: now, call: call, callUntil: current?.end, next: next, nextTitle: nextTitle, focus: focus,
             showFocus: Prefs.bool(Prefs.Key.showFocus), showNext: Prefs.bool(Prefs.Key.showNext),
             showTitles: Prefs.bool(Prefs.Key.showTitles),
@@ -235,6 +239,12 @@ final class AppModel: ObservableObject {
             idleText: Prefs.string(Prefs.Key.idleText), idleTag: Prefs.string(Prefs.Key.idleTag),
             customIdleIcon: !Prefs.string(Prefs.Key.idleIconPath).isEmpty,
             alert: Prefs.bool(Prefs.Key.alertsEnabled) ? alert?.level : nil, alertLabel: alert?.label))
+        // Guest mode is a room sign, not a work display: it replaces meetings, flights and rides,
+        // but an urgent page still comes through and Pause still blanks the bar.
+        let planned = GuestRoom.activeScreen(
+            normal: normal, theme: theme, name: Prefs.string(Prefs.Key.guestName),
+            guestOn: Prefs.bool(Prefs.Key.guestMode), paused: pausedUntil != nil,
+            pageShowing: Prefs.bool(Prefs.Key.alertsEnabled) && alert != nil)
         if planned != screen {
             if planned.kind != screen.kind { screenSince = now }
             screen = planned
@@ -671,7 +681,8 @@ final class AppModel: ObservableObject {
     }
 
     private func maybeAnnounce(_ now: Date) async {
-        guard !tourActive, Prefs.bool(Prefs.Key.announce), let next, next.announces, !announced.contains(next.id) else { return }
+        guard !tourActive, !Prefs.bool(Prefs.Key.guestMode), Prefs.bool(Prefs.Key.announce),
+              let next, next.announces, !announced.contains(next.id) else { return }
         let left = next.start.timeIntervalSince(now)
         guard left > 0, left <= TimeInterval(Prefs.int(Prefs.Key.announceMinutes) * 60) else { return }
         announced.insert(next.id)
@@ -1037,7 +1048,8 @@ final class AppModel: ObservableObject {
         if let cached = iconCache, cached.key == key { return cached.icons }
         let custom = Prefs.string(Prefs.Key.idleIconPath)
         let customIcon = custom.isEmpty ? nil : PixelIcon.load(from: Prefs.expand(custom))
-        let set = SignIcons.set(for: theme, customIdle: customIcon)
+        var set = SignIcons.set(for: theme, customIdle: customIcon)
+        GuestRoom.addIcons(theme, to: &set)
         iconCache = (key, set)
         return set
     }
@@ -1076,6 +1088,8 @@ final class AppModel: ObservableObject {
         let title = CleanTitle(display: "Q4 Budget", spoken: "Q4 budget review")
         let flightTitle = CleanTitle(display: "SEA-LAX ZZ 123", spoken: "flight")
         let icons = SignIcons.set(for: theme, customIdle: nil)
+        var guestIcons = icons
+        GuestRoom.addIcons(theme, to: &guestIcons)
         func sample(_ label: String, still: Double = 0, call: Platform? = nil, next: Meeting? = nil,
                     nextTitle: CleanTitle? = nil, focus: FocusState = .off, alert: String? = nil) -> ThemeSample {
             ThemeSample(label: label, stillOffset: still) { phase in
@@ -1094,11 +1108,14 @@ final class AppModel: ObservableObject {
         let ride = ThemeSample(label: "Uber ride home (Mac off, after landing)", stillOffset: 0) { phase in
             UberRideScreen.render(TourScreens.ride(now: now), theme: theme, icons: icons, phase: phase)
         }
+        let guest = ThemeSample(label: "Guest room", stillOffset: 0) { phase in
+            SignRenderer.render(GuestRoom.screen(theme, name: "Maya"), icons: guestIcons, phase: phase)
+        }
         return [sample("Idle", still: 13.5), sample("Next meeting", next: later), sample("3 minutes before", next: soon),
                 sample("On a call", call: .zoom),
                 sample("Do Not Disturb", focus: FocusState(isOn: true, name: "Do Not Disturb", source: "")),
                 sample("Page alert", alert: Prefs.string(Prefs.Key.alertLabel)),
-                sample("Next flight", next: flight, nextTitle: flightTitle), live, ride]
+                sample("Next flight", next: flight, nextTitle: flightTitle), live, ride, guest]
     }
 
     func reloadThemes() {
@@ -1175,7 +1192,7 @@ final class AppModel: ObservableObject {
             var payload = SignPlanner.drawPayload(screen, application: bar.application)
             if screen.isAnimated {
                 // Moving screens go to the bar as one looping .anim of exactly what the preview draws.
-                let fps = screen.kind == .alert ? 12 : 8
+                let fps = screen.animationFPS ?? (screen.kind == .alert ? 12 : 8)
                 let frames = SignRenderer.frames(screen, icons: icons, fps: fps)
                 var hasher = Hasher()
                 for f in frames { for p in f { hasher.combine(p) } }
@@ -1244,13 +1261,15 @@ final class AppModel: ObservableObject {
             }
             return
         }
-        guard Prefs.bool(Prefs.Key.awayIdle), let bar = barClient() else { return }
+        guard let bar = barClient() else { return }
         let input = SignInput(
             now: Date(), call: nil, callUntil: nil, next: nil, nextTitle: nil, focus: .off, showFocus: false,
             showNext: false, showTitles: false, soonWindow: 0, nextWindow: 0, isHome: true, paused: false,
             alternate: false, theme: theme, idleText: Prefs.string(Prefs.Key.idleText), idleTag: Prefs.string(Prefs.Key.idleTag),
             customIdleIcon: !Prefs.string(Prefs.Key.idleIconPath).isEmpty)
-        let away = SignPlanner.away(input)
+        let guestOn = Prefs.bool(Prefs.Key.guestMode) && pausedUntil == nil
+        guard guestOn || Prefs.bool(Prefs.Key.awayIdle) else { return }
+        let away = guestOn ? GuestRoom.screen(theme, name: Prefs.string(Prefs.Key.guestName)) : SignPlanner.away(input)
         do {
             if !assetsUploaded {
                 for (name, icon) in icons { if let png = icon.png() { try await Self.upload("\(name).png", png, to: bar) } }
@@ -1258,9 +1277,10 @@ final class AppModel: ObservableObject {
             }
             var payload = SignPlanner.drawPayload(away, application: bar.application)
             if away.isAnimated {
-                let frames = SignRenderer.frames(away, icons: icons, fps: 8)
+                let fps = away.animationFPS ?? 8
+                let frames = SignRenderer.frames(away, icons: icons, fps: fps)
                 let name = lastAnim?.name == "screen-a.anim" ? "screen-b.anim" : "screen-a.anim"
-                try await Self.upload(name, BusyAnim.encode(frames: frames, fps: 8), to: bar)
+                try await Self.upload(name, BusyAnim.encode(frames: frames, fps: fps), to: bar)
                 lastAnim = nil
                 payload = ["application_name": bar.application, "priority": 50, "elements": [
                     ["id": "screen", "type": "animation", "path": name, "loop": true, "x": 0, "y": 0, "display": "front"],
@@ -1270,7 +1290,8 @@ final class AppModel: ObservableObject {
             if let payload { try await bar.draw(SignPlanner.withTimeout(payload, seconds: nil)) }
             lastBar = nil
             barElements = nil
-            log.info("left the idle screen on the bar")
+            if guestOn { log.info("left the guest room screen on the bar") }
+            else { log.info("left the idle screen on the bar") }
         } catch {
             log.error("couldn't leave the idle screen: \(error.localizedDescription, privacy: .public)")
         }

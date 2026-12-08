@@ -5,6 +5,11 @@ section here (see Releases in the README).
 
 ## [Unreleased]
 
+## [1.8.0] - 2026-12-08
+
+- **Guest room mode**: type a guest's name in Settings > BUSY Bar > Guest room, or turn it on from the menu. The bar shows the name with the theme's own room screen instead of meetings, flights and Uber rides; page alerts still come through and meeting warnings stay quiet. The Matrix spoon bends, and the Borg alcove pulses with green-white arcs. Settings > Theme previews the guest screen, and the tour has a Guest room step.
+- **Guest room on the bar when the Mac is off**: On Air Home 0.5.0 keeps the guest screen in its own look, so the bar shows it while the Mac sleeps or quits. On Air leaves the guest screen on the bar when Mac-off mode is off, too.
+
 ## [1.7.5] - 2026-12-07
 
 - **Clearer words throughout**: Settings and the menu say what they mean. On Air Home now says "Home Assistant sends your home/away state every 10 minutes; updates older than 30 minutes are ignored", and its status reads "Home, updated ..." or "Away, updated ...". The away menu says the sign is idle, not blank.
