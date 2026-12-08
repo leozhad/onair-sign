@@ -173,7 +173,7 @@ struct CalendarSettings: View {
             } header: {
                 Text("Meeting titles")
             } footer: {
-                Footer("Each place a title can go. With a switch off, that place gets only the app and the time.")
+                Footer("Choose where titles appear. A place that's off gets only the app and the time.")
             }
             Section {
                 Toggle("Shorten titles with Amazon Bedrock", isOn: $aiTitles)
@@ -205,8 +205,8 @@ struct CalendarSettings: View {
                 Text("Amazon Bedrock")
             } footer: {
                 Footer(awsSource == Prefs.AWSSource.cliProfile.rawValue
-                    ? "Each title goes to Bedrock once, and the short version stays on this Mac. The CLI profile uses the AWS CLI's own sign-in, such as SSO or a credential_process. A broad profile can do more than call Bedrock; IAM Roles Anywhere gives On Air a role that can only call Bedrock."
-                    : "Each title goes to Bedrock once, and the short version stays on this Mac. Set Up needs an AWS CLI profile that can create IAM roles, once. The role it makes can only call one Bedrock model, and its credentials last an hour.")
+                    ? "Each title goes to Bedrock once, and the short version stays on this Mac. The CLI profile uses the AWS CLI's own sign-in, such as SSO or a credential_process. On Air can use every permission that profile has; IAM Roles Anywhere limits it to Bedrock."
+                    : "Each title goes to Bedrock once, and the short version stays on this Mac. Set Up runs once with an AWS CLI profile that can create IAM roles. The role it makes can only call one Bedrock model, and its credentials last an hour.")
             }
         }
         .formStyle(.grouped)
@@ -260,7 +260,7 @@ struct CalendarSettings: View {
         case .ok: return "Bedrock is working"
         case .failing(let why): return "Bedrock failed: \(why)"
         case .unknown: return "Testing…"
-        case .off: return "Not used yet"
+        case .off: return "Not tested yet"
         }
     }
 }
@@ -448,7 +448,7 @@ struct SoundSettings: View {
             } header: {
                 Text("When sounds play")
             } footer: {
-                Footer("Meeting warnings and page alerts speak only during these hours. Outside them the sign still changes, but stays silent. Quiet at the Mac skips spoken meeting warnings; page alerts always speak and the screens still show the warning. The bar's countdown and the Home Assistant event start with the warning. Whether warnings say the meeting's title is in Settings > Calendar.")
+                Footer("Meeting warnings and page alerts speak only during these hours. Outside them the sign still changes, but stays silent. Quiet at the Mac skips spoken meeting warnings; page alerts still speak within those hours, and the screens still show the warning. The bar's countdown and the Home Assistant event start with the warning. Calendar controls whether the meeting title is spoken.")
             }
             Section {
                 MultiPicker(title: "Speakers", none: "None", choices: haSpeakerChoices, selected: haSpeakerBinding)
@@ -515,7 +515,7 @@ struct SoundSettings: View {
         switch output {
         case .homeAssistant: return MultiPicker.summary(Prefs.speakerList, haSpeakerChoices, none: "No speakers chosen")
         case .mac: return MultiPicker.summary(Prefs.lines(Prefs.Key.macOutputs), macChoices, none: "No outputs chosen")
-        case .bar: return isSetUp(.bar) ? "Its own speaker" : "Not driven"
+        case .bar: return isSetUp(.bar) ? "Its own speaker" : "Not set up"
         }
     }
 
@@ -740,7 +740,7 @@ struct BusyBarSettings: View {
                 }
                 LabeledContent("Status", value: status)
             } footer: {
-                Footer("Over Wi-Fi, a name such as busybar.example.net keeps working when the bar's address changes; On Air only talks to it when the name points to your own network. The access key is kept in your Keychain as \"\(keyService)\". Turn it on on the bar so other devices on your Wi-Fi can't change the bar.")
+                Footer("Over Wi-Fi, a name such as busybar.example.net keeps working when the bar's address changes; On Air only talks to it when the name points to your own network. The access key is kept in your Keychain as \"\(keyService)\". Turn on HTTP API over Wi-Fi on the bar and set this access key, so other devices on your Wi-Fi can't change it.")
             }
             Section("Screens") {
                 Toggle("Show the next meeting", isOn: $showNext)
@@ -786,9 +786,9 @@ struct BusyBarSettings: View {
             : "A locked Mac sleeps on its own schedule."
         switch whenAsleep.wrappedValue {
         case .idle:
-            return locked + " Without the Mac the bar can't keep a clock, so the idle screen shows the theme's tag instead."
+            return locked + " This idle screen shows the theme's tag instead of a live clock."
         case .home:
-            return locked + " On Air Home is the bar's own app: leave the bar in APPS mode with it picked. Every minute On Air sends it the next 12 hours of meetings, so it shows the clock and those meetings while Home Assistant says you're home, and the idle screen while you're away."
+            return locked + " On Air Home is an app on the bar: leave the bar in APPS mode with it picked. Every minute On Air sends it the next 12 hours of meetings, so it shows the clock and those meetings while Home Assistant says you're home, and the idle screen while you're away."
         case .nothing:
             return locked + " On Air's last screen clears after 3 minutes, and the bar shows its own."
         }
@@ -833,7 +833,7 @@ struct OnAirHomeSection: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             Toggle("Keep On Air Home up to date", isOn: $autoUpdate)
-            LabeledContent("Home Assistant") {
+            LabeledContent("Home/away updates") {
                 Text(presenceText).foregroundStyle(.secondary)
                 Link("Set Up…", destination: Self.packageDoc)
             }
@@ -893,13 +893,13 @@ struct OnAirHomeSection: View {
 
     private var presenceText: String {
         switch app.presence {
-        case .unknown: return app.status == .notInstalled ? "Needs On Air Home" : "Not read yet"
-        case .none: return "No word yet"
-        case .unreadable: return "Its ha.json isn't readable"
+        case .unknown: return app.status == .notInstalled ? "Needs On Air Home" : "No update yet"
+        case .none: return "No update yet"
+        case .unreadable: return "Home Assistant's file on the bar isn't readable"
         case .word(let p):
             let when = p.at.formatted(.relative(presentation: .named))
-            guard p.isFresh(now: Date()) else { return "Last word \(when), too old to count" }
-            return p.home ? "Says you're home (\(when))" : "Says you're away (\(when))"
+            guard p.isFresh(now: Date()) else { return "Last update \(when), too old to use" }
+            return p.home ? "Home, updated \(when)" : "Away, updated \(when)"
         }
     }
 
@@ -907,7 +907,7 @@ struct OnAirHomeSection: View {
         guard let bundled = app.bundled else {
             return "This copy of On Air doesn't carry On Air Home, so install it by hand: see OnAirApp/BarApp/README.md. A copy built with scripts/build-app.sh carries it."
         }
-        return "On Air carries On Air Home \(bundled.version) and installs it on the bar over your network, leaving the bar's other apps alone. Installing replaces the app's files, so On Air puts the theme's look straight back. Kept up to date, On Air updates it when it carries a newer version, without starting it, so the bar keeps showing what it was; it never installs it on a bar that doesn't have it. Home Assistant's package tells the app whether you're home every 10 minutes; word older than 30 minutes doesn't count."
+        return "On Air carries On Air Home \(bundled.version). Installing replaces only On Air Home, then On Air puts the theme's look back. When Keep On Air Home up to date is on, On Air installs a newer version it carries but doesn't start it, so the bar keeps showing what it was. It never installs On Air Home on a bar that doesn't already have it. Home Assistant sends your home/away state every 10 minutes; updates older than 30 minutes are ignored."
     }
 }
 
@@ -955,7 +955,7 @@ struct ThemeSettings: View {
                 TextField("Words", text: $idleText, prompt: Text(model.theme.text.idle1))
                 TextField("Tag", text: $idleTag, prompt: Text(model.theme.text.tag.isEmpty ? "None" : model.theme.text.tag))
                 LabeledContent("Icon") {
-                    Text(idleIcon.isEmpty ? "The theme's" : URL(fileURLWithPath: idleIcon).lastPathComponent)
+                    Text(idleIcon.isEmpty ? "The theme's icon" : URL(fileURLWithPath: idleIcon).lastPathComponent)
                         .foregroundStyle(.secondary)
                     Button("Choose…") { chooseIcon() }
                     if !idleIcon.isEmpty { Button("Use the Theme's") { idleIcon = ""; model.resetBarConnection() } }
@@ -1100,7 +1100,7 @@ struct FocusSettings: View {
             Section {
                 Toggle("Show Focus on the BUSY Bar", isOn: $showFocus)
                 LabeledContent("Now", value: model.focusText)
-                LabeledContent("Last word from Shortcuts", value: reportedAt > 0
+                LabeledContent("Last update from Shortcuts", value: reportedAt > 0
                     ? Date(timeIntervalSince1970: reportedAt).formatted(date: .abbreviated, time: .shortened) : "Never")
             } header: {
                 Text("Focus")
@@ -1130,7 +1130,7 @@ struct FocusSettings: View {
                 } header: {
                     Text("From macOS")
                 } footer: {
-                    Footer("Shows on the bar as Do Not Disturb, because macOS only says a Focus is on, not which one. Keep \"Share Focus status\" on in System Settings > Focus. If On Air is an allowed app in a Focus, that Focus doesn't count.")
+                    Footer("The bar shows Do Not Disturb because macOS says only that a Focus is on, not which one. Keep \"Share Focus status\" on in System Settings > Focus. If On Air is an allowed app in a Focus, that Focus doesn't count.")
                 }
             }
             Section {
@@ -1243,7 +1243,7 @@ struct HomeAssistantSettings: View {
                 EntityPicker(title: "Person", none: "Nobody (always treat as home)",
                              options: model.haEntities.filter { $0.domain == "person" }, selection: $person)
             } footer: {
-                Footer("The sign goes blank and warnings stop when this person is away.")
+                Footer("The sign shows the idle screen and nothing is spoken while this person is away.")
             }
             Section("What On Air sends") {
                 Text("sensor.onair_call, sensor.onair_next_meeting, sensor.onair_focus and sensor.onair_sign, plus an onair_meeting_soon event before each meeting.")
@@ -1396,7 +1396,7 @@ struct PageAlertSettings: View {
             } header: {
                 Text("From Home Assistant and links")
             } footer: {
-                Footer("The switch turning on raises an alert; Clear Alert turns a helper switch off again. Shortcuts and scripts can open the links.")
+                Footer("Turning the switch on raises an alert. Clear Alert turns a helper switch off again. Shortcuts and scripts can open the links.")
             }
             .disabled(!enabled)
     }
@@ -1411,9 +1411,9 @@ struct PageAlertSettings: View {
             parts.append("A page title can name a security issue, and it will be on your sign. It goes to Bedrock in your AWS account when shortening is on.")
         }
         if speak && speakTitle {
-            parts.append("The title is spoken only when you're home: Home Assistant's text-to-speech gets the sentence (Piper runs on your own server), or the Mac says it itself.")
+            parts.append("The title is spoken only when you're home: Home Assistant speaks it with its text-to-speech voice (Piper runs on your own server), or the Mac speaks it with its own voice.")
         } else if labelMode != "title" {
-            parts.append("Only the severity leaves this Mac; Home Assistant gets on or off.")
+            parts.append("Only the severity is shown; Home Assistant only gets on or off.")
         }
         return parts.joined(separator: " ")
     }

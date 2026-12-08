@@ -391,12 +391,12 @@ struct TourPanel: View {
             }
             VStack(alignment: .leading, spacing: 12) {
                 Spacer().frame(height: 12)
-                PanelButton(title: runner.isBusy ? (runner.phase == .halting ? "Halting" : "Engaged") : "Begin tour",
+                PanelButton(title: runner.isBusy ? (runner.phase == .halting ? "Stopping" : "Running") : "Begin tour",
                             color: Panel.orange, height: 64, pulsing: runner.isBusy, disabled: runner.isBusy) {
                     runner.start()
                 }
                 .keyboardShortcut(.defaultAction)
-                PanelButton(title: "Halt", color: Panel.red, height: 44, disabled: !runner.isBusy || runner.phase == .halting) {
+                PanelButton(title: "Stop", color: Panel.red, height: 44, disabled: !runner.isBusy || runner.phase == .halting) {
                     runner.halt()
                 }
                 .keyboardShortcut(.cancelAction)
@@ -472,10 +472,10 @@ struct TourPanel: View {
             case .standby: return ("Standing by", Panel.lilac)
             case .preparing: return ("Preparing", Panel.gold)
             case .running: return ("Tour in progress", Panel.orange)
-            case .halting: return ("Halting", Panel.red)
+            case .halting: return ("Stopping", Panel.red)
             case .done: return ("Tour complete", Panel.blue)
-            case .halted: return ("Tour halted", Panel.red)
-            case .failed: return ("Unable to comply", Panel.red)
+            case .halted: return ("Tour stopped", Panel.red)
+            case .failed: return ("Tour failed", Panel.red)
             }
         }()
         let blink = runner.isBusy && (tick / 7) % 2 == 0

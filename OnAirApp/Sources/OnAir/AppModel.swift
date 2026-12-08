@@ -881,7 +881,7 @@ final class AppModel: ObservableObject {
     func speak(_ text: String, as kind: SoundKind, alert: AlertClip? = nil) async {
         let outputs = Prefs.routing.outputs(for: kind, available: soundOutputsSetUp)
         guard !outputs.isEmpty else {
-            notice = "Nothing is set to play \(kind.label.lowercased()). Choose where in Settings > Sound & Alerts."
+            notice = "No output is set to play \(kind.label.lowercased()). Choose where in Settings > Sound & Alerts."
             return
         }
         await speak(text, on: outputs, alert: alert)
@@ -1391,7 +1391,7 @@ final class AppModel: ObservableObject {
     var homeText: String {
         switch isHome {
         case .some(true): return "You're home"
-        case .some(false): return "You're away, so the sign is blank"
+        case .some(false): return "You're away, so the sign is idle"
         case .none:
             if case .failing = haStatus { return "Can't reach Home Assistant, so nothing is spoken" }
             return "Home status unknown"

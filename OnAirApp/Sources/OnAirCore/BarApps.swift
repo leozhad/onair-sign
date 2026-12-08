@@ -128,7 +128,7 @@ public struct BarHomePresence: Equatable, Sendable {
     public let home: Bool
     public let at: Date
 
-    /// The app ignores older word, as `HA_STALE_AFTER` in main.js does.
+    /// The app ignores older state, as `HA_STALE_AFTER` in main.js does.
     public static let freshFor: TimeInterval = 1800
 
     public init(home: Bool, at: Date) {

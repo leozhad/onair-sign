@@ -237,9 +237,9 @@ readable.
 
 Settings > Sound & Alerts > Page alerts turns them on or off, and Settings > Sound & Alerts picks where they're spoken.
 Before the spoken line, each of those outputs plays the theme's alert sound (see
-[Sounds](sounds.md#page-alert-sound)). An alert takes over the sign (it
-still goes blank when you're away) until it's cleared in the menu, from the switch, or after
-the time limit. It's raised by:
+[Sounds](sounds.md#page-alert-sound)). An alert takes over the sign while you're home; when
+you're away, the idle screen stays up. The alert lasts until it's cleared in the menu, from
+the switch, or after the time limit. It's raised by:
 
 | Way | How |
 |---|---|

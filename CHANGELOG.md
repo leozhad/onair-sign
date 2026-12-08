@@ -5,6 +5,11 @@ section here (see Releases in the README).
 
 ## [Unreleased]
 
+## [1.7.5] - 2026-12-07
+
+- **Clearer words throughout**: Settings and the menu say what they mean. On Air Home now says "Home Assistant sends your home/away state every 10 minutes; updates older than 30 minutes are ignored", and its status reads "Home, updated ..." or "Away, updated ...". The away menu says the sign is idle, not blank.
+- **Fixed unclear labels**: "Not driven" is "Not set up", "Not used yet" is "Not tested yet", "No word yet" is "No update yet", and the tour's Halt is Stop. Focus, page alert and sound text now says who does what.
+
 ## [1.7.4] - 2026-12-07
 
 - **Preferences follows macOS better**: six panes instead of eight (Home has Home Assistant and Focus; Sound & Alerts has the sound routing and page alerts), so the toolbar stays put and every tab fits. The toolbar's icons no longer animate, Settings reopens the last pane, and the window is wide enough for the controls.

@@ -38,7 +38,7 @@ struct MenuBarView: View {
             Divider()
 
             HStack {
-                Text("Show Focus on BUSY Bar")
+                Text("Show Focus on the BUSY Bar")
                 Spacer()
                 Toggle("Show Focus on BUSY Bar", isOn: $showFocus)
                     .labelsHidden()
@@ -47,9 +47,9 @@ struct MenuBarView: View {
             }
 
             HStack {
-                Text("Page Alerts")
+                Text("Page alerts")
                 Spacer()
-                Toggle("Page Alerts", isOn: Binding(get: { alertsOn }, set: { on in
+                Toggle("Page alerts", isOn: Binding(get: { alertsOn }, set: { on in
                     alertsOn = on
                     if !on { model.clearAlert() }   // turning alerts off also ends one that's showing
                 }))
@@ -57,7 +57,7 @@ struct MenuBarView: View {
                     .toggleStyle(.switch)
                     .controlSize(.small)
             }
-            .help("Red alert and the other themes' page screens, and their spoken line")
+            .help("Shows the theme's page screen and speaks the page")
 
             HStack(spacing: 8) {
                 Menu {
@@ -68,7 +68,7 @@ struct MenuBarView: View {
                         Button("Resume") { model.pause(for: nil) }
                     }
                 } label: {
-                    Text(model.pausedUntil == nil ? "Pause Sign" : "Paused")
+                    Text(model.pausedUntil == nil ? "Pause sign" : "Paused")
                 }
                 .menuStyle(.borderlessButton)
                 .fixedSize()
@@ -76,7 +76,7 @@ struct MenuBarView: View {
                 Spacer()
 
                 Button("Test Announcement") { model.testAnnouncement() }
-                    .help("Speaks the next warning now on your Home Assistant speakers")
+                    .help("Plays the meeting warning now where Sound & Alerts sends it")
                 Button {
                     model.refreshCalendar()
                 } label: {
@@ -141,7 +141,7 @@ struct SignPreview: View {
             .accessibilityElement()
             .accessibilityLabel("BUSY Bar screen: \(model.screen.line1) \(model.screen.line2)")
 
-            Label(model.livePixels == nil ? "Preview. BUSY Bar not connected." : "Live from your BUSY Bar",
+            Label(model.livePixels == nil ? "Preview, not connected to your BUSY Bar" : "Live from your BUSY Bar",
                   systemImage: model.livePixels == nil ? "eye" : "dot.radiowaves.left.and.right")
                 .font(.caption)
                 .foregroundStyle(.secondary)

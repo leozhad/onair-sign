@@ -188,7 +188,7 @@ public final class OnAirHomeInstaller: ObservableObject {
         return said
     }
 
-    /// Screenshots: a bar with the bundled version installed, and Home Assistant's word from a few minutes ago.
+    /// Screenshots: a bar with the bundled version installed, and Home Assistant's state from a few minutes ago.
     public func applyDemo(now: Date) {
         status = .installed(bundled?.version ?? "0.4.1")
         presence = .word(BarHomePresence(home: true, at: now.addingTimeInterval(-240)))

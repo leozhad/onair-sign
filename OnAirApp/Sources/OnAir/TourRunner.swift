@@ -202,7 +202,7 @@ final class TourRunner: ObservableObject {
         guard isBusy, phase != .halting else { return }
         haltRequested = true
         phase = .halting
-        detail = "Halting the tour"
+        detail = "Stopping the tour"
     }
 
     /// Halts a tour and waits until the bar has been given back, at most `seconds`.

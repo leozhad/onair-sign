@@ -175,7 +175,7 @@ struct RolesAnywhereSetupSheet: View {
                     TextField("Certificate:", text: $commonName)
                 }
             }
-            Text("Any profile the AWS CLI knows works; the role goes in that profile's account. It needs to create IAM roles and CloudFormation stacks. On Air uses it only now, and to remove the setup later.")
+            Text("Any profile the AWS CLI knows works; the role goes in that profile's account. It needs to create IAM roles and CloudFormation stacks. On Air uses it only for setup, and to remove the setup later.")
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
 
             GroupBox {

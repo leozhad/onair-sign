@@ -58,7 +58,7 @@ and the [credential helper downloads and checksums](https://docs.aws.amazon.com/
 
 ## What to know
 
-- Set Up needs admin-level rights once (IAM roles and CloudFormation). The role it leaves
+- Set Up runs once with admin-level rights (IAM roles and CloudFormation). The role it leaves
   behind can only list and call Bedrock models. To limit it, deploy the template by hand
   with `ModelIdPattern`, for example `anthropic.claude-*`.
 - A model from another company (Meta, Mistral, OpenAI and others) that nobody in the account
