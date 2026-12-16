@@ -5,6 +5,8 @@ section here (see Releases in the README).
 
 ## [Unreleased]
 
+- **Uber tracking stays off once you're home**: the Home Assistant Uber package started the ride poller again whenever you left home while the flight sensor still showed the last LAX landing: a brief away reading at home, an errand, or leaving for the next trip. Getting home now marks that flight done in a new `input_text.onair_uber_done_key`, and only a new LAX landing starts tracking. Turning `input_boolean.onair_uber_track` on by hand still works. Home Assistant only; the app and the bar are unchanged.
+
 ## [1.8.1] - 2026-12-16
 
 - **BUSY Bar firmware 1.6.2**: when a new screen drops a picture, On Air now names the file it was drawn with. The new firmware rejected the whole draw for the old placeholder file, so the last screen stayed up for about 30 seconds and the bar flashed before On Air cleared it and drew again.

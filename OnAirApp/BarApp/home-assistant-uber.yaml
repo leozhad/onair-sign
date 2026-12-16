@@ -16,11 +16,21 @@
 #
 # input_boolean.onair_uber_track latches from a LAX landing until you're home, so a new or cleared
 # flight sensor doesn't stop polling on the way. Turn it on by hand to test a ride away from LAX.
+# Getting home stores that flight's memo key in input_text.onair_uber_done_key, so the same landed
+# flight never starts tracking again: not on a brief away reading at home, not on an errand, not
+# when you leave for the next trip before the flight sensor moves on. A new flight has a new key.
 
 input_boolean:
   onair_uber_track:
     name: "On Air Home Uber tracking"
     icon: mdi:car
+
+# No `initial`, so the key survives a Home Assistant restart.
+input_text:
+  onair_uber_done_key:
+    name: "On Air Home Uber trip done"
+    icon: mdi:car-off
+    max: 255
 
 shell_command:
   onair_uber_enable: "touch /config/onair_uber/enabled"
@@ -55,7 +65,7 @@ rest_command:
 automation:
   - id: onair_uber_track
     alias: "On Air Home: follow Uber after LAX"
-    description: "Starts the NAS ride poller when the TripIt flight lands at LAX, stops it at home."
+    description: "Starts the NAS ride poller when the TripIt flight lands at LAX, stops it at home and marks that flight done."
     mode: queued
     max_exceeded: silent
     triggers:
@@ -71,12 +81,15 @@ automation:
       - variables:
           memo: "{{ state_attr('sensor.on_air_home_flight', 'memo') or {} }}"
           flight: "{{ memo.get('flight') if memo is mapping else none }}"
+          key: "{{ memo.get('key', '') if memo is mapping else '' }}"
           home: "{{ is_state('person.leo_zhadanovsky', 'home') }}"
           landed_lax: >-
             {{ flight is mapping and flight.get('to') == 'LAX'
                and flight.get('st') in ['landed', 'arrived'] }}
+          # This landing hasn't ended at home yet.
+          fresh: "{{ landed_lax and key != states('input_text.onair_uber_done_key') }}"
           was_on: "{{ is_state('input_boolean.onair_uber_track', 'on') }}"
-          track: "{{ not home and (was_on or landed_lax) }}"
+          track: "{{ not home and (was_on or fresh) }}"
       - if:
           - condition: template
             value_template: "{{ home }}"
@@ -84,10 +97,19 @@ automation:
           - action: input_boolean.turn_off
             target:
               entity_id: input_boolean.onair_uber_track
+          - if:
+              - condition: template
+                value_template: "{{ fresh }}"
+            then:
+              - action: input_text.set_value
+                target:
+                  entity_id: input_text.onair_uber_done_key
+                data:
+                  value: "{{ key }}"
         else:
           - if:
               - condition: template
-                value_template: "{{ landed_lax }}"
+                value_template: "{{ fresh }}"
             then:
               - action: input_boolean.turn_on
                 target:

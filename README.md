@@ -189,7 +189,9 @@ you're home. The CLI's encrypted session stays on the NAS, and the poller only r
    `/config/packages/onair_uber.yaml`. It needs the live flight package and the presence package.
 3. Add the `busybar_uber_url` secret its first lines name, then restart Home Assistant. It needs
    On Air Home 0.4.5 or later. `input_boolean.onair_uber_track` turns on at a LAX landing and off
-   when you're home; turn it on by hand to follow a ride away from LAX.
+   when you're home. Getting home also marks that flight done in `input_text.onair_uber_done_key`,
+   so later trips out don't start it again until a new flight lands at LAX. Turn it on by hand to
+   follow a ride away from LAX.
 
 ### The tour
 

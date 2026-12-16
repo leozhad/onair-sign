@@ -112,8 +112,11 @@ the always-on NAS runs [`@crafter/uber-cli`](https://github.com/crafter-station/
 minute and writes the CLI's raw JSON to Home Assistant's `/config/onair_uber/uber.json`.
 [home-assistant-uber.yaml](home-assistant-uber.yaml) starts that poller when
 `sensor.on_air_home_flight` says the flight landed or arrived at LAX, stops it when
-`person.leo_zhadanovsky` is home, and writes the compact `uber.json` below to the bar. Turning
-`input_boolean.onair_uber_track` on by hand works for a ride away from LAX.
+`person.leo_zhadanovsky` is home, and writes the compact `uber.json` below to the bar. The flight
+sensor keeps showing that landing until the next TripIt flight is near, so getting home stores the
+flight's memo key in `input_text.onair_uber_done_key`, and the same landing never starts the poller
+again: not on a brief away reading at home, an errand, or leaving for the next trip. A new flight
+has a new key. Turning `input_boolean.onair_uber_track` on by hand works for a ride away from LAX.
 
 The Uber session is encrypted by the CLI and stays in its `UBER_HOME` on the NAS. No Uber password,
 SMS code or session key belongs in this repo. The poller only reads ride status; it never requests
@@ -189,9 +192,12 @@ answers (`fixtures/aeroapi/`, shaped like real ones): finding the flight, the po
 phase of `flight.json`, a failed poll, a connection, and the aircraft table matching
 `AircraftTypes.swift`.
 
-`test-uber-ha.py` checks the LAX latch and renders `home-assistant-uber.yaml` with the made-up
-Uber CLI answer in `fixtures/uber-status.json`: driver, car, plate, PIN, pickup ETA, arrival and
-home coordinates, no ride, and a CLI error.
+`test-uber-ha.py` runs the tracking automation's actions minute by minute: a LAX landing starts
+the poller, home stops it and marks the flight done, and a brief away reading, an errand and
+leaving for the next trip with the old flight still showing don't start it again, while a new LAX
+flight does and turning it on by hand still works. It also renders the publish templates with the
+made-up Uber CLI answer in `fixtures/uber-status.json`: driver, car, plate, PIN, pickup ETA,
+arrival and home coordinates, no ride, and a CLI error.
 
 `test-onair-home-ha.py` runs `home-assistant.yaml`'s relaunch every 2 minutes against a made-up
 bar: a start after two "App is not running" reads, another app, the app not installed, errors and
