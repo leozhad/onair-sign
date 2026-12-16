@@ -123,8 +123,14 @@ public struct BusyBarClient: Sendable {
         _ = try await send("POST", "/api/apps/launch", query: ["app_id": id], timeout: 15)
     }
 
+    /// A JSON request body. Slashes stay literal: the bar's parser (mongoose's mg_json_unescape)
+    /// knows no `\/` escape, so a draw with "A\/B" gets 400 ".text is required".
+    static func jsonBody(_ object: [String: Any]) throws -> Data {
+        try JSONSerialization.data(withJSONObject: object, options: [.withoutEscapingSlashes])
+    }
+
     public func draw(_ payload: [String: Any]) async throws {
-        _ = try await send("POST", "/api/display/draw", body: try JSONSerialization.data(withJSONObject: payload), json: true)
+        _ = try await send("POST", "/api/display/draw", body: try Self.jsonBody(payload), json: true)
     }
 
     /// The bar's speaker volume, 0 to 100, set without the bar's own volume chime.
@@ -146,7 +152,7 @@ public struct BusyBarClient: Sendable {
 
     /// Plays a sound this app uploaded: raw 16-bit mono PCM at 44.1 kHz, named .wav (see BarSound).
     public func play(sound path: String) async throws {
-        let body = try JSONSerialization.data(withJSONObject: ["application_name": application, "path": path])
+        let body = try Self.jsonBody(["application_name": application, "path": path])
         _ = try await send("POST", "/api/audio/play", body: body, json: true)
     }
 

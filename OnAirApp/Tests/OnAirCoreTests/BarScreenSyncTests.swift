@@ -178,4 +178,18 @@ final class BarScreenSyncTests: XCTestCase {
         let calls = await bar.calls
         XCTAssertEqual(calls, ["clear", "draw 50 icon,line1,line2", "draw 50 icon,line1,line2", "clear"])
     }
+
+    /// The bar's JSON parser knows no `\/` escape and answers 400 ".text is required", so a
+    /// meeting title with a slash never drew (1.8.2, live 2026-12-16).
+    func testSlashesStayLiteralInTheDrawBody() throws {
+        let call = try XCTUnwrap(SignPlanner.drawPayload(
+            SignScreen(kind: .onAir, icon: "zoom", line1: "ON AIR", color1: .red, line2: "Q1/Q2 A/B", color2: .white),
+            application: "onair"))
+        let body = String(decoding: try BusyBarClient.jsonBody(call), as: UTF8.self)
+        XCTAssertTrue(body.contains(#""text":"Q1/Q2 A/B""#), body)
+        XCTAssertFalse(body.contains(#"\/"#), body)
+        let sound = String(decoding: try BusyBarClient.jsonBody(["application_name": "onair", "path": "a/b.wav"]), as: UTF8.self)
+        XCTAssertTrue(sound.contains(#""path":"a/b.wav""#), sound)
+        XCTAssertFalse(sound.contains(#"\/"#), sound)
+    }
 }
