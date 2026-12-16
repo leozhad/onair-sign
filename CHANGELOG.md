@@ -5,6 +5,11 @@ section here (see Releases in the README).
 
 ## [Unreleased]
 
+## [1.8.2] - 2026-12-16
+
+- **A held screen isn't a lost bar**: since firmware 1.6.2, the bar refuses On Air's draw while another app with a higher priority has the screen (HTTP 409 "Not drawn due to low priority"), for example a status set with the bar's Draw tool. On Air used to call that a failure and reconnect every 30 seconds. Now Settings > BUSY Bar says "Connected, screen held", the menu shows a pause sign, and On Air keeps what it knows about the bar and draws its screen in full as soon as the bar takes it again. A clear the bar refuses during a BUSY or CUSTOM session counts the same way.
+- **Calls beat a Draw tool status**: a call, the 3-minute warning and a page alert now draw at priority 60, above the Draw tool's 55, so they show over a status you set by hand. The idle, next-meeting, Focus and guest screens stay at 50, so your status still wins when you're not on a call. The bar refuses a lower-priority draw from the same app, so when a call ends On Air clears its screen first, then draws the idle screen: one short blink.
+- **Access key prompt**: Settings > BUSY Bar asks for "4 to 32 letters or digits", the key firmware 1.6.2 accepts.
 - **Uber tracking stays off once you're home**: the Home Assistant Uber package started the ride poller again whenever you left home while the flight sensor still showed the last LAX landing: a brief away reading at home, an errand, or leaving for the next trip. Getting home now marks that flight done in a new `input_text.onair_uber_done_key`, and only a new LAX landing starts tracking. Turning `input_boolean.onair_uber_track` on by hand still works. Home Assistant only; the app and the bar are unchanged.
 
 ## [1.8.1] - 2026-12-16

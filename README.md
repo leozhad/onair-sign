@@ -40,7 +40,7 @@ meeting warnings stay quiet. On Air Home keeps the guest screen on the bar when 
 ## What you need
 
 - A Mac with macOS 14 or later, and a BUSY Bar over Wi-Fi or USB. On Air is tested on the bar's
-  firmware 1.5.1 (API 27.16.0); 1.0.2 can't play its moving screens.
+  firmware 1.6.2 (API 29.1.0) and 1.5.1 (API 27.16.0); 1.0.2 can't play its moving screens.
 - For the parts you want:
   - **Calendars**: Calendar app accounts (Google, iCloud, Exchange), a local MCP server for your
     Outlook calendar and mail, or both. Microsoft 365 in the Calendar app needs macOS 27.3, since
@@ -72,6 +72,10 @@ Settings > BUSY Bar: turn on **Drive my BUSY Bar** and enter its address (`10.0.
 its Wi-Fi name or address) and its HTTP access key; over Wi-Fi, turn on the bar's HTTP API over
 Wi-Fi. macOS allows plain http only to an IP address, so On Air looks up a Wi-Fi name, on your own
 network only.
+
+A call, the 3-minute warning and a page alert show over a status you set with the bar's Draw tool;
+the other screens let your status win. When another app has the screen, Settings says "Connected,
+screen held" and On Air tries again every 30 seconds.
 
 ### Home Assistant
 
@@ -295,4 +299,4 @@ come from the BUSY Bar firmware and stay under GPL-2.0-or-later. Star Trek, The 
 and the other names the themes nod to belong to their owners; the themes are unofficial, and their
 pixel art and sounds were made for this project.
 
-<!-- readme-reviewed: 1.8.1 -->
+<!-- readme-reviewed: 1.8.2 -->
