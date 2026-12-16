@@ -249,7 +249,7 @@ struct CalendarSettings: View {
         case .ok:
             let time = model.calendarReadAt?.formatted(date: .omitted, time: .shortened) ?? ""
             return "\(model.meetingCount) meetings, read at \(time)"
-        case .failing(let why): return "Couldn't read: \(why)"
+        case .failing(let why), .held(let why): return "Couldn't read: \(why)"
         case .off: return "Off"
         case .unknown: return "Checking…"
         }
@@ -258,7 +258,7 @@ struct CalendarSettings: View {
     private var bedrockStatus: String {
         switch model.titleStatus {
         case .ok: return "Bedrock is working"
-        case .failing(let why): return "Bedrock failed: \(why)"
+        case .failing(let why), .held(let why): return "Bedrock failed: \(why)"
         case .unknown: return "Testing…"
         case .off: return "Not tested yet"
         }
@@ -728,7 +728,7 @@ struct BusyBarSettings: View {
                 TextField("Address", text: $host, prompt: Text("10.0.4.20 over USB, or its Wi-Fi name or address"))
                     .onSubmit { model.resetBarConnection() }
                 LabeledContent("Access key") {
-                    SecureField("Access key", text: $newKey, prompt: Text("4 to 10 digits"))
+                    SecureField("Access key", text: $newKey, prompt: Text("4 to 32 letters or digits"))
                         .labelsHidden().frame(width: 140)
                     Button("Save") {
                         KeychainCLI.write(keyService, value: newKey, label: "BUSY Bar access key")
@@ -798,6 +798,7 @@ struct BusyBarSettings: View {
     private var status: String {
         switch model.barStatus {
         case .ok: return "Connected" + (model.barVersion.map { ", API \($0)" } ?? "")
+        case .held(let why): return "Connected, screen held: \(why)"
         case .failing(let why): return "Not reachable: \(why)"
         case .off: return "Off"
         case .unknown: return "Checking…"
@@ -1301,7 +1302,7 @@ struct HomeAssistantSettings: View {
     private var status: String {
         switch model.haStatus {
         case .ok: return "Connected"
-        case .failing(let why): return "Not reachable: \(why)"
+        case .failing(let why), .held(let why): return "Not reachable: \(why)"
         case .off, .unknown: return "Checking…"
         }
     }

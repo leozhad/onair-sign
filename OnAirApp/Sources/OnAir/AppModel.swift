@@ -11,6 +11,8 @@ final class AppModel: ObservableObject {
 
     enum Health: Equatable {
         case unknown, off, ok, failing(String)
+        /// Working, but another app has the screen for now (the bar's priority rules).
+        case held(String)
         var isOK: Bool { self == .ok }
     }
 
@@ -85,9 +87,8 @@ final class AppModel: ObservableObject {
     private var macFocus = FocusState.off
     private var announced = Set<String>()
     private var lastHA: [String: (String, Date)] = [:]
-    private var lastBar: (String, Date)?
-    /// On Air's elements on the bar (id, type, file); nil when unknown (then it clears first).
-    private var barElements: [String: SignPlanner.DrawnElement]?
+    /// What On Air last put on the bar: its key, elements and priority.
+    private var barScreen = BarScreenSync()
     /// After a failed try, wait before the next one, so being away from home doesn't slow every tick.
     private var barRetryAt = Date.distantPast
     private var haRetryAt = Date.distantPast
@@ -1139,8 +1140,7 @@ final class AppModel: ObservableObject {
         barRetryAt = .distantPast
         assetsUploaded = false
         brightnessSent = nil
-        lastBar = nil
-        barElements = nil
+        barScreen.reset()
         lastAnim = nil
         homeStateDue = .distantPast
         homeLook.reset()
@@ -1204,7 +1204,7 @@ final class AppModel: ObservableObject {
                     try await Self.upload(name, BusyAnim.encode(frames: frames, fps: fps), to: bar)
                     lastAnim = (key, name)
                 }
-                payload = ["application_name": bar.application, "priority": 50, "elements": [
+                payload = ["application_name": bar.application, "priority": SignPlanner.priority(for: screen.kind), "elements": [
                     ["id": "screen", "type": "animation", "path": lastAnim!.name, "loop": true, "x": 0, "y": 0, "display": "front"],
                 ]]
             }
@@ -1212,18 +1212,19 @@ final class AppModel: ObservableObject {
             payload = payload.map { SignPlanner.withTimeout($0, seconds: SignPlanner.liveTimeout) }
             let key = payload.flatMap { try? JSONSerialization.data(withJSONObject: $0, options: [.sortedKeys]) }
                 .map { String(decoding: $0, as: UTF8.self) } ?? "off"
-            if !SignPlanner.redrawDue(last: lastBar, key: key, now: now) { barStatus = .ok; return }
-            // The last screen's leftovers go in the same draw, so the bar is never empty between
-            // two screens (On Air Home's stand-in would flash there).
-            if let payload, let barElements {
-                try await bar.draw(SignPlanner.withRemovals(payload, previous: barElements))
-            } else {
-                try await bar.clear()
-                if let payload { try await bar.draw(payload) }
+            let changed = barScreen.last?.key != key
+            // A copy, so a reset while the draw is out doesn't overlap this write.
+            var sync = barScreen
+            let outcome = try await sync.push(payload, key: key, now: now, to: bar)
+            barScreen = sync
+            if outcome == .held {
+                // Not a lost connection: keep what On Air knows about the bar and try again soon.
+                if case .held = barStatus {} else { log.info("bar: screen held by a higher-priority app") }
+                barStatus = .held("Another app has the screen. On Air tries again every 30 seconds.")
+                barRetryAt = now.addingTimeInterval(30)
+                return
             }
-            barElements = payload.map(SignPlanner.drawnElements) ?? [:]
-            if lastBar?.0 != key { log.info("bar: drew \(String(describing: self.screen.kind), privacy: .public)") }
-            lastBar = (key, now)
+            if outcome == .drew, changed { log.info("bar: drew \(String(describing: self.screen.kind), privacy: .public)") }
             barStatus = .ok
         } catch {
             log.error("bar: \(error.localizedDescription, privacy: .public)")
@@ -1253,8 +1254,7 @@ final class AppModel: ObservableObject {
             do {
                 try await bar.writeFile(BarHome.statePath, data: homeState(Date(), online: false))
                 try await bar.clear()
-                lastBar = nil
-                barElements = nil
+                barScreen.reset()
                 log.info("handed the bar to On Air Home")
             } catch {
                 log.error("couldn't hand the bar to On Air Home: \(error.localizedDescription, privacy: .public)")
@@ -1282,14 +1282,13 @@ final class AppModel: ObservableObject {
                 let name = lastAnim?.name == "screen-a.anim" ? "screen-b.anim" : "screen-a.anim"
                 try await Self.upload(name, BusyAnim.encode(frames: frames, fps: fps), to: bar)
                 lastAnim = nil
-                payload = ["application_name": bar.application, "priority": 50, "elements": [
+                payload = ["application_name": bar.application, "priority": SignPlanner.priority(for: away.kind), "elements": [
                     ["id": "screen", "type": "animation", "path": name, "loop": true, "x": 0, "y": 0, "display": "front"],
                 ]]
             }
             try await bar.clear()
             if let payload { try await bar.draw(SignPlanner.withTimeout(payload, seconds: nil)) }
-            lastBar = nil
-            barElements = nil
+            barScreen.reset()
             if guestOn { log.info("left the guest room screen on the bar") }
             else { log.info("left the idle screen on the bar") }
         } catch {

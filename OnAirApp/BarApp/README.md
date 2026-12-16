@@ -154,7 +154,8 @@ printf '{"v":1,"t":%d,"active":true,"stale":false,"status":"DRIVER_ASSIGNED","he
 
 ## How it draws
 
-- Priority 20 under its own name; On Air draws at 50, so On Air always wins. On Air's screens
+- Priority 20 under its own name; On Air draws at 50, or 60 for a call, the 3-minute warning and
+  a page, so On Air always wins. On Air's screens
   expire 180 s after its last redraw, so a Mac that dies hands the screen over.
 - While the Mac is on, a stand-in the bar refuses (409: On Air's screen is up) is tried again
   only after 30 s, and its refusals never count toward the stale-screen clear below. On Air

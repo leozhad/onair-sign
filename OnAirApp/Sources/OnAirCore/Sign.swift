@@ -307,8 +307,21 @@ public enum SignPlanner {
         return s
     }
 
+    /// The bar's draw priority for each screen. A call, the 3-minute warning and a page beat a
+    /// status set with the bar's Draw tool (55 since firmware 1.6.1); the calmer screens stay
+    /// under it, so a status set by hand wins when you're not on a call. All stay below the
+    /// tour's 90. On Air Home draws at 20.
+    public static func priority(for kind: SignScreen.Kind) -> Int {
+        switch kind {
+        case .onAir, .soon, .alert: return 60
+        case .off, .focus, .next, .idle, .guest: return 50
+        }
+    }
+
     /// The JSON body for POST /api/display/draw. Nil means "clear the screen".
-    public static func drawPayload(_ s: SignScreen, application: String, priority: Int = 50) -> [String: Any]? {
+    /// The priority defaults to the screen's own (`priority(for:)`).
+    public static func drawPayload(_ s: SignScreen, application: String, priority: Int? = nil) -> [String: Any]? {
+        let priority = priority ?? Self.priority(for: s.kind)
         guard s.kind != .off else { return nil }
         var elements: [[String: Any]] = []
         if let icon = s.icon {

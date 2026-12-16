@@ -72,6 +72,15 @@ public struct BusyBarClient: Sendable {
         body.contains("not displaying anything")
     }
 
+    /// Whether the bar refused a draw or a clear because a higher-priority app holds the screen:
+    /// firmware 1.6.2 answers 409 "Not drawn due to low priority" (api_display.c:806) or
+    /// "not cleared due to low priority" (:1044). The bar is fine; only the screen is taken.
+    /// Other 409s (stage, launch) mean other things, so the words must match too.
+    public static func isScreenHeld(_ error: Error) -> Bool {
+        guard case OnAirError.http(409, let body) = error else { return false }
+        return body.lowercased().contains("low priority")
+    }
+
     /// Writes a file on the bar (POST /api/storage/write). A JS app's data folder doesn't exist
     /// until the app first runs, so on an HTTP error this makes the folders and tries once more.
     public func writeFile(_ path: String, data: Data) async throws {
@@ -158,6 +167,67 @@ public struct BusyBarClient: Sendable {
             let px = RGB(r: b[i + 2], g: b[i + 1], b: b[i])
             return (Int(px.r) + Int(px.g) + Int(px.b)) > 0 ? px : nil
         }
+    }
+}
+
+/// The two calls On Air's live screen makes, so tests can stand in for the bar.
+public protocol BarCanvas: Sendable {
+    func draw(_ payload: [String: Any]) async throws
+    func clear() async throws
+}
+
+extension BusyBarClient: BarCanvas {}
+
+/// What On Air last put on the bar, and how the next screen goes up.
+public struct BarScreenSync {
+    public enum Outcome: Equatable {
+        /// The same screen is up and no refresh is due.
+        case unchanged
+        case drew
+        /// A higher-priority app has the screen. Nothing changed; the next try redraws in full.
+        case held
+    }
+
+    /// The last accepted screen's key and when it went up; nil when unknown.
+    public var last: (key: String, at: Date)?
+    /// On Air's elements on the bar (id, type, file); nil when unknown (then it clears first).
+    public var elements: [String: SignPlanner.DrawnElement]?
+    /// The priority of the last accepted draw; nil when unknown or after a clear.
+    public var priority: Int?
+
+    public init() {}
+
+    public mutating func reset() { last = nil; elements = nil; priority = nil }
+
+    /// Puts `payload` on the bar (nil clears On Air's screen). Normally the last screen's
+    /// leftovers go in the same draw, so the bar is never empty between two screens (On Air
+    /// Home's stand-in would flash there). Firmware 1.6.2 refuses a lower-priority draw from the
+    /// same app (canvas.c, canvas_draw_rejected), so a step down (a call at 60 back to idle at 50)
+    /// clears first and draws without removals: one short flash as the call ends.
+    /// A refusal because another app holds the screen returns `.held` and keeps this state, so
+    /// the next try still knows what is on the bar and redraws it all; other errors are thrown.
+    /// A held draw can take about 1.5 s to answer (CANVAS_DEFERRED_TIMEOUT_MS) of the 5 s allowed.
+    public mutating func push(_ payload: [String: Any]?, key: String, now: Date, to bar: some BarCanvas) async throws -> Outcome {
+        guard SignPlanner.redrawDue(last: last, key: key, now: now) else { return .unchanged }
+        let next = payload?["priority"] as? Int
+        let stepsDown = priority.map { (next ?? 0) < $0 } ?? false
+        do {
+            if let payload, let elements, !stepsDown {
+                try await bar.draw(SignPlanner.withRemovals(payload, previous: elements))
+            } else {
+                try await bar.clear()
+                if let payload { try await bar.draw(payload) }
+            }
+        } catch where BusyBarClient.isScreenHeld(error) {
+            // The other app's draw took down On Air's elements, so the next try is due at once,
+            // even for the screen that was up before.
+            if let was = last { last = (was.key, .distantPast) }
+            return .held
+        }
+        elements = payload.map(SignPlanner.drawnElements) ?? [:]
+        priority = payload == nil ? nil : next
+        last = (key, now)
+        return .drew
     }
 }
 

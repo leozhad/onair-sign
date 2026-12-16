@@ -246,6 +246,7 @@ struct HealthItem: View {
         switch health {
         case .ok: return "checkmark.circle.fill"
         case .failing: return "exclamationmark.triangle.fill"
+        case .held: return "pause.circle.fill"
         case .off: return "minus.circle"
         case .unknown: return "circle.dotted"
         }
@@ -255,6 +256,7 @@ struct HealthItem: View {
         switch health {
         case .ok: return .green
         case .failing: return .orange
+        case .held: return .yellow
         case .off, .unknown: return .secondary
         }
     }
@@ -263,6 +265,7 @@ struct HealthItem: View {
         switch health {
         case .ok: return "\(label): connected"
         case .failing(let why): return "\(label): \(why)"
+        case .held(let why): return "\(label): screen held. \(why)"
         case .off: return "\(label): off"
         case .unknown: return "\(label): checking"
         }
