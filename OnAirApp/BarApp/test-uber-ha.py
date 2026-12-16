@@ -69,7 +69,7 @@ class Tracker:
         self.enabled = False
         self.calls = []
         state(self.ha, TRACK, "off")
-        state(self.ha, DONE, "")        # a new input_text with no `initial` starts empty
+        state(self.ha, DONE, "unknown")  # a new input_text with no `initial`, as Home Assistant 2026.11 shows it
         state(self.ha, PERSON, "home")
         self.memo(None)
 
@@ -147,7 +147,7 @@ def test_landing_at_lax_arms():
     t.tick()
     assert t.vars["landed_lax"] is True and t.vars["fresh"] is True and t.vars["track"] is True, t.vars
     assert t.calls == ["input_boolean.turn_on", "shell_command.onair_uber_enable"], t.calls
-    assert t.on and t.enabled and t.done == "", (t.on, t.enabled, t.done)
+    assert t.on and t.enabled and t.done == "unknown", (t.on, t.enabled, t.done)
 
     # A cleared flight sensor, or a later flight that isn't LAX, doesn't stop the ride home.
     t.memo(None)
@@ -257,10 +257,10 @@ def test_home_before_landing_keeps_the_flight_armable():
     t = Tracker()
     t.memo(NEXT_IN, st="en_route")
     t.tick()
-    assert t.done == "" and not t.on, t.done
+    assert t.done == "unknown" and not t.on, t.done
     t.memo(None)
     t.tick()
-    assert t.done == "" and not t.on and not t.enabled, t.calls
+    assert t.done == "unknown" and not t.on and not t.enabled, t.calls
 
 
 def test_publish_shapes_the_bar_file():
