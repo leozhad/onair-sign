@@ -513,6 +513,23 @@ test("the theme's soon screen: its word, then IN and the bar's own countdown", a
   assert.equal(byId(d, "line2").text, "Q4 BUDGET");
 });
 
+test("a dropped picture is removed with the file it was last drawn with, never gone.png", async () => {
+  const app = await boot({ "state.json": withLook(TNG_LOOK, { meetings: [meeting(T0 + 150, T0 + 1950)] }),
+    "ha.json": homeFile(true) });
+  assert.equal(byId(lastDraw(app.bar), "icon").path, "look-a/soon.png");
+  await at(app, T0 + 160);   // the meeting starts: the same id, a new file
+  let d = lastDraw(app.bar);
+  assert.equal(byId(d, "icon").path, "look-a/app-zoom.png");
+  assert.equal(byId(d, "icon").display_until, undefined);
+  await at(app, T0 + 1960);   // it ends: the idle screen has no icon
+  d = lastDraw(app.bar);
+  const gone = byId(d, "icon");
+  assert.deepEqual([gone.type, gone.path, gone.display_until], ["image", "look-a/app-zoom.png", "1"]);
+  for (const call of draws(app.bar)) {
+    assert.ok(!call.body.elements.some((e) => e.path === "gone.png"), "firmware 1.6.2 refuses a missing file");
+  }
+});
+
 test("the theme's words while a meeting is on", async () => {
   const { bar } = await boot({ "state.json": withLook(TNG_LOOK, { meetings: [meeting(T0 - 600, T0 + 1200)] }),
     "ha.json": homeFile(true) });

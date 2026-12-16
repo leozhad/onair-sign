@@ -8,6 +8,7 @@ section here (see Releases in the README).
 ## [1.8.1] - 2026-12-16
 
 - **BUSY Bar firmware 1.6.2**: when a new screen drops a picture, On Air now names the file it was drawn with. The new firmware rejected the whole draw for the old placeholder file, so the last screen stayed up for about 30 seconds and the bar flashed before On Air cleared it and drew again.
+- **On Air Home 0.5.1**: the bar app does the same when its own screen drops a picture (a theme badge or a still idle screen's art), so firmware 1.6.2 no longer refuses its draws. On Air carries 0.5.1 and updates the bar to it.
 - **On Air Home after a bar restart**: the Home Assistant presence package can start On Air Home again, once per bar boot, when the bar comes back with no app running, so it doesn't sit on its launcher while you're away. It starts in a dry run that only leaves a notification. It needs four new secrets, named in the package's first lines.
 
 ## [1.8.0] - 2026-12-08

@@ -151,7 +151,7 @@ var state = null;               // the last good state.json
 var home = false;               // Home Assistant's last word: away until it says otherwise
 var stateReadAt = -Infinity;
 var haReadAt = -Infinity;
-var shown = {};                 // id -> type of this app's elements on screen
+var shown = {};                 // id -> {type, path} of this app's elements on screen
 var shownKey = "";              // the screen last drawn; "" means draw on the next tick
 var drawnAt = 0;
 var refusals = 0;               // draws refused in a row (409: a higher priority holds the screen)
@@ -723,7 +723,7 @@ function readJSON(name) {
 
 function typesOf(elements) {
   var out = {};
-  for (var i = 0; i < elements.length; i++) out[elements[i].id] = elements[i].type;
+  for (var i = 0; i < elements.length; i++) out[elements[i].id] = { type: elements[i].type, path: elements[i].path };
   return out;
 }
 
@@ -733,11 +733,13 @@ function withRemovals(elements) {
   var keep = typesOf(elements), out = elements.slice();
   for (var id in shown) {
     if (!shown.hasOwnProperty(id) || keep.hasOwnProperty(id)) continue;
-    var e = { id: id, type: shown[id], display_until: "1", display: "front" };
+    var was = shown[id], e = { id: id, type: was.type, display_until: "1", display: "front" };
     if (e.type === "text") { e.text = " "; e.font = "small"; }
     else if (e.type === "xpmbitmap") { e.data = xpm(["."], {}); }
     else if (e.type === "animation") { e.path = "gone.anim"; }
-    else if (e.type === "image") { e.path = "gone.png"; }
+    // Firmware 1.6.2 reads an image's file even to delete it, and refuses the whole draw (400)
+    // for one that isn't there, so a dropped image names the file it was drawn with.
+    else if (e.type === "image") { if (typeof was.path !== "string") continue; e.path = was.path; }
     else if (e.type === "countdown") { e.timestamp = "0"; e.direction = "time_left"; e.show_hours = "when_non_zero"; }
     out.push(e);
   }
