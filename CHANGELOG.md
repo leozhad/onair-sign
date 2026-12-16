@@ -5,6 +5,10 @@ section here (see Releases in the README).
 
 ## [Unreleased]
 
+## [1.8.3] - 2026-12-16
+
+- **Meeting titles with a slash show up**: On Air sent a `/` in bar text as `\/`, an escape the bar's JSON reader doesn't know. The bar answered HTTP 400 ".text is required", so a meeting titled like "Q1/Q2 review" never drew, not even the call screen, and On Air reconnected every 30 seconds. Draws and sounds now send the slash as is.
+
 ## [1.8.2] - 2026-12-16
 
 - **A held screen isn't a lost bar**: since firmware 1.6.2, the bar refuses On Air's draw while another app with a higher priority has the screen (HTTP 409 "Not drawn due to low priority"), for example a status set with the bar's Draw tool. On Air used to call that a failure and reconnect every 30 seconds. Now Settings > BUSY Bar says "Connected, screen held", the menu shows a pause sign, and On Air keeps what it knows about the bar and draws its screen in full as soon as the bar takes it again. A clear the bar refuses during a BUSY or CUSTOM session counts the same way.
