@@ -144,6 +144,9 @@ LAX landing, and otherwise the theme's idle screen with a live clock.
    [OnAirApp/BarApp/README.md](OnAirApp/BarApp/README.md#install).
 2. Add the presence package [home-assistant.yaml](OnAirApp/BarApp/home-assistant.yaml) to Home
    Assistant, as its first lines say. The same section shows what Home Assistant last told the bar.
+   The package also starts On Air Home again, once, when the bar comes back from a restart (a
+   nightly firmware update, say) with no app running, so it works with the Mac away. It begins in
+   a dry run that only leaves a notification; its first lines say how to let it start the app.
 
 **Keep the sign current when the Mac is locked at home**, in the same section, keeps a Mac on the
 power adapter from idle sleep while you're home.
@@ -236,7 +239,9 @@ in [preview-url.txt](docs/diagrams/preview-url.txt).
 - Meeting titles reach the bar, Home Assistant, the warnings and Bedrock only with their switches
   on. A page sends only its severity unless you turn on page titles.
 - Home Assistant keeps the bar's key and the AeroAPI key in its `secrets.yaml`; the bar holds no
-  Home Assistant token.
+  Home Assistant token. With the bar's key, Home Assistant writes On Air Home's data files, reads
+  the bar's status and which app runs, and starts On Air Home after a restart. It never installs,
+  stops or removes an app.
 - Uber ride status comes from an unofficial CLI on your NAS. Its encrypted session and key stay
   there, and the poller only reads ride status; it never requests or cancels a ride.
 - The updater installs only builds signed by the same developer. Themes are data (JSON, PNG and

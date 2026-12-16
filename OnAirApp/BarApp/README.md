@@ -179,6 +179,7 @@ reopening On Air does it at once (30 s after it starts).
 node OnAirApp/BarApp/test.js                # the app's logic against a fake bar
 python3 OnAirApp/BarApp/test-flight-ha.py   # home-assistant-flight.yaml, offline (PyYAML, Jinja2)
 python3 OnAirApp/BarApp/test-uber-ha.py     # home-assistant-uber.yaml, offline
+python3 OnAirApp/BarApp/test-onair-home-ha.py   # home-assistant.yaml's relaunch, offline
 OnAirApp/BarApp/pack.sh                     # OnAirApp/build/net.leozh.onair_home.tgz (ustar, no AppleDouble files)
 ```
 
@@ -191,6 +192,11 @@ phase of `flight.json`, a failed poll, a connection, and the aircraft table matc
 `test-uber-ha.py` checks the LAX latch and renders `home-assistant-uber.yaml` with the made-up
 Uber CLI answer in `fixtures/uber-status.json`: driver, car, plate, PIN, pickup ETA, arrival and
 home coordinates, no ride, and a CLI error.
+
+`test-onair-home-ha.py` runs `home-assistant.yaml`'s relaunch every 2 minutes against a made-up
+bar: a start after two "App is not running" reads, another app, the app not installed, errors and
+odd answers, once per boot, a bar just up, a broken run of reads, dry run, a start that doesn't
+take, an update that stops the app, and a Home Assistant restart.
 
 `look-tng.json` is On Air's own `look` for TNG, which `test.js` feeds the app.
 `BarHomeLookTests` fails when it goes out of date; refresh it with
@@ -208,6 +214,15 @@ than its own, at most once per launch. An update on its own only stages and inst
 launch the app, so the bar keeps showing what it was and runs the new version the next time it
 starts the app. It never installs the app on a bar that doesn't have it. The same section shows
 what Home Assistant last wrote to `ha.json`.
+
+The bar's APPS menu remembers the app you pick there, and a launch through the API doesn't change
+that, so pick On Air Home in the menu once. As a backstop, the presence package
+([home-assistant.yaml](home-assistant.yaml)) starts On Air Home again when the bar answers
+`GET /api/apps/running` with 404 `{"error":"App is not running"}` on two reads 3 minutes apart,
+with the bar up 5 minutes and the app in `/api/apps/list`. It does that at most once per bar boot
+(`system.boot_time` in `GET /api/status`), plus one retry if the start doesn't take, then leaves a
+Home Assistant notification. A new On Air Home version starts the count again. It begins in a dry
+run that only says it would start the app; the package's first lines say how to go live.
 
 ### By hand
 

@@ -98,11 +98,13 @@ final class BarHomeTests: XCTestCase {
         var still = SignScreen(kind: .idle, icon: "idle", line1: "READY", color1: .white, line2: "9:41", color2: .white)
         still.sprites = [SignSprite(name: "lcars", x: 16, y: 9)]
         let before = try XCTUnwrap(SignPlanner.drawPayload(still, application: "onair"))
-        XCTAssertEqual(SignPlanner.elementTypes(before), ["icon": "image", "sprite0": "image", "line1": "text", "line2": "text"])
+        XCTAssertEqual(SignPlanner.drawnElements(before), [
+            "icon": .init(type: "image", path: "idle.png"), "sprite0": .init(type: "image", path: "lcars.png"),
+            "line1": .init(type: "text"), "line2": .init(type: "text")])
         let moving: [String: Any] = ["application_name": "onair", "priority": 50, "elements": [
             ["id": "screen", "type": "animation", "path": "screen-a.anim", "loop": true, "x": 0, "y": 0, "display": "front"]]]
         let timed = SignPlanner.withTimeout(moving, seconds: SignPlanner.liveTimeout)
-        let sent = SignPlanner.withRemovals(timed, previous: SignPlanner.elementTypes(before))
+        let sent = SignPlanner.withRemovals(timed, previous: SignPlanner.drawnElements(before))
         let elements = try XCTUnwrap(sent["elements"] as? [[String: Any]])
         XCTAssertEqual(elements.map { $0["id"] as? String }, ["screen", "icon", "line1", "line2", "sprite0"])
         XCTAssertEqual(elements[0]["timeout"] as? Int, 180, "the new screen keeps its timeout")
@@ -112,14 +114,43 @@ final class BarHomeTests: XCTestCase {
         }
         XCTAssertEqual(elements[2]["text"] as? String, " ")
         XCTAssertEqual(elements[2]["font"] as? String, "small")
-        XCTAssertEqual(elements[1]["path"] as? String, "gone.png")
+        // Firmware 1.6.2 rejects the whole draw for an image file that isn't there.
+        XCTAssertEqual(elements[1]["path"] as? String, "idle.png")
+        XCTAssertEqual(elements[4]["path"] as? String, "lcars.png")
+        XCTAssertFalse(elements.contains { $0["path"] as? String == "gone.png" })
         // Back again: only the animation goes; the same screen twice sends nothing extra.
-        let back = try XCTUnwrap(SignPlanner.withRemovals(before, previous: SignPlanner.elementTypes(moving))["elements"]
+        let back = try XCTUnwrap(SignPlanner.withRemovals(before, previous: SignPlanner.drawnElements(moving))["elements"]
             as? [[String: Any]])
         XCTAssertEqual(back.count, 5)
         XCTAssertEqual(back.last?["id"] as? String, "screen")
         XCTAssertEqual(back.last?["path"] as? String, "gone.anim")
-        XCTAssertEqual((SignPlanner.withRemovals(before, previous: SignPlanner.elementTypes(before))["elements"] as? [Any])?.count, 4)
+        XCTAssertEqual((SignPlanner.withRemovals(before, previous: SignPlanner.drawnElements(before))["elements"] as? [Any])?.count, 4)
+    }
+
+    /// The same image id drawn from one file, then another: the removal names the last one drawn.
+    func testRemovedImageUsesItsLastFile() throws {
+        func screen(_ icon: String?) throws -> [String: Any] {
+            try XCTUnwrap(SignPlanner.drawPayload(
+                SignScreen(kind: .idle, icon: icon, line1: "READY", color1: .white, line2: "9:41", color2: .white),
+                application: "onair"))
+        }
+        let first = try screen("idle"), second = try screen("app-zoom"), bare = try screen(nil)
+        // Same id, new file: kept and redrawn, nothing removed.
+        let redrawn = try XCTUnwrap(SignPlanner.withRemovals(second, previous: SignPlanner.drawnElements(first))["elements"]
+            as? [[String: Any]])
+        XCTAssertEqual(redrawn.count, 3)
+        XCTAssertEqual(redrawn[0]["path"] as? String, "app-zoom.png")
+        XCTAssertTrue(redrawn.allSatisfy { $0["display_until"] == nil })
+        // Then dropped: it goes with the file it last had.
+        let dropped = try XCTUnwrap(SignPlanner.withRemovals(bare, previous: SignPlanner.drawnElements(second))["elements"]
+            as? [[String: Any]])
+        let gone = try XCTUnwrap(dropped.first { $0["id"] as? String == "icon" })
+        XCTAssertEqual(gone["path"] as? String, "app-zoom.png")
+        XCTAssertEqual(gone["type"] as? String, "image")
+        XCTAssertEqual(gone["display_until"] as? String, "1")
+        // An image with no file on record isn't sent at all: a bad one would sink the draw.
+        let noFile = SignPlanner.withRemovals(bare, previous: ["icon": .init(type: "image")])
+        XCTAssertEqual((noFile["elements"] as? [Any])?.count, 2)
     }
 
     func testClearToleratesAnotherAppOnScreen() {

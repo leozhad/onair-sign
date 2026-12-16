@@ -1,19 +1,61 @@
-# Home Assistant side of On Air's Mac-off mode: tells the BUSY Bar's On Air Home app whether
-# you're home. Home Assistant writes the app's ha.json through the bar's storage API, so the bar
-# holds no Home Assistant token.
+# Home Assistant side of On Air's Mac-off mode. It tells the BUSY Bar's On Air Home app whether
+# you're home: Home Assistant writes the app's ha.json through the bar's storage API, so the bar
+# holds no Home Assistant token. And it starts On Air Home again when the bar comes back from a
+# restart (a nightly firmware update, say) with no app running, so the bar doesn't sit on its
+# launcher while you're away and the Mac is off.
 #
 # Use it as a package: save this file as /config/packages/onair_home.yaml, and have
 #   homeassistant:
 #     packages: !include_dir_named packages
 # in configuration.yaml. Change person.you (three places) to your person entity.
 #
-# secrets.yaml needs two entries. !secret replaces a whole value, so busybar_url is the full
-# write URL, not just the bar's address:
+# secrets.yaml needs these entries. !secret replaces a whole value, so each URL is the full URL,
+# not just the bar's address:
 #   busybar_url: "http://BAR_ADDRESS/api/storage/write?path=/ext/apps_data/js_apps/net.leozh.onair_home/ha.json"
 #   busybar_key: "BAR_ACCESS_KEY"
+#   busybar_status_url: "http://BAR_ADDRESS/api/status"
+#   busybar_running_url: "http://BAR_ADDRESS/api/apps/running"
+#   busybar_apps_url: "http://BAR_ADDRESS/api/apps/list"
+#   busybar_launch_url: "http://BAR_ADDRESS/api/apps/launch?app_id=net.leozh.onair_home"
 # The bar takes its access key in the X-API-Token header (the same header On Air sends), and
 # needs HTTP API over Wi-Fi turned on. The app's folder exists once the app has run, or once On
 # Air's Mac-off mode has sent its first heartbeat.
+#
+# Starting On Air Home again (automation onair_home_relaunch). Every 2 minutes Home Assistant
+# asks the bar which app runs. It acts only when all of these hold:
+#   - the answer is HTTP 404 with exactly {"error":"App is not running"}. Another app, no answer,
+#     a 401 or 5xx, a timeout or any other body does nothing;
+#   - that answer came on two reads at least 3 minutes apart, with nothing else in between, in
+#     the same boot (the bar's system.boot_time), each with the bar up at least 5 minutes;
+#   - On Air Home is in the bar's app list (Home Assistant never installs it);
+#   - it hasn't already started it in this boot. Once per boot, so leaving On Air Home on purpose
+#     isn't fought: if the start didn't take, it tries once more, then stops and leaves a
+#     notification. If On Air Home stops again after a start that took, it leaves a notification
+#     and doesn't start it again. A new bar boot, or a new On Air Home version (an update can stop
+#     the app), starts the count again.
+# sensor.on_air_home_relaunch keeps the count (its memo attribute) and survives a restart.
+# Dry run is on to begin with: input_boolean.onair_home_relaunch_dry_run only leaves a "would
+# start" notification. It is on after every Home Assistant restart; to go live, set its initial
+# to false below and reload, or turn it off in the UI until the next restart.
+# Tested offline by BarApp/test-onair-home-ha.py.
+
+input_boolean:
+  onair_home_relaunch_dry_run:
+    name: "On Air Home relaunch: dry run"
+    icon: mdi:test-tube
+    initial: true
+
+template:
+  - triggers:
+      - trigger: event
+        event_type: onair_home_relaunch_memo
+    sensor:
+      - name: "On Air Home relaunch"
+        unique_id: onair_home_relaunch
+        icon: mdi:restart
+        state: "{{ trigger.event.data.memo.phase | default('none', true) }}"
+        attributes:
+          memo: "{{ trigger.event.data.memo }}"
 
 rest_command:
   onair_home_presence:
@@ -24,6 +66,30 @@ rest_command:
     content_type: "application/octet-stream"
     payload: '{"home": {{ is_state("person.you", "home") | lower }}, "t": {{ now().timestamp() | int }}}'
     timeout: 10
+  onair_home_bar_running:
+    url: !secret busybar_running_url
+    method: get
+    headers:
+      X-API-Token: !secret busybar_key
+    timeout: 10
+  onair_home_bar_status:
+    url: !secret busybar_status_url
+    method: get
+    headers:
+      X-API-Token: !secret busybar_key
+    timeout: 10
+  onair_home_bar_apps:
+    url: !secret busybar_apps_url
+    method: get
+    headers:
+      X-API-Token: !secret busybar_key
+    timeout: 10
+  onair_home_bar_launch:
+    url: !secret busybar_launch_url
+    method: post
+    headers:
+      X-API-Token: !secret busybar_key
+    timeout: 15
 
 automation:
   - id: onair_home_presence
@@ -43,3 +109,139 @@ automation:
         value_template: "{{ states('person.you') not in ['unknown', 'unavailable'] }}"
     actions:
       - action: rest_command.onair_home_presence
+
+  - id: onair_home_relaunch
+    alias: "On Air Home: start it again after the bar restarts"
+    description: "Starts On Air Home once per bar boot when no app runs; see the package's first lines."
+    mode: single
+    max_exceeded: silent
+    triggers:
+      - trigger: time_pattern
+        minutes: "/2"
+    actions:
+      - variables:
+          app_id: "net.leozh.onair_home"
+          memo: "{{ state_attr('sensor.on_air_home_relaunch', 'memo') or {} }}"
+          now_ts: "{{ now().timestamp() | int }}"
+      - action: rest_command.onair_home_bar_running
+        response_variable: running
+        continue_on_error: true
+      - variables:
+          app: >-
+            {{ running.content.get('app_id', '') if running is defined and running.status == 200
+               and running.content is mapping else '' }}
+          down: >-
+            {{ running is defined and running.status == 404 and
+               (running.content == {'error': 'App is not running'} or (running.content is string
+                and running.content | trim == '{"error":"App is not running"}')) }}
+      # Not the one answer that counts: forget any 404 seen, and note a start that took.
+      - if:
+          - condition: template
+            value_template: "{{ not down }}"
+        then:
+          - variables:
+              next: >-
+                {{ dict(memo, seen=0,
+                        ok=memo.get('ok', false) or (app == app_id and memo.get('tries', 0) > 0),
+                        phase='running' if app == app_id else ('other_app' if app else 'no_answer')) }}
+          - if:
+              - condition: template
+                value_template: "{{ next != memo }}"
+            then:
+              - event: onair_home_relaunch_memo
+                event_data:
+                  memo: "{{ next }}"
+      - if:
+          - condition: template
+            value_template: "{{ down }}"
+        then:
+          - action: rest_command.onair_home_bar_status
+            response_variable: status
+            continue_on_error: true
+          - action: rest_command.onair_home_bar_apps
+            response_variable: apps
+            continue_on_error: true
+          - variables:
+              system: >-
+                {{ status.content.get('system') if status is defined and status.status == 200
+                   and status.content is mapping and status.content.get('system') is mapping else {} }}
+              boot: "{{ system.get('boot_time') | int(0) }}"
+              uptime: >-
+                {%- set m = system.get('uptime') | string | regex_findall('^(\d+)d (\d+)h (\d+)m (\d+)s$') -%}
+                {{ (m[0][0] | int) * 86400 + (m[0][1] | int) * 3600 + (m[0][2] | int) * 60 + (m[0][3] | int)
+                   if m | length == 1 else -1 }}
+              found: >-
+                {%- set ns = namespace(listed=false, ver='') -%}
+                {%- if apps is defined and apps.status == 200 and apps.content is mapping -%}
+                  {%- for a in apps.content.get('apps') or [] if a is mapping and a.get('id') == app_id -%}
+                    {%- set ns.listed = true -%}{%- set ns.ver = a.get('version') | string -%}
+                  {%- endfor -%}
+                {%- endif -%}
+                {{ {'listed': ns.listed, 'ver': ns.ver} }}
+              same: "{{ boot > 0 and memo.get('boot') == boot }}"
+              # A new version since the last start: an update can stop the app, so count again.
+              new_version: >-
+                {{ same and memo.get('ver', '') != '' and found.listed and memo.get('ver') != found.ver }}
+              base: >-
+                {{ memo if same and not new_version else
+                   {'boot': boot, 'ver': '', 'seen': memo.get('seen', 0) if same else 0, 'tries': 0,
+                    'at': 0, 'ok': false, 'told': false, 'dry': false, 'phase': ''} }}
+              qualifies: "{{ boot > 0 and uptime >= 300 }}"
+              confirmed: "{{ qualifies and base.seen > 0 and now_ts - base.seen >= 180 }}"
+              # Dry run unless the switch is plainly off (a missing switch is a dry run too).
+              dry_run: "{{ not is_state('input_boolean.onair_home_relaunch_dry_run', 'off') }}"
+              plan: >-
+                {%- if not qualifies -%}waiting
+                {%- elif not confirmed -%}watching
+                {%- elif not found.listed -%}not_installed
+                {%- elif base.ok -%}stopped_again
+                {%- elif base.tries >= 2 -%}gave_up
+                {%- elif dry_run -%}would_launch
+                {%- else -%}launch
+                {%- endif -%}
+              notify: >-
+                {{ (plan in ['stopped_again', 'gave_up'] and not base.told)
+                   or (plan == 'would_launch' and not base.dry) }}
+              next: >-
+                {%- if plan == 'waiting' -%}{{ dict(memo, seen=0, phase=plan) }}
+                {%- elif plan == 'watching' -%}{{ dict(base, seen=base.seen or now_ts, phase=plan) }}
+                {%- elif plan == 'not_installed' -%}{{ dict(base, phase=plan) }}
+                {%- elif plan == 'would_launch' -%}{{ dict(base, dry=true, ver=found.ver, phase=plan) }}
+                {%- elif plan == 'launch' -%}
+                  {{ dict(base, tries=base.tries + 1, at=now_ts, seen=0, ok=false, ver=found.ver, phase='launched') }}
+                {%- else -%}{{ dict(base, told=true, phase=plan) }}
+                {%- endif -%}
+              messages:
+                would_launch: >-
+                  Dry run: no app has run on the BUSY Bar for 3 minutes since it restarted, so Home
+                  Assistant would start On Air Home now. Turn off On Air Home relaunch: dry run to let it.
+                gave_up: >-
+                  Home Assistant started On Air Home on the BUSY Bar twice since the bar restarted,
+                  and it still isn't running. It won't try again until the bar restarts. Check the bar.
+                stopped_again: >-
+                  On Air Home stopped on the BUSY Bar again after Home Assistant started it. It won't
+                  start it again until the bar restarts or On Air Home is updated. If you didn't leave it
+                  on purpose, check the bar.
+          # The start is counted before it's sent, so a run that dies midway never starts twice.
+          - if:
+              - condition: template
+                value_template: "{{ next != memo }}"
+            then:
+              - event: onair_home_relaunch_memo
+                event_data:
+                  memo: "{{ next }}"
+          - if:
+              - condition: template
+                value_template: "{{ plan == 'launch' }}"
+            then:
+              - action: rest_command.onair_home_bar_launch
+                continue_on_error: true
+          - if:
+              - condition: template
+                value_template: "{{ notify }}"
+            then:
+              - action: persistent_notification.create
+                data:
+                  notification_id: onair_home_relaunch
+                  title: "On Air Home"
+                  message: "{{ messages[plan] }}"

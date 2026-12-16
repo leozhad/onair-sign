@@ -86,8 +86,8 @@ final class AppModel: ObservableObject {
     private var announced = Set<String>()
     private var lastHA: [String: (String, Date)] = [:]
     private var lastBar: (String, Date)?
-    /// The ids and types of On Air's elements on the bar; nil when unknown (then it clears first).
-    private var barElements: [String: String]?
+    /// On Air's elements on the bar (id, type, file); nil when unknown (then it clears first).
+    private var barElements: [String: SignPlanner.DrawnElement]?
     /// After a failed try, wait before the next one, so being away from home doesn't slow every tick.
     private var barRetryAt = Date.distantPast
     private var haRetryAt = Date.distantPast
@@ -1221,7 +1221,7 @@ final class AppModel: ObservableObject {
                 try await bar.clear()
                 if let payload { try await bar.draw(payload) }
             }
-            barElements = payload.map(SignPlanner.elementTypes) ?? [:]
+            barElements = payload.map(SignPlanner.drawnElements) ?? [:]
             if lastBar?.0 != key { log.info("bar: drew \(String(describing: self.screen.kind), privacy: .public)") }
             lastBar = (key, now)
             barStatus = .ok
