@@ -5,7 +5,7 @@ section here (see Releases in the README).
 
 ## [Unreleased]
 
-- **See the bar from anywhere**: a Home Assistant camera, `camera.busy_bar_screen`, shows the bar's real front screen, read only while you look at it, through Home Assistant's sign-in. It's a small custom integration in `OnAirApp/BarApp/home-assistant/`, installed on the Home Assistant side; the app doesn't change.
+- **See the bar from anywhere**: a Home Assistant camera, `camera.busy_bar_screen`, shows the bar's real front screen, read only while you look at it, through Home Assistant's sign-in. It's a small custom integration in `OnAirApp/BarApp/home-assistant/`, installed on the Home Assistant side; the app doesn't change. The sample On Air dashboard has a Bar screen card for it.
 
 ## [1.8.3] - 2026-12-16
 

@@ -1,6 +1,7 @@
 # On Air dashboard. In Home Assistant: Settings > Dashboards > Add dashboard > New dashboard
 # from scratch, open it, then the pencil > three dots > Raw configuration editor, and paste.
 # Change person.you, the iPhone Focus sensor and the speakers to yours.
+# The Bar screen card needs the onair_bar_screen integration: see OnAirApp/BarApp/home-assistant/README.md.
 title: On Air
 views:
 - title: On Air
@@ -14,6 +15,14 @@ views:
     - type: heading
       heading: Now
       icon: mdi:broadcast
+    - type: picture-entity
+      entity: camera.busy_bar_screen
+      name: Bar screen
+      camera_view: auto
+      show_name: true
+      show_state: false
+      grid_options:
+        columns: 12
     - type: markdown
       content: '{% set names = {''zoom'':''Zoom'',''teams'':''Microsoft Teams'',''meet'':''Google Meet'',''slack'':''Slack
         Huddle'',''facetime'':''FaceTime'',''other'':''Meeting''} %}

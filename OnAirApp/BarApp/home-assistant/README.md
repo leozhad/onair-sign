@@ -56,7 +56,8 @@ already uses. The camera keeps only the scheme and host of `busybar_status_url`:
    integration until it restarts: `docker exec HomeAssistant python3 -m homeassistant --script check_config -c /config`.
 4. Restart Home Assistant (Settings > System > Restart, or `homeassistant.restart`).
 5. Turn off exposure for Assist, Alexa and Google, as above.
-6. Add a picture-entity or picture-glance card for `camera.busy_bar_screen` to a dashboard.
+6. Add a picture-entity or picture-glance card for `camera.busy_bar_screen` to a dashboard. The
+   sample dashboard, `homeassistant/dashboard-on-air.yaml`, already has one: Bar screen, under Now.
 
 Undo: delete `custom_components/onair_bar_screen/` and `packages/onair_bar_screen.yaml` (or put
 back the copies in `onair-backups/`) and restart Home Assistant.
