@@ -5,6 +5,8 @@ section here (see Releases in the README).
 
 ## [Unreleased]
 
+- **See the bar from anywhere**: a Home Assistant camera, `camera.busy_bar_screen`, shows the bar's real front screen, read only while you look at it, through Home Assistant's sign-in. It's a small custom integration in `OnAirApp/BarApp/home-assistant/`, installed on the Home Assistant side; the app doesn't change.
+
 ## [1.8.3] - 2026-12-16
 
 - **Meeting titles with a slash show up**: On Air sent a `/` in bar text as `\/`, an escape the bar's JSON reader doesn't know. The bar answered HTTP 400 ".text is required", so a meeting titled like "Q1/Q2 review" never drew, not even the call screen, and On Air reconnected every 30 seconds. Draws and sounds now send the slash as is.

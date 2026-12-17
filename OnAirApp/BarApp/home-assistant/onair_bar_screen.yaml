@@ -1,0 +1,8 @@
+# Home Assistant package for camera.busy_bar_screen (custom integration onair_bar_screen).
+# Save as /config/packages/onair_bar_screen.yaml next to the other On Air packages. It reuses
+# secrets the On Air Home package already has: busybar_status_url (any URL on the bar works; the
+# camera keeps only its scheme and host and asks /api/screen?display=0) and busybar_key.
+camera:
+  - platform: onair_bar_screen
+    url: !secret busybar_status_url
+    key: !secret busybar_key
