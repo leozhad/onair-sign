@@ -57,6 +57,24 @@ final class CallStateTests: XCTestCase {
     }
 }
 
+final class ChromeTabPollTests: XCTestCase {
+    func testOnlyWhenChromeIsAudibleOrCameraIsRecording() {
+        let quiet = AudioSnapshot()
+        let zoomMic = AudioSnapshot(mic: ["us.zoom.xos"])
+        let chromeMic = AudioSnapshot(mic: ["com.google.Chrome.helper"])
+        let chromeOut = AudioSnapshot(out: ["com.google.Chrome.helper.renderer"])
+        let camera = AudioSnapshot(camera: true)
+
+        XCTAssertFalse(ChromeTabPoll.needed(chromeRunning: false, audio: chromeMic))
+        XCTAssertFalse(ChromeTabPoll.needed(chromeRunning: true, audio: quiet))
+        XCTAssertFalse(ChromeTabPoll.needed(chromeRunning: true, audio: zoomMic))
+        XCTAssertTrue(ChromeTabPoll.needed(chromeRunning: true, audio: chromeMic))
+        XCTAssertTrue(ChromeTabPoll.needed(chromeRunning: true, audio: chromeOut))
+        XCTAssertTrue(ChromeTabPoll.needed(chromeRunning: true, audio: camera))
+        XCTAssertGreaterThanOrEqual(ChromeTabPoll.interval, 30)
+    }
+}
+
 final class CalendarTests: XCTestCase {
     func testPlatforms() {
         let cases: [String: Platform] = [

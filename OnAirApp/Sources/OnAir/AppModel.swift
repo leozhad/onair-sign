@@ -203,7 +203,13 @@ final class AppModel: ObservableObject {
         let snap = AudioProbe.snapshot()
         let processes = ProcessList.names()
         let chromeRunning = NSWorkspace.shared.runningApplications.contains { $0.bundleIdentifier == CallStateMachine.chrome }
-        let tab: Bool? = chromeRunning ? await chrome.meetTabOpen() : nil
+        let tab: Bool?
+        if ChromeTabPoll.needed(chromeRunning: chromeRunning, audio: snap) {
+            tab = await chrome.meetTabOpen()
+        } else {
+            await chrome.stop()
+            tab = nil
+        }
         let found = machine.raw(snap, zoomMeetingProcess: processes.contains("CptHost"), meetTabOpen: tab)
         call = machine.update(found, at: now)
 
@@ -1442,71 +1448,155 @@ final class AppModel: ObservableObject {
 }
 
 /// Looks for an open Google Meet tab. Never launches Chrome: the script checks it is running.
+/// One osascript stays alive and scans every `ChromeTabPoll.interval`; a fresh osascript per
+/// query filled WindowServer's Mach port table. The app stops it when Chrome is quiet.
 actor ChromeMeetChecker {
     private var last = false
-    private var lastAt = Date.distantPast
     private var blockedUntil = Date.distantPast
+    private var process: Process?
+    private var errorPipe: Pipe?
+    private var generation = 0
+    private var incoming = Data()
+    private var frame: [String] = []
+    private var inFrame = false
+
+    private static let token = "9f3c7a"
+    private static let begin = "ONAIR-BEGIN-" + token
+    private static let end = "ONAIR-END-" + token
+    private static let failed = "ONAIR-FAILED-" + token
     private static let meetURL = try! NSRegularExpression(pattern: #"https?://meet\.google\.com/[a-z]{3}-[a-z]{4}-[a-z]{3}"#,
                                                           options: [.caseInsensitive])
     private static let meetTitle = try! NSRegularExpression(pattern: #"^meet\s*[-\u2013]\s*[a-z]{3}-[a-z]{4}-[a-z]{3}"#,
                                                             options: [.caseInsensitive])
+    /// The loop runs inside one osascript, so a scan costs an Apple Event, not a new process.
     private static let script = """
-    if application "Google Chrome" is running then
-      tell application "Google Chrome"
-        set out to ""
-        repeat with w in windows
-          repeat with t in tabs of w
-            set out to out & (URL of t) & tab & (title of t) & linefeed
-          end repeat
-        end repeat
-        return out
-      end tell
-    end if
+    on scan()
+      log "\(begin)"
+      try
+        if application "Google Chrome" is running then
+          tell application "Google Chrome"
+            repeat with w in windows
+              repeat with t in tabs of w
+                try
+                  log (URL of t) & (character id 9) & (title of t)
+                end try
+              end repeat
+            end repeat
+          end tell
+        end if
+      on error
+        log "\(failed)"
+      end try
+      log "\(end)"
+    end scan
+    on run argv
+      repeat
+        scan()
+        delay \(Int(ChromeTabPoll.interval))
+        -- On Air quit or crashed: don't keep polling Chrome on our own.
+        try
+          do shell script "kill -0 " & (item 1 of argv)
+        on error
+          exit repeat
+        end try
+      end repeat
+    end run
     """
 
     func meetTabOpen() async -> Bool {
         let now = Date()
         if now < blockedUntil { return false }
-        if now.timeIntervalSince(lastAt) < 5 { return last }
-        let result = await Task.detached(priority: .utility) { Self.runScript(timeout: 8) }.value
-        switch result {
-        case .success(let text):
-            last = text.split(separator: "\n").contains { line in
-                let parts = line.split(separator: "\t", maxSplits: 1).map(String.init)
-                let url = parts.first ?? "", title = parts.count > 1 ? parts[1] : ""
-                return Self.meetURL.firstMatch(in: url, range: NSRange(url.startIndex..., in: url)) != nil
-                    || Self.meetTitle.firstMatch(in: title, range: NSRange(title.startIndex..., in: title)) != nil
-            }
-            lastAt = now
-        case .failure:
-            // Not allowed yet, or the Automation prompt is waiting for a click.
-            blockedUntil = now.addingTimeInterval(60)
-            last = false
-        }
+        if let process, !process.isRunning { stop() }
+        if process == nil { start() }
         return last
     }
 
-    private static func runScript(timeout: TimeInterval) -> Result<String, Error> {
+    /// Chrome has gone quiet: no Apple Events until the next meeting or recording.
+    func stop() {
+        generation += 1
+        errorPipe?.fileHandleForReading.readabilityHandler = nil
+        if let process {
+            process.terminationHandler = nil
+            if process.isRunning { process.terminate() }
+        }
+        process = nil
+        errorPipe = nil
+        last = false
+        inFrame = false
+        incoming.removeAll(keepingCapacity: true)
+        frame.removeAll(keepingCapacity: true)
+    }
+
+    private func start() {
+        stop()
+        let myGeneration = generation
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
-        process.arguments = ["-e", script]
-        let out = Pipe()
-        process.standardOutput = out
-        process.standardError = FileHandle.nullDevice
-        do { try process.run() } catch { return .failure(error) }
-        // Read while it runs: many tabs can be more than a pipe buffer holds.
-        var data = Data()
-        let done = DispatchSemaphore(value: 0)
-        DispatchQueue.global(qos: .utility).async {
-            data = out.fileHandleForReading.readDataToEndOfFile()
-            done.signal()
+        process.arguments = ["-e", Self.script, String(ProcessInfo.processInfo.processIdentifier)]
+        let errorPipe = Pipe()
+        process.standardOutput = FileHandle.nullDevice
+        process.standardError = errorPipe
+        process.terminationHandler = { [weak self] process in
+            Task { await self?.processEnded(myGeneration, status: process.terminationStatus) }
         }
-        if done.wait(timeout: .now() + timeout) == .timedOut {
-            process.terminate()
-            return .failure(OnAirError.timeout("osascript"))
+        errorPipe.fileHandleForReading.readabilityHandler = { [weak self] handle in
+            let data = handle.availableData
+            guard !data.isEmpty else { return }
+            Task { await self?.consume(data, generation: myGeneration) }
         }
-        process.waitUntilExit()
-        return process.terminationStatus == 0 ? .success(String(decoding: data, as: UTF8.self))
-                                              : .failure(OnAirError.badReply("osascript failed"))
+        do {
+            try process.run()
+            self.process = process
+            self.errorPipe = errorPipe
+        } catch {
+            errorPipe.fileHandleForReading.readabilityHandler = nil
+            blockedUntil = Date().addingTimeInterval(60)
+        }
+    }
+
+    private func processEnded(_ ended: Int, status: Int32) {
+        guard ended == generation else { return }
+        errorPipe?.fileHandleForReading.readabilityHandler = nil
+        process = nil
+        errorPipe = nil
+        last = false
+        inFrame = false
+        // A failed start is usually the Automation prompt. Don't respawn on every tick.
+        blockedUntil = Date().addingTimeInterval(status == 0 ? 5 : 60)
+    }
+
+    private func consume(_ data: Data, generation incomingGeneration: Int) {
+        guard incomingGeneration == generation else { return }
+        incoming.append(data)
+        while let newline = incoming.firstIndex(of: 0x0A) {
+            let line = incoming.subdata(in: incoming.startIndex..<newline)
+            incoming.removeSubrange(incoming.startIndex...newline)
+            handle(String(decoding: line, as: UTF8.self))
+        }
+    }
+
+    private func handle(_ line: String) {
+        if line == Self.begin {
+            inFrame = true
+            frame.removeAll(keepingCapacity: true)
+        } else if line == Self.end {
+            guard inFrame else { return }
+            inFrame = false
+            last = frame.contains(where: Self.isMeet)
+            frame.removeAll(keepingCapacity: true)
+        } else if line == Self.failed {
+            // Not allowed yet, or the Automation prompt is waiting for a click.
+            blockedUntil = Date().addingTimeInterval(60)
+            stop()
+        } else if inFrame {
+            frame.append(line)
+        }
+    }
+
+    private static func isMeet(_ line: String) -> Bool {
+        let parts = line.split(separator: "\t", maxSplits: 1).map(String.init)
+        let url = parts.first ?? "", title = parts.count > 1 ? parts[1] : ""
+        return meetURL.firstMatch(in: url, range: NSRange(url.startIndex..., in: url)) != nil
+            || meetTitle.firstMatch(in: title, range: NSRange(title.startIndex..., in: title)) != nil
     }
 }

@@ -89,6 +89,24 @@ public enum AudioProbe {
     }
 }
 
+/// When a Chrome tab scan is worth an Apple Event. A scan answers "is this a Meet
+/// call?", so it is only needed while Chrome is using audio (a meeting, or one
+/// that went muted and keeps playing) or the camera is recording.
+public enum ChromeTabPoll {
+    /// One long-lived osascript scans this often. It used to be a fresh osascript
+    /// every 5 s for as long as Chrome was open, which filled WindowServer's Mach
+    /// port table and took the GUI session down.
+    public static let interval: TimeInterval = 30
+
+    public static func needed(chromeRunning: Bool, audio: AudioSnapshot) -> Bool {
+        guard chromeRunning else { return false }
+        let chrome = CallStateMachine.chrome
+        return audio.camera
+            || audio.mic.contains { $0.hasPrefix(chrome) }
+            || audio.out.contains { $0.hasPrefix(chrome) }
+    }
+}
+
 /// Names of running processes, read with libproc (no subprocess).
 public enum ProcessList {
     public static func names() -> Set<String> {

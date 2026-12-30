@@ -5,6 +5,10 @@ section here (see Releases in the README).
 
 ## [Unreleased]
 
+## [1.8.4] - 2026-12-30
+
+- **Less load on the Mac's window server**: to spot a Google Meet call, On Air started a new `osascript` every 5 seconds to read Chrome's tabs, all day, while Chrome was open. Each one connects to WindowServer, and with other apps' AppleScript polling this helped fill WindowServer's Mach port table until macOS killed it and went back to the login screen. Now one `osascript` stays open and reads the tabs every 30 seconds, and only while Chrome is using the mic or speakers or a camera is on. It stops when Chrome goes quiet, and quits by itself if On Air quits or crashes. A Meet call still shows about 2 seconds after Chrome takes the mic.
+- Tab titles now reach the Meet check: the scan's separator was the word "tab", not a tab character, so only the tab's address was matched.
 - **See the bar from anywhere**: a Home Assistant camera, `camera.busy_bar_screen`, shows the bar's real front screen, read only while you look at it, through Home Assistant's sign-in. It's a small custom integration in `OnAirApp/BarApp/home-assistant/`, installed on the Home Assistant side; the app doesn't change. The sample On Air dashboard has a Bar screen card for it.
 
 ## [1.8.3] - 2026-12-16

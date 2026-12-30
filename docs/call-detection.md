@@ -160,7 +160,7 @@ slack = "com.tinyspeck.slackmacgap" in mic_apps  OR  slack_huddle_state == "in_a
 meet  = meet_tab_open AND ( "com.google.Chrome" in mic_apps
                             OR (meet_latched AND "com.google.Chrome" in out_apps) )   # out_apps part UNVERIFIED
         where meet_tab_open = any Chrome tab URL matches ^https://meet\.google\.com/[a-z]{3}-[a-z]{4}-[a-z]{3}
-        (AppleScript, run only while Chrome is running, every 5 s)
+        (AppleScript, one long-lived osascript while Chrome uses audio or the camera is on, every 30 s)
         meet_latched = Meet started via the mic rule and the Meet tab is still open
 
 in_call  = any(zoom, teams, slack, meet)
